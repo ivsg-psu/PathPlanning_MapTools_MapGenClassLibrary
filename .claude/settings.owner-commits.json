@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Bash(git commit*)",
+      "Bash(git push*)",
+      "Bash(*git.exe* commit*)",
+      "Bash(*git.exe* push*)"
+    ],
+    "allow": [
+      "Read(~/Desktop/Claude/Project_MapGenClassLibrary/**)",
+      "Write(~/Desktop/Claude/Project_MapGenClassLibrary/**)",
+      "Edit(~/Desktop/Claude/Project_MapGenClassLibrary/**)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && exp=$(tr -d '\\r\\n ' 2>/dev/null < Documents/Claude/kit_version.txt); inst=$(tr -d '\\r\\n ' 2>/dev/null < \"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/kit_version.txt\"); if [ -n \"$exp\" ] && [ \"$exp\" = \"$inst\" ]; then echo \"=== Kit v$inst (matches this repo) ===\"; else echo \"=== KIT VERSION MISMATCH: this repo expects ${exp:+Kit v}${exp:-an unknown kit version (no Documents/Claude/kit_version.txt)}; this computer has ${inst:+Kit v}${inst:-no kit installed}. Claude: tell the user before relying on global rules or skills. ===\"; fi; echo; echo '=== Documents/Claude/handoff.md ===' && cat Documents/Claude/handoff.md 2>/dev/null; echo; echo '=== Documents/Claude/work_queue.md (first 120 lines) ===' && head -n 120 Documents/Claude/work_queue.md 2>/dev/null"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo \"=== User message sent: $(date '+%Y-%m-%d %H:%M') (local time; UserPromptSubmit hook, KIT-D033). Not the time of Claude's reply. ===\""
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/kit_log_permission.ps1\""
+          }
+        ]
+      }
+    ]
+  }
+}
