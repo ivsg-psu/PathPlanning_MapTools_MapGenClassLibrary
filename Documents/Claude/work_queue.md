@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary   (updated 2026-12-10)
-Next IDs: Q001 · S001 · W001 · D001 · T001 · B001 · L001 · R001
+Next IDs: Q002 · S001 · W004 · D003 · T001 · B001 · L001 · R001
 <!-- Kit v0.9. Read at session start by the startup hook (first ~120 lines), so keep the important parts near the top and the file under ~150 lines. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Now
@@ -11,7 +11,8 @@ Next IDs: Q001 · S001 · W001 · D001 · T001 · B001 · L001 · R001
 ### High
 - [ ] 
 ### Medium
-- [ ] 
+- [ ] W002 (Sean light) Fix README.md facts: the demo is named `script_demo_MapGenLibrary.m` but the file is `script_demo_MapGen.m`; the Directories list omits Data, GridMapGen, GUIs, Images, Installer, OLD, ToDo — done when: README matches the repo, layout and voice kept (KIT-D050)
+- [ ] W003 (Sean heavy) Check whether the repo needs a template migration: `script_demo_MapGen.m` has no IVSG BOOTSTRAP block (skill repo-migration) — done when: Sean decides migrate now / later / no
 ### Low
 - [ ] 
 ### Someday
@@ -42,4 +43,5 @@ Next IDs: Q001 · S001 · W001 · D001 · T001 · B001 · L001 · R001
 - 
 
 ## Done (last two weeks)
+- [x] W001 Fill in CLAUDE.md Purpose, Commands, Layout (uncommitted, 2026-12-10; D002 ← Q001)
 - 2026-12-10 Project set up from Claude_BrennanStarterKit (core, matlab).

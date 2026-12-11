@@ -15,7 +15,7 @@
 - File sizes: under 20 MB may be committed; over 20 MB goes to `LargeData/` (never committed) unless the repo owner approves an exception, recorded in `Documents/Claude/style_exceptions.md` (KIT-D030). (GitHub warns at 50 MB and refuses 100 MB.) `LargeData/` is backed up by the repo owner, by hand: <where>; Claude reminds them after major data changes and weekly.
 
 ## Purpose
-<2–3 sentences: what this repo does, for whom.>
+MATLAB library (IVSG) that builds polytope obstacle maps for testing path planners and path-following controllers. Most maps are procedural: seed points (Halton, Sobol, random, ...) → Voronoi cells → crop to an axis-aligned bounding box (AABB) → shrink or expand the polytopes; there are also tools to change obstacle costs, size and size distribution, to analyze an obstacle field, and to make grid occupancy maps (`GridMapGen/`).
 
 ## Start here
 - State: `Documents/Claude/handoff.md`, `work_queue.md`, `decisions.md` (handoff and queue are printed at session start by the hook in `.claude/settings.json`).
@@ -24,12 +24,18 @@
 - Using the Claude app instead of Claude Code: paste `Documents/Claude/claude_app_project_instructions.md` into the app project's instructions.
 
 ## Commands
-- <how to run the demo>
-- <how to run the full test suite>
-- <any rebuild / batch command>
+- Demo: `script_demo_MapGen.m` in the repo root. The first run installs DebugTools into `Utilities/` (via `Installer/fcn_DebugTools_autoInstallRepos.m`) and sets the path.
+- Full test suite: `Functions/script_test_all_functions.m`; grid maps: `GridMapGen/script_test_all_GridMapGen_functions.m`.
+- Claude runs MATLAB only as `matlab -batch "claudeRun_<what>" -noFigureWindows -sd "<work folder>\scratch"` (skill matlab-from-claude).
 
 ## Layout (only what differs from the profile's standard)
-- <folder>: <what's in it>
+- `Functions/`: `fcn_MapGen_*` and their `script_test_*`; `Functions/DEPRECATED/` (replaced functions), `Functions/SCRIPTS_comeBackLater/` (unfinished).
+- `GridMapGen/`: grid (occupancy) maps; `GridMapGen/PathPlannersToAdd/` holds planners not yet integrated.
+- `GUIs/`: `script_ui_manuallyDefineMapLayers.m`.
+- `Data/`: `DATA_fcn_MapGen_loadTestMap_*.mat`, read by `fcn_MapGen_loadTestMap`.
+- `testFixtures/`: `.mat` inputs for test scripts.
+- `OLD/`, `ToDo/`: old and pending code (guess: not on the path).
+- `Images/`: figures for `README.md`.
 
 ## Single sources ("one list in one place")
 - <what list>: <the one function or file that holds it, and its EDIT HERE block>   <!-- Other files point to the list instead of copying it (example: "what never goes to the student repo: README.md, 'What stays in this repo'"). -->

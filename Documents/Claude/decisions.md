@@ -16,3 +16,8 @@ Affects: <W-IDs, files, skills>
 Set up this repo from Claude_BrennanStarterKit with profiles core, matlab.
 Why: uniform behavior across projects.
 Affects: CLAUDE.md, .claude/, Documents/Claude/.
+
+## D002 · 2026-12-10 23:23 ET · Sean Brennan
+"A: Write as is": Claude's draft of CLAUDE.md Purpose, Commands and Layout goes into CLAUDE.md unchanged.  ← Q001
+Why: (no reason given)
+Affects: W001, CLAUDE.md.
