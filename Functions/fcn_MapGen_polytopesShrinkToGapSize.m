@@ -76,6 +76,12 @@ function [shrunkPolytopes] = ...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Removed a leftover old-style call fcn_MapGen_plotPolytopes(...,figNum,'b',2)
+%   % that made every call with a figure number error (B005)
+% - Debug mode plots into debug_figNum; it named fig_for_debug, which was
+%   % never set
 
 % TO-DO:
 % 
@@ -116,7 +122,7 @@ end
 if flag_do_debug
     st = dbstack; %#ok<*UNRCH>
     fprintf(1,'STARTING function: %s, in file: %s\n',st(1).name,st(1).file);
-    debug_figNum = 999978; %#ok<NASGU>
+    debug_figNum = 999978;
 end
 
 
@@ -187,7 +193,7 @@ if flag_do_debug
     plotFormat.LineStyle = '-';
     plotFormat.Color = [0 0 1];
     fillFormat = [];
-    h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat), (fillFormat), (fig_for_debug)); %#ok<NASGU>
+    h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat), (fillFormat), (debug_figNum)); %#ok<NASGU>
 
 end
 
@@ -252,7 +258,6 @@ if flag_do_plots
     h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat), (fillFormat), (figNum)); %#ok<NASGU>
 
     % plot the shrunk in blue
-    fcn_MapGen_plotPolytopes(shrunkPolytopes,figNum,'b',2);
     plotFormat.LineWidth = 2;
     plotFormat.MarkerSize = 10;
     plotFormat.LineStyle = '-';

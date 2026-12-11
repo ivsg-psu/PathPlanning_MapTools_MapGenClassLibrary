@@ -7,15 +7,18 @@
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - first write of the test script (W006)
+% - B004 fixed (in fcn_MapGen_polytopesPredictUnoccupancyRatio): BUG cases
+%   % 90001 and 90002 became DEMO case 10001, TEST case 20001 and FAST
+%   % cases 80001-80002
 
 % TO-DO:
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
-% - Every call to the function errors (see the BUG section), because it
-%   % calls fcn_MapGen_polytopesPredictUnoccupancyRatio, which reads the
-%   % field linear_density_mean that fcn_MapGen_statsPolytopes does not
-%   % make. When fixed, move BUG case 90001 up into a DEMO case, and add
-%   % TEST and FAST cases (figNum [] and -1).
+% - The answer changes from run to run: it depends on
+%   % experimental_linear_density_mean, which fcn_MapGen_statsPolytopes
+%   % finds from 10 randomly placed sample lines. The tests fix the seed
+%   % with rng(1). The older test expected 1.2382 for this kind of field
+%   % (shrunk with the removed fcn_MapGen_polytopesShrinkFromEdges).
 % - An older, unfinished test is in
 %   % Functions\SCRIPTS_comeBackLater\script_test_fcn_MapGen_polytopesPredictLengthCostStraight.m
 
@@ -47,9 +50,48 @@ close all
 close all;
 fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 
-%% DEMO cases
-% (none yet: every call errors; the call a student would type is BUG case
-% 90001 below)
+%% DEMO case: Cost ratio of a straight path across a shrunk Halton field
+figNum = 10001;
+titleString = sprintf('DEMO case: Cost ratio of a straight path across a shrunk Halton field');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); clf;
+
+% A field of polytopes from Halton points 1 to 20 in the unit square
+seedGeneratorNames = 'haltonset';
+seedGeneratorRanges = [1 20];
+AABBs = [0 0 1 1];
+mapStretchs = [1 1];
+[pre_shrink_polytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
+    seedGeneratorNames,...  % string or cellArrayOf_strings with the name of the seed generator to use
+    seedGeneratorRanges,... % vector or cellArrayOf_vectors with the range of points from generator to use
+    (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
+    (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
+    (-1));
+
+% The same field, shrunk to leave gaps of 0.05 between polytopes
+des_gap_size = 0.05;
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, des_gap_size, -1);
+
+% The call, exactly as you would type it:
+%   pre_shrink_polytopes - the fully tiled field, before shrinking
+%   polytopes            - the field after shrinking
+%   des_gap_size         - the gap size used for the shrinking
+%   0, 0.5               - start point (x, y): left edge, half way up
+%   1, 0.5               - finish point (x, y): right edge, half way up
+%   figNum               - the figure to plot into (omit it for no plot)
+r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, des_gap_size, 0, 0.5, 1, 0.5, figNum);
+
+% For automatic testing only: check the results
+% Check variable types and sizes
+assert(isnumeric(r_lc_straight_through));
+assert(isscalar(r_lc_straight_through));
+
+% Check variable values: driving around polytopes costs extra, so the ratio
+% is at least 1
+assert(r_lc_straight_through >= 1);
+
+% Make sure the figure opened up
+assert(~isempty(findall(groot,'Type','figure','Number',figNum)));
 
 
 %% Check assertions for basic path operations and function testing
@@ -69,8 +111,27 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST cases\n');
 
-%% TEST cases
-% (none yet: every call errors; see the BUG section)
+%% TEST case: The same random seed gives the same ratio, between 1 and 2
+% The answer depends on random sample lines drawn in
+% fcn_MapGen_statsPolytopes, so the seed is fixed before each call.
+figNum = 20001;
+titleString = sprintf('TEST case: The same random seed gives the same ratio, between 1 and 2');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 20], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.05, -1);
+rng(1); % for automatic testing only: repeatable random sample lines
+r_lc_first = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.05, 0, 0.5, 1, 0.5, []);
+rng(1); % for automatic testing only
+r_lc_second = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.05, 0, 0.5, 1, 0.5, []);
+
+% Check variable values
+assert(isequal(r_lc_first, r_lc_second));
+assert(r_lc_first >= 1 && r_lc_first <= 2);
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 
 
 %% Fast Mode Tests
@@ -91,8 +152,38 @@ fprintf(1,'Figure: 2XXXXXX: TEST cases\n');
 close all;
 fprintf(1,'Figure: 8XXXXXX: FAST mode cases\n');
 
-%% FAST mode
-% (none yet: figNum [] and -1 both error; see BUG case 90002)
+%% Basic example - NO FIGURE
+figNum = 80001;
+fprintf(1,'Figure: %.0f: FAST mode, empty figNum\n',figNum);
+figure(figNum); close(figNum);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 20], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.05, -1);
+r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.05, 0, 0.5, 1, 0.5, []);
+
+assert(isscalar(r_lc_straight_through));
+assert(r_lc_straight_through >= 1);
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% Basic fast mode - NO FIGURE, FAST MODE
+figNum = 80002;
+fprintf(1,'Figure: %.0f: FAST mode, figNum=-1\n',figNum);
+figure(figNum); close(figNum);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 20], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.05, -1);
+rng(1); % for automatic testing only: repeatable random sample lines
+r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.05, 0, 0.5, 1, 0.5, []);
+rng(1); % for automatic testing only
+r_lc_straight_throughFast = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.05, 0, 0.5, 1, 0.5, -1);
+
+% Fast mode gives the same answer as the normal mode, for the same seed
+assert(isequal(r_lc_straight_throughFast, r_lc_straight_through));
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 
 
 %% BUG cases
@@ -112,57 +203,9 @@ fprintf(1,'Figure: 8XXXXXX: FAST mode cases\n');
 % close all;
 
 %% BUG
-% Found 2026_12_11 (W006). Each case below errors on valid inputs, so it is
-% kept inside "if 1==0" until the function is fixed.
-if 1==0
-
-    % BUG case 90001: the basic call, as a student would type it
-    % Error: Unrecognized field name "linear_density_mean".
-    % (in fcn_MapGen_polytopesPredictUnoccupancyRatio line 156, called at
-    % line 146 of this function)
-    figNum = 90001;
-    figure(figNum); clf;
-
-    % A field of polytopes from Halton points 1 to 20 in the unit square
-    seedGeneratorNames = 'haltonset';
-    seedGeneratorRanges = [1 20];
-    AABBs = [0 0 1 1];
-    mapStretchs = [1 1];
-    [pre_shrink_polytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
-        seedGeneratorNames,...  % string or cellArrayOf_strings with the name of the seed generator to use
-        seedGeneratorRanges,... % vector or cellArrayOf_vectors with the range of points from generator to use
-        (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
-        (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
-        (-1));
-
-    % The same field, shrunk to leave gaps of 0.05 between polytopes
-    des_gap_size = 0.05;
-    polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, des_gap_size, -1);
-
-    % The call, exactly as you would type it:
-    %   pre_shrink_polytopes - the fully tiled field, before shrinking
-    %   polytopes            - the field after shrinking
-    %   des_gap_size         - the gap size used for the shrinking
-    %   0, 0.5               - start point (x, y): left edge, half way up
-    %   1, 0.5               - finish point (x, y): right edge, half way up
-    %   figNum               - the figure to plot into (omit it for no plot)
-    r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, des_gap_size, 0, 0.5, 1, 0.5, figNum);
-
-    % Expected once fixed: a cost ratio of at least 1 (driving through
-    % polytopes costs extra). The older test expected 1.2382, but it shrank
-    % the field with fcn_MapGen_polytopesShrinkFromEdges, which no longer
-    % exists, so the value here may differ.
-    assert(isscalar(r_lc_straight_through));
-    assert(r_lc_straight_through >= 1);
-
-    % BUG case 90002: fast mode (figNum = -1) errors the same way
-    % Error: Unrecognized field name "linear_density_mean".
-    figNum = 90002;
-    pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 20], [0 0 1 1], [1 1], -1);
-    polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.05, -1);
-    r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.05, 0, 0.5, 1, 0.5, -1);
-
-end
+% (none open. BUG cases 90001 and 90002, every call errored on the field
+% linear_density_mean, were fixed 2026_12_11 (B004) and are now DEMO case
+% 10001 and FAST cases 80001-80002.)
 
 %% Fail conditions
 if 1==0

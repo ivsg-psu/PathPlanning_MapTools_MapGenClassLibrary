@@ -51,3 +51,8 @@ Affects: W003, W004 (same branch), script_demo_MapGen.m, dependencies.json, Inst
 "B: Rename to fcn_MapGen_grid...": the GridMapGen functions get the repo's prefix, every caller listed first.  ← Q006
 Why: (no reason given; MUST 1, the repo's own prefix)
 Affects: W009, GridMapGen/.
+
+## D009 · 2026-12-11 09:19 ET (approx.; answer seen 09:20) · Sean Brennan
+"A: Fix both (Recommended)": Claude fixes B004 (read `experimental_linear_density_mean`) and B005 (remove the leftover old-style plot call) on the same branch, and turns their BUG cases into passing TEST cases.  ← Q008
+Why: (no reason given)
+Affects: B004, B005; fcn_MapGen_polytopesPredictUnoccupancyRatio, fcn_MapGen_polytopesRadiusDistributions, fcn_MapGen_polytopesShrinkToGapSize and their test scripts.

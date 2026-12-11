@@ -7,16 +7,13 @@
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - first write of the test script (W006)
+% - B005 fixed: the DEMO calls pass figNum; BUG case 90001 became TEST case
+%   % 20003
 
 % TO-DO:
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
-% - A call with a figure number errors (BUG case 90001), so the DEMO
-%   % cases leave figNum out and draw the result themselves. When fixed,
-%   % give the DEMO calls figNum and drop their own drawing.
-% - Found by reading, not run: in debug mode (MATLABFLAG_MAPGEN_FLAG_DO_DEBUG
-%   % = 1) line 190 plots into fig_for_debug, which is never defined, so
-%   % debug mode would also error.
+% - fill in to-do items here.
 
 
 %% Set up the workspace
@@ -73,12 +70,8 @@ des_gap_size = 0.02;
 %   trimmedPolytopes - the polytope field, made above
 %   des_gap_size     - the gap to add between neighbors (added to any gap
 %                      that is already there)
-% (A figure number, as a third input, errors for now: see BUG case 90001)
-shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(trimmedPolytopes, des_gap_size);
-
-% Show the result: input in red, shrunk polytopes in blue
-fcn_MapGen_plotPolytopes(trimmedPolytopes, [1 0 0], [], figNum);
-fcn_MapGen_plotPolytopes(shrunkPolytopes, [0 0 1], [], figNum);
+%   figNum           - the figure to draw in: input in red, shrunk in blue
+shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(trimmedPolytopes, des_gap_size, figNum);
 
 sgtitle(titleString, 'Interpreter','none');
 
@@ -120,11 +113,8 @@ des_gap_size = 0.2;
 % The call, exactly as you would type it:
 %   polytopes    - the two squares, made above
 %   des_gap_size - the gap to open up between them
-shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(polytopes, des_gap_size);
-
-% Show the result: input in red, shrunk polytopes in blue
-fcn_MapGen_plotPolytopes(polytopes, [1 0 0], [], figNum);
-fcn_MapGen_plotPolytopes(shrunkPolytopes, [0 0 1], [], figNum);
+%   figNum       - the figure to draw in: input in red, shrunk in blue
+shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(polytopes, des_gap_size, figNum);
 
 sgtitle(titleString, 'Interpreter','none');
 
@@ -192,6 +182,28 @@ assert(abs(gapBetween - 0.3) < 1e-10);
 % Make sure plot did NOT open up
 assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 
+%% TEST case: A figure number draws the input and shrunk polytopes
+% Was BUG case 90001 (B005): a figure number made every call error, from a
+% leftover old-style plotting call, fixed 2026_12_11.
+figNum = 20003;
+titleString = sprintf('TEST case: A figure number draws the input and shrunk polytopes');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); clf;
+
+squares = fcn_INTERNAL_makeSquares([0 0; 1 0], 1);
+shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(squares, 0.2, figNum);
+
+sgtitle(titleString, 'Interpreter','none');
+
+% Check variable values: the same answer as without a figure
+assert(max(abs(shrunkPolytopes(1).vertices - [0.1 0.1; 0.9 0.1; 0.9 0.9; 0.1 0.9; 0.1 0.1]),[],'all') < 1e-10);
+
+% Make sure the plot opened up with two line sets: input red, shrunk blue
+plottedLines = findobj(findall(groot,'Type','figure','Number',figNum),'Type','line');
+assert(length(plottedLines)==2);
+assert(any(arrayfun(@(h) isequal(h.Color,[1 0 0]), plottedLines)));
+assert(any(arrayfun(@(h) isequal(h.Color,[0 0 1]), plottedLines)));
+
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -255,24 +267,8 @@ assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 % close all;
 
 %% BUG
-% Found 2026_12_11 (W006). The case below errors on valid inputs, so it is
-% kept inside "if 1==0" until the function is fixed.
-if 1==0
-
-    % BUG case 90001: any call with a figure number
-    % Error: Error setting property 'Color' of class 'Line':
-    %        Invalid RGB triplet. Specify a three-element vector of values
-    %        between 0 and 1.
-    % (in fcn_MapGen_plotPolytopes line 344. Line 255 of
-    % fcn_MapGen_polytopesShrinkToGapSize still uses the old plotting call
-    % fcn_MapGen_plotPolytopes(shrunkPolytopes,figNum,'b',2), so the figure
-    % number is taken as a color.)
-    figNum = 90001;
-    figure(figNum); clf;
-    squares = fcn_INTERNAL_makeSquares([0 0; 1 0], 1);
-    shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(squares, 0.2, figNum);
-
-end
+% (none open. BUG case 90001, a figure number made every call error, was
+% fixed 2026_12_11 (B005) and is now TEST case 20003.)
 
 %% Fail conditions
 if 1==0
