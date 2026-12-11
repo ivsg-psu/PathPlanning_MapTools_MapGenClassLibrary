@@ -48,7 +48,7 @@ The migration brings this repo's setup up to the current IVSG template, so that 
 
 | W | What | Rule | Needs |
 |---|---|---|---|
-| W006 | Test scripts for the 9 functions that have none: `generateVoronoiDiagramBetweenPolytopes`, `polytopeShrinkEvenly_FAST`, `polytopesFlattenMap`, `polytopesPredictLengthCostRatioStraightPath`, `polytopesPredictUnoccupancyRatio`, `polytopesRadiusDistributions`, `polytopesShrinkToGapSize`, `ugvSensorError`, `ugvSensorErrorBubble` (several have a demo script instead) | MUST 2 | Unattended |
+| W006 (**Done** 2026-12-11: 9 test scripts, all pass outside their BUG cases; 4 functions found broken, B004–B007 in the work queue) | Test scripts for the 9 functions that have none: `generateVoronoiDiagramBetweenPolytopes`, `polytopeShrinkEvenly_FAST`, `polytopesFlattenMap`, `polytopesPredictLengthCostRatioStraightPath`, `polytopesPredictUnoccupancyRatio`, `polytopesRadiusDistributions`, `polytopesShrinkToGapSize`, `ugvSensorError`, `ugvSensorErrorBubble` (several have a demo script instead) | MUST 2 | Unattended |
 | W007 | `fcn_MapGen_plotPolytopes`: its 3 `set(gca/gcf, ...)` calls name the handle instead. **Done** 2026-12-11, same branch, with TEST case 20001 | MUST 11 | Unattended |
 | W008 | Bring the 11 demo scripts up to the demo-script v1.0 rules (one figure, titled, narrated steps) | template v1.4 | Sean light |
 | W009 | `GridMapGen/` functions are named `fcn_GridMapGen_...`, not `fcn_MapGen_...`: rename to `fcn_MapGen_grid...`, every caller listed first (D008) | MUST 1 | Sean light |

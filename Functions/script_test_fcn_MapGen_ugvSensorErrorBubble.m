@@ -1,0 +1,280 @@
+% script_test_fcn_MapGen_ugvSensorErrorBubble.m
+% tests fcn_MapGen_ugvSensorErrorBubble.m
+%
+% IVSG template: test script v1.1 (2026-12-10)
+
+% REVISION HISTORY:
+%
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - first write of the test script (W006)
+
+% TO-DO:
+%
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The function draws nothing: a figure number only opens an empty
+%   % figure.
+% - Two things to check in the function (no error, so not BUG cases):
+%   % * It uses each polytope's side lengths (the distances field) as the
+%   %   % range R to each vertex.
+%   % * distances is a column and xv, yv are rows, so R.*cosd(beta...) in
+%   %   % fcn_MapGen_ugvSensorError makes an m-by-m matrix: err(ii).x and
+%   %   % err(ii).y come back m-by-m for a polytope with m vertices, and
+%   %   % only their first column is used for the bubble.
+
+
+%% Set up the workspace
+close all
+
+%% Code demos start here
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%   _____                              ____   __    _____          _
+%  |  __ \                            / __ \ / _|  / ____|        | |
+%  | |  | | ___ _ __ ___   ___  ___  | |  | | |_  | |     ___   __| | ___
+%  | |  | |/ _ \ '_ ` _ \ / _ \/ __| | |  | |  _| | |    / _ \ / _` |/ _ \
+%  | |__| |  __/ | | | | | (_) \__ \ | |__| | |   | |___| (_) | (_| |  __/
+%  |_____/ \___|_| |_| |_|\___/|___/  \____/|_|    \_____\___/ \__,_|\___|
+%
+%
+% See: https://patorjk.com/software/taag/#p=display&f=Big&t=Demos%20Of%20Code
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Figures start with 1
+%
+% Each DEMO case is written to be copied: the call is on its own line,
+% exactly as a person would type it, with a comment explaining each input.
+% Anything only the test needs is marked "For automatic testing only".
+% Checks that need captured output (evalc) or hidden setup go in the TEST
+% cases below, never here.
+
+close all;
+fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
+
+%% DEMO case: Error bubbles around a field of obstacles
+figNum = 10001;
+titleString = sprintf('DEMO case: Error bubbles around a field of obstacles');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); clf;
+
+% A field of obstacles from Halton points 1 to 100, stretched to 200 m by
+% 200 m, keeping only those inside, and shrunk to leave 2 m gaps
+seedGeneratorNames = 'haltonset';
+seedGeneratorRanges = [1 100];
+AABBs = [0 0 1 1];
+mapStretchs = [200 200];
+[polytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
+    seedGeneratorNames,...  % string or cellArrayOf_strings with the name of the seed generator to use
+    seedGeneratorRanges,... % vector or cellArrayOf_vectors with the range of points from generator to use
+    (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
+    (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
+    (-1));
+trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, [0 0 200 200], -1);
+shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(trimmedPolytopes, 2, -1);
+
+% The robot's heading, and how many points to put around each vertex
+headingAngle = 0;      % degrees
+bubbleResolution = 5;  % points around each vertex (4 to 6 suggested)
+
+% The call, exactly as you would type it:
+%   shrunkPolytopes  - the obstacles, made above
+%   headingAngle     - the robot's heading [deg]
+%   bubbleResolution - points around each vertex
+%   figNum           - a figure to open (the function draws nothing)
+err = fcn_MapGen_ugvSensorErrorBubble(shrunkPolytopes, headingAngle, bubbleResolution, figNum);
+
+% For automatic testing only: make sure the figure opened up
+assert(~isempty(findall(groot,'Type','figure','Number',figNum)));
+
+% Show the result: obstacles in black, their error bubbles in red
+fcn_MapGen_plotPolytopes(shrunkPolytopes, [0 0 0], [], figNum);
+axesHandle = get(findall(groot,'Type','figure','Number',figNum),'CurrentAxes');
+for ith_poly = 1:length(err)
+    plot(axesHandle, err(ith_poly).circ_x(err(ith_poly).bubble), err(ith_poly).circ_y(err(ith_poly).bubble), 'r-');
+end
+
+sgtitle(titleString, 'Interpreter','none');
+
+% For automatic testing only: check the results
+% Check variable types
+assert(isstruct(err));
+assert(isfield(err,'x'));
+assert(isfield(err,'y'));
+assert(isfield(err,'circ_x'));
+assert(isfield(err,'circ_y'));
+assert(isfield(err,'bubble'));
+
+% Check variable sizes: one bubble per obstacle, bubbleResolution points
+% around each vertex
+assert(length(err)==length(shrunkPolytopes));
+for ith_poly = 1:length(err)
+    Nvertices = length(shrunkPolytopes(ith_poly).xv);
+    assert(isequal(size(err(ith_poly).circ_x),[1 Nvertices*bubbleResolution]));
+    assert(isequal(size(err(ith_poly).circ_y),[1 Nvertices*bubbleResolution]));
+end
+
+% Check variable values: every vertex lies inside its bubble
+for ith_poly = 1:length(err)
+    bubbleX = err(ith_poly).circ_x(err(ith_poly).bubble);
+    bubbleY = err(ith_poly).circ_y(err(ith_poly).bubble);
+    assert(all(inpolygon(shrunkPolytopes(ith_poly).xv, shrunkPolytopes(ith_poly).yv, bubbleX, bubbleY)));
+end
+
+
+%% Check assertions for basic path operations and function testing
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                              _   _
+%      /\                     | | (_)
+%     /  \   ___ ___  ___ _ __| |_ _  ___  _ __  ___
+%    / /\ \ / __/ __|/ _ \ '__| __| |/ _ \| '_ \/ __|
+%   / ____ \\__ \__ \  __/ |  | |_| | (_) | | | \__ \
+%  /_/    \_\___/___/\___|_|   \__|_|\___/|_| |_|___/
+%
+%
+% See: https://patorjk.com/software/taag/#p=display&f=Big&t=Assertions
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Figures start with 2
+
+close all;
+fprintf(1,'Figure: 2XXXXXX: TEST cases\n');
+
+%% TEST case: Two squares give two closed bubbles around their corners
+figNum = 20001;
+titleString = sprintf('TEST case: Two squares give two closed bubbles around their corners');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+squares = fcn_INTERNAL_makeSquares([10 10; 13 10], 1);
+err = fcn_MapGen_ugvSensorErrorBubble(squares, 0, 5, []);
+
+assert(length(err)==2);
+for ith_poly = 1:2
+    assert(isequal(size(err(ith_poly).circ_x),[1 4*5]));
+    bubbleIndices = err(ith_poly).bubble;
+    % convhull returns a closed loop of valid point indices
+    assert(bubbleIndices(1)==bubbleIndices(end));
+    assert(all(bubbleIndices>=1 & bubbleIndices<=4*5));
+    assert(all(inpolygon(squares(ith_poly).xv, squares(ith_poly).yv, ...
+        err(ith_poly).circ_x(bubbleIndices), err(ith_poly).circ_y(bubbleIndices))));
+end
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% TEST case: A finer bubble resolution gives more points
+figNum = 20002;
+titleString = sprintf('TEST case: A finer bubble resolution gives more points');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+squares = fcn_INTERNAL_makeSquares([10 10], 1);
+err = fcn_MapGen_ugvSensorErrorBubble(squares, 0, 8, []);
+
+assert(isequal(size(err.circ_x),[1 4*8]));
+assert(isequal(size(err.circ_y),[1 4*8]));
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+
+%% Fast Mode Tests
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%  ______        _     __  __           _        _______        _
+% |  ____|      | |   |  \/  |         | |      |__   __|      | |
+% | |__ __ _ ___| |_  | \  / | ___   __| | ___     | | ___  ___| |_ ___
+% |  __/ _` / __| __| | |\/| |/ _ \ / _` |/ _ \    | |/ _ \/ __| __/ __|
+% | | | (_| \__ \ |_  | |  | | (_) | (_| |  __/    | |  __/\__ \ |_\__ \
+% |_|  \__,_|___/\__| |_|  |_|\___/ \__,_|\___|    |_|\___||___/\__|___/
+%
+%
+% See: http://patorjk.com/software/taag/#p=display&f=Big&t=Fast%20Mode%20Tests
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Figures start with 8
+
+close all;
+fprintf(1,'Figure: 8XXXXXX: FAST mode cases\n');
+
+%% Basic example - NO FIGURE
+figNum = 80001;
+fprintf(1,'Figure: %.0f: FAST mode, empty figNum\n',figNum);
+figure(figNum); close(figNum);
+
+squares = fcn_INTERNAL_makeSquares([10 10; 13 10], 1);
+err = fcn_MapGen_ugvSensorErrorBubble(squares, 0, 5, []);
+
+assert(length(err)==2);
+assert(isequal(size(err(1).circ_x),[1 4*5]));
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% Basic fast mode - NO FIGURE, FAST MODE
+figNum = 80002;
+fprintf(1,'Figure: %.0f: FAST mode, figNum=-1\n',figNum);
+figure(figNum); close(figNum);
+
+squares = fcn_INTERNAL_makeSquares([10 10; 13 10], 1);
+err = fcn_MapGen_ugvSensorErrorBubble(squares, 0, 5, -1);
+
+assert(length(err)==2);
+assert(isequal(size(err(1).circ_x),[1 4*5]));
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+
+%% BUG cases
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%  ____  _    _  _____
+% |  _ \| |  | |/ ____|
+% | |_) | |  | | |  __    ___ __ _ ___  ___  ___
+% |  _ <| |  | | | |_ |  / __/ _` / __|/ _ \/ __|
+% | |_) | |__| | |__| | | (_| (_| \__ \  __/\__ \
+% |____/ \____/ \_____|  \___\__,_|___/\___||___/
+%
+% See: http://patorjk.com/software/taag/#p=display&v=0&f=Big&t=BUG%20cases
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% All bug case figures start with the number 9
+
+% close all;
+
+%% BUG
+% (none yet; see the TO-DO list for two things to check)
+
+%% Fail conditions
+if 1==0
+
+    %% Fails because Heading_Angle is not a single number
+    squares = fcn_INTERNAL_makeSquares([10 10], 1);
+    fcn_MapGen_ugvSensorErrorBubble(squares, [0 1], 5);
+
+    %% Fails because Bubble_Resolution is missing (too few inputs)
+    squares = fcn_INTERNAL_makeSquares([10 10], 1);
+    fcn_MapGen_ugvSensorErrorBubble(squares, 0);
+
+end
+
+
+%% Functions follow
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%   ______                _   _
+%  |  ____|              | | (_)
+%  | |__ _   _ _ __   ___| |_ _  ___  _ __  ___
+%  |  __| | | | '_ \ / __| __| |/ _ \| '_ \/ __|
+%  | |  | |_| | | | | (__| |_| | (_) | | | \__ \
+%  |_|  |_|\__,_|_|_| |_|\___|\__|_|\___/|_| |_|___/
+%
+% See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% fcn_INTERNAL_makeSquares
+function polytopes = fcn_INTERNAL_makeSquares(lowerLeftCorners, sideLength)
+% Makes one square polytope for each row of lowerLeftCorners ([x y] of the
+% lower-left corner), each side sideLength long, with all fields filled in
+emptyPolytope = fcn_MapGen_polytopeFillEmptyPoly(-1);
+polytopes = repmat(emptyPolytope, 1, size(lowerLeftCorners,1));
+for ith_poly = 1:size(lowerLeftCorners,1)
+    polytopes(ith_poly).vertices = lowerLeftCorners(ith_poly,:) + sideLength*[0 0; 1 0; 1 1; 0 1; 0 0];
+end
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+end % Ends fcn_INTERNAL_makeSquares
