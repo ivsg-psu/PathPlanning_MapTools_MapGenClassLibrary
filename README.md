@@ -109,8 +109,8 @@ To get a local copy up and running follow these simple steps.
    git clone https://github.com/ivsg-psu/PathPlanning_MapTools_MapGenClassLibrary
    ```
 
-3. Run the main code in the root of the folder (`script_demo_MapGenLibrary.m`). This will download the required utilities for this code, unzip the zip files into a Utilities folder (.\Utilities), and update the MATLAB path to include the Utility locations. This install process will only occur the first time. Note: to force the install to occur again, delete the Utilities directory and clear all global variables in MATLAB (type: "clear global *").
-4. Confirm it works! Run `script_demo_MapGenLibrary`. If the code works, the script should run without errors. This script produces numerous example images such as those in this README file.
+3. Run the main code in the root of the folder (`script_demo_MapGen.m`). The first time it runs, it downloads the latest release of each required library from GitHub (the libraries are listed in `dependencies.json`), unzips each into its own folder under ./Utilities, and adds those folders to the MATLAB path. An internet connection is needed for this first run. On later runs, or if the computer is offline, the newest release of each library already in ./Utilities is used. Note: to force the install to occur again, delete the Utilities directory and run `script_demo_MapGen` again.
+4. Confirm it works! Run `script_demo_MapGen`. It opens with a menu of the demo scripts in the DemoScripts folder (type a number and press Enter, q to leave the menu), then runs the older demos in the script itself. If the code works, the script should run without errors. This script produces numerous example images such as those in this README file.
 
 <a href="#pathplanning_maptools_mapgenclasslibrary">Back to top</a>
 
@@ -123,9 +123,16 @@ To get a local copy up and running follow these simple steps.
 
 The following are the top level directories within the repository:
 <ul>
+    <li>/Data folder: Small data files used by the library, such as the test maps read by fcn_MapGen_loadTestMap.</li>
+    <li>/DemoScripts folder: Demo scripts that show the functions at work; the menu at the start of script_demo_MapGen runs them. They are not functions and have no test scripts.</li>
     <li>/Documents folder: Descriptions of the functionality and usage of the various MATLAB functions and scripts in the repository.</li>
-    <li>/Functions folder: The majority of the code functionalities are implemented in this directory. All functions as well as test scripts are provided.</li>
-    <!--TODO uncomment this when dependency management is added to this repo: <li>/Utilities folder: Dependencies that are utilized but not implemented in this repository are placed in the Utilities directory. These can be single files but are most often folders containing other cloned repositories.</li>-->
+    <li>/Functions folder: The majority of the code functionalities are implemented in this directory. All functions as well as test scripts are provided. Functions/DEPRECATED holds older functions kept for old callers.</li>
+    <li>/GridMapGen folder: Functions and test scripts for grid (occupancy) maps.</li>
+    <li>/GUIs folder: Scripts with a user interface, such as script_ui_manuallyDefineMapLayers.</li>
+    <li>/Images folder: Images used in this README.</li>
+    <li>/Installer folder: The installer function that the demo script uses to download and install the dependencies, a copy of fcn_DebugTools_autoInstallRepos from DebugTools.</li>
+    <li>/OLD and /ToDo folders: Older code and code not yet finished. They are not put on the MATLAB path.</li>
+    <li>/Utilities folder: Created by the installer on the first run of the demo script. Holds the dependencies, one folder per library, named by library and release date. Not part of the repo (it is in .gitignore).</li>
   <li>/testFixtures folder: This includes .mat workspace files that some test scripts use as inputs so that they can opperate on a known workspace without having to run numerous preprocessing steps and other functions.  This saves time and prevents test flaking.</li>
 </ul>
 
@@ -135,9 +142,11 @@ The following are the top level directories within the repository:
 
 * [Errata_Tutorials_DebugTools](https://github.com/ivsg-psu/Errata_Tutorials_DebugTools) - The DebugTools repo is used for the initial automated folder setup, and for input checking and general debugging calls within subfunctions. The repo can be found at: [https://github.com/ivsg-psu/Errata_Tutorials_DebugTools](https://github.com/ivsg-psu/Errata_Tutorials_DebugTools)
 
-    <!--TODO uncomment this when dependency management is added to this repo: Each should be installed in a folder called "Utilities" under the root folder, namely `./Utilities/DebugTools/`. If you wish to put this code in different directories, the main call stack in `script_demo_MapGenLibrary` can be easily modified with strings specifying the different location, but the user will have to make these edits directly. -->
+* [PathPlanning_PathTools_PathClassLibrary](https://github.com/ivsg-psu/PathPlanning_PathTools_PathClassLibrary) - Path functions, such as fcn_Path_findSensorHitOnWall, used by many MapGen functions.
 
-    <!--TODO uncomment this when dependency management is added to this repo: For ease of getting started, the zip files of the directories used - without the .git repo information, to keep them small - are included in this repo.-->
+* [PathPlanning_GeomTools_GeomClassLibrary](https://github.com/ivsg-psu/PathPlanning_GeomTools_GeomClassLibrary) - Geometry functions, such as fcn_geometry_findIntersectionOfSegments.
+
+DebugTools is always installed first. The other dependencies are listed in `dependencies.json` at the repo root; script_demo_MapGen installs them, and their own dependencies, into the Utilities folder (see <a href="#installation">Installation</a>).
 
 <a href="#pathplanning_maptools_mapgenclasslibrary">Back to top</a>
 
@@ -582,7 +591,7 @@ also link to more resources. -->
 1. Run the main script to set up the workspace and demonstrate main outputs, including the figures included here:
 
    ```sh
-   script_demo_MapGenLibrary
+   script_demo_MapGen
    ```
 
 2. After running the main script to define the included directories for utility functions, one can then navigate to the Functions directory and run any of the functions or scripts there as well. All functions for this library are found in the Functions sub-folder, and each has an associated test script. Run any of the various test scripts, such as:
@@ -605,6 +614,12 @@ Distributed under the MIT License. See `LICENSE` for more information.
 ## Major release versions
 
 This code is still in development (alpha testing)
+
+### In progress: IVSG template release v1.4
+
+* Installs through the IVSG template's standard bootstrap: dependencies are listed in `dependencies.json` (PathClass and Geometry), and the newest release of each is installed into ./Utilities.
+* The demo scripts moved from Functions to the new DemoScripts folder, and script_demo_MapGen opens with a menu of them.
+* fcn_GridMapGen_generateRandomOccupancyMap: a seedMap matrix must now have 2 or more columns (a one-column seedMap was accepted before).
 
 <a href="#pathplanning_maptools_mapgenclasslibrary">Back to top</a>
 

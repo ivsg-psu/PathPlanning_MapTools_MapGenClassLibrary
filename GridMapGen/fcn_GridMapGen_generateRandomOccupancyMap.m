@@ -112,6 +112,12 @@ function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilation
 % 2025_07_20 by Sean Brennan
 % -- improved input handling and input options. Switched inputs to matched
 %    % pair format as the input list was getting way too long.
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- fixed the matrix seedMap input check: its type text now reads
+%    % 'positive_2orMorecolumn_of_numbers' (capital M), so DebugTools
+%    % checks the column count (2 or more) and refuses NaN. Before, the
+%    % lower-case m matched no column pattern. A one-column seedMap is now
+%    % refused (MapGen D003, from DebugTools' request W046)
 
 % TO DO
 % -- none
@@ -227,7 +233,7 @@ for ith_input = 1:(nargin/2)
                     if flag_check_inputs
                         % Check the matrix seedMap input. Must be positive
                         % 2+ by 2+  matrix
-                        fcn_DebugTools_checkInputsToFunctions(seedMap, 'positive_2ormorecolumn_of_numbers',[2 3]);
+                        fcn_DebugTools_checkInputsToFunctions(seedMap, 'positive_2orMorecolumn_of_numbers',[2 3]);
                     end
                     flag_GenerateNewSeedMap = 0;
                     mapSize = size(seedMap);
