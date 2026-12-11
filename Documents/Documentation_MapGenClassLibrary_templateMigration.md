@@ -49,10 +49,11 @@ The migration brings this repo's setup up to the current IVSG template, so that 
 | W | What | Rule | Needs |
 |---|---|---|---|
 | W006 | Test scripts for the 9 functions that have none: `generateVoronoiDiagramBetweenPolytopes`, `polytopeShrinkEvenly_FAST`, `polytopesFlattenMap`, `polytopesPredictLengthCostRatioStraightPath`, `polytopesPredictUnoccupancyRatio`, `polytopesRadiusDistributions`, `polytopesShrinkToGapSize`, `ugvSensorError`, `ugvSensorErrorBubble` (several have a demo script instead) | MUST 2 | Unattended |
-| W007 | `fcn_MapGen_plotPolytopes`: its 3 `set(gca/gcf, ...)` calls name the handle instead | MUST 11 | Unattended |
+| W007 | `fcn_MapGen_plotPolytopes`: its 3 `set(gca/gcf, ...)` calls name the handle instead. **Done** 2026-12-11, same branch, with TEST case 20001 | MUST 11 | Unattended |
 | W008 | Bring the 11 demo scripts up to the demo-script v1.0 rules (one figure, titled, narrated steps) | template v1.4 | Sean light |
 | W009 | `GridMapGen/` functions are named `fcn_GridMapGen_...`, not `fcn_MapGen_...`: rename to `fcn_MapGen_grid...`, every caller listed first (D008) | MUST 1 | Sean light |
-| W010 | Per-file `IVSG template: <kind> vX.Y` lines in the functions and test scripts | SHOULD 3 | Unattended |
+| W010 | Per-file `IVSG template: <kind> vX.Y` lines in the functions and test scripts. **Moved to Someday:** 27 of 44 functions use the old varargin layout, so the line would claim a match that is not there; it goes in with the Name=Value conversion | SHOULD 3 | later |
+| W011 | B003, the template's `assert(isequal(get(gcf,'Number'),figNum))` failing at random in hidden runs, sent to the kit as REQ_MapGenClassLibrary_W011 | — | Blocked on the kit |
 | (someday) | Name=Value options (both-form functions, KIT-D031); the underscore in `fcn_MapGen_polytopeShrinkEvenly_FAST` (C1); the demo's TO-DO list; filling `Documents/Documentation_MapGenClassLibrary_template.md` | SHOULD 1, 2 | later |
 
 ## 5. Plan

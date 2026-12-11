@@ -15,6 +15,10 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST case 20001: plots into figNum even when another figure is
+%   % current (W007, MUST 11)
 
 % TO-DO:
 % 
@@ -237,12 +241,34 @@ assert(isequal(get(gcf,'Number'),figNum));
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
+
+%% TEST case: plots into figNum even when another figure is current
+% The function names the axes of figure figNum by their handle (MUST 11),
+% so another figure that is current when it is called stays empty.
+figNum = 20001;
+titleString = sprintf('TEST case: plots into figNum even when another figure is current');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); clf;
+otherFigNum = 20002;
+otherFigHandle = figure(otherFigNum); clf; % for automatic testing only: makes another figure current
+
+clear polytopes
+polytopes(1).vertices = [0 0; 4 2; 2 4; -1 3; -2 1; 0 0];
+
+% Call the function
+h_plot = fcn_MapGen_plotPolytopes(polytopes, ('r'),([]),(figNum));
+
+sgtitle(titleString, 'Interpreter','none');
+
+% Check variable types
+assert(ishandle(h_plot));
+
+% Check variable values: the line is in figNum, and the other figure has
+% no lines
+assert(isequal(h_plot.Parent.Parent.Number, figNum));
+assert(isempty(findobj(otherFigHandle,'Type','line')));
+close(otherFigHandle);
+
 
 
 %% Fast Mode Tests
