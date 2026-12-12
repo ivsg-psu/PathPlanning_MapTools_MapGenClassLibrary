@@ -95,7 +95,12 @@ function h_plot = fcn_MapGen_plotPolytopes(polytopes, varargin)
 %   % * Updated rescaling on plotting to use userdata rather than children
 %   % * Updated auto axes to use padding methods from MATLAB
 %   % * Replaced fig_+num with figNum
-% 
+%
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The plotting calls (set, get, hold, axis, labels, plot, fill) name the
+%   % figure's axes by their handle instead of using gca, so the plot
+%   % always goes to figure figNum (IVSG style MUST 11)
+%
 
 % TO-DO:
 % 
@@ -274,22 +279,28 @@ if flag_do_plots
     % end        
 
 
-    % check whether the figure already has data
-    temp_h = figure(figNum); %#ok<NASGU>
+    % check whether the figure already has data. The figure's current
+    % axes are named by their handle from here on, so every call below
+    % acts on this figure even if another figure becomes current
+    figHandle = figure(figNum);
+    axesHandle = figHandle.CurrentAxes;
+    if isempty(axesHandle)
+        axesHandle = axes(figHandle);
+    end
     flag_rescale_axis = 0;
-    if isempty(get(gca,'UserData'))
-        axis equal
+    if isempty(get(axesHandle,'UserData'))
+        axis(axesHandle,'equal');
         flag_rescale_axis = 1; % Set to 1 to force rescaling
         plotFlags = struct;
         plotFlags.flagAlreadyPlotted = 1;
-        set(gca,'UserData',plotFlags)
+        set(axesHandle,'UserData',plotFlags)
     end
 
-    hold on;
-    axis equal
+    hold(axesHandle,'on');
+    axis(axesHandle,'equal');
 
-    xlabel('X [m]');
-    ylabel('Y [m]');
+    xlabel(axesHandle,'X [m]');
+    ylabel(axesHandle,'Y [m]');
 
     % make plots
     if formatting_type==1
@@ -318,7 +329,7 @@ if flag_do_plots
     % Plot polytope as filled object, using 'fill'
     if fillFormat(1) == 1
         for polys = 1:size(polytopes,2)
-            filler = fill(polytopes(polys).vertices(:,1)',polytopes(polys).vertices(:,2)',fillFormat(2:4));
+            filler = fill(axesHandle, polytopes(polys).vertices(:,1)',polytopes(polys).vertices(:,2)',fillFormat(2:4));
             filler.FaceAlpha = polytopes(polys).cost;
             filler.HandleVisibility = 'off';
         end
@@ -326,7 +337,7 @@ if flag_do_plots
 
 
     % Plot polytope edges depending on line style
-    h_plot = plot(polytope_plot_data_x,polytope_plot_data_y);    
+    h_plot = plot(axesHandle, polytope_plot_data_x,polytope_plot_data_y);
     list_fieldNames = fieldnames(finalPlotFormat);
     for ith_field = 1:length(list_fieldNames)
         thisField = list_fieldNames{ith_field};
@@ -336,18 +347,18 @@ if flag_do_plots
     % Make axis slightly larger?
     if flag_rescale_axis
         drawnow;
-        set(gca,'XLimitMethod','padded')
-        set(gca,'YLimitMethod','padded')
+        set(axesHandle,'XLimitMethod','padded')
+        set(axesHandle,'YLimitMethod','padded')
 
-        temp = axis;
+        temp = axis(axesHandle);
         axis_range_x = temp(2)-temp(1);
         axis_range_y = temp(4)-temp(3);
         percent_larger = 0.3;
-        axis([temp(1)-percent_larger*axis_range_x, temp(2)+percent_larger*axis_range_x,  temp(3)-percent_larger*axis_range_y, temp(4)+percent_larger*axis_range_y]);
+        axis(axesHandle, [temp(1)-percent_larger*axis_range_x, temp(2)+percent_larger*axis_range_x,  temp(3)-percent_larger*axis_range_y, temp(4)+percent_larger*axis_range_y]);
     end
 
-    axis equal
-    axis tight
+    axis(axesHandle,'equal');
+    axis(axesHandle,'tight');
 
 end % Ends check if plotting
 

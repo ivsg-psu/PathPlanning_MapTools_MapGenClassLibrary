@@ -16,3 +16,43 @@ Affects: <W-IDs, files, skills>
 Set up this repo from Claude_BrennanStarterKit with profiles core, matlab.
 Why: uniform behavior across projects.
 Affects: CLAUDE.md, .claude/, Documents/Claude/.
+
+## D002 · 2026-12-10 23:23 ET · Sean Brennan
+"A: Write as is": Claude's draft of CLAUDE.md Purpose, Commands and Layout goes into CLAUDE.md unchanged.  ← Q001
+Why: (no reason given)
+Affects: W001, CLAUDE.md.
+
+## D003 · 2026-12-11 01:08 ET · Sean Brennan
+"A: 2orMore": the matrix seedMap check in fcn_GridMapGen_generateRandomOccupancyMap uses 'positive_2orMorecolumn_of_numbers', so a one-column seed map is refused.  ← Q002 (REQ_DebugTools_W046)
+Why: (no reason given; the code's own comment says "2+ by 2+ matrix")
+Affects: W004, GridMapGen/fcn_GridMapGen_generateRandomOccupancyMap.m.
+
+## D004 · 2026-12-11 01:08 ET · Sean Brennan
+"For W003: Please address W003 item by comparing with the Template and editing accordingly: C:\Users\snb10\Desktop\GitHubRepos\IVSG\Errata\MATLAB\Templates. With the same template, suggest additional W items to bring the repo into standard form. ... prepare to stage questions for Sean so that as many of these issues can be fixed unattended, while Sean is away."
+Why: bring the repo into IVSG standard form.
+Affects: W003 and the W-items that follow from it; CLAUDE.local.md (Templates folder approved, read only).
+
+## D005 · 2026-12-11 02:10 ET · Sean Brennan
+"A: '2025b'": repoSettings.ExpectedRelease = '2025b'.  ← Q003
+Why: (no reason given; same as Templates)
+Affects: W003 (MG2), script_demo_MapGen.m.
+
+## D006 · 2026-12-11 02:10 ET · Sean Brennan
+"B: PathClass + Geometry": dependencies.json lists PathClass and GeomTools, each with Functions and Data.  ← Q004
+Why: (no reason given; fcn_MapGen_AABBprojectVectorTo calls fcn_geometry_ functions)
+Affects: W003 (MG6), dependencies.json.
+
+## D007 · 2026-12-11 02:10 ET · Sean Brennan
+"A: All": Claude does MG1–MG10 unattended on one claude/ branch, including moving the 11 demo scripts to DemoScripts/ with a menu.  ← Q005
+Why: (no reason given)
+Affects: W003, W004 (same branch), script_demo_MapGen.m, dependencies.json, Installer/, DemoScripts/, README.md.
+
+## D008 · 2026-12-11 02:19 ET · Sean Brennan
+"B: Rename to fcn_MapGen_grid...": the GridMapGen functions get the repo's prefix, every caller listed first.  ← Q006
+Why: (no reason given; MUST 1, the repo's own prefix)
+Affects: W009, GridMapGen/.
+
+## D009 · 2026-12-11 09:19 ET (approx.; answer seen 09:20) · Sean Brennan
+"A: Fix both (Recommended)": Claude fixes B004 (read `experimental_linear_density_mean`) and B005 (remove the leftover old-style plot call) on the same branch, and turns their BUG cases into passing TEST cases.  ← Q008
+Why: (no reason given)
+Affects: B004, B005; fcn_MapGen_polytopesPredictUnoccupancyRatio, fcn_MapGen_polytopesRadiusDistributions, fcn_MapGen_polytopesShrinkToGapSize and their test scripts.

@@ -1,0 +1,8 @@
+[
+  {"Name": "PathClass",
+   "URL": "https://github.com/ivsg-psu/PathPlanning_PathTools_PathClassLibrary",
+   "Subfolders": ["Functions", "Data"]},
+  {"Name": "GeometryClass",
+   "URL": "https://github.com/ivsg-psu/PathPlanning_GeomTools_GeomClassLibrary",
+   "Subfolders": ["Functions", "Data"]}
+]

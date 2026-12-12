@@ -33,9 +33,13 @@ octave-workspace
 
 # unit test log files
 *script_test_fcn_MapGen_all_stdout.txt
+*script_test_fcn_GridMapGen_all_stdout.txt
 
 # Utility folders
 Utilities/
+
+# The demo menu's memory of which demos were shown (one per computer)
+Data/answersSoFar_*.mat
 
 # --- Claude_BrennanStarterKit (core) ---
 # Personal Claude notes and settings for this repo (one per computer and person)

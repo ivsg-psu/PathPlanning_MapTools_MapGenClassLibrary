@@ -1,0 +1,310 @@
+% script_test_fcn_MapGen_generateVoronoiDiagramBetweenPolytopes.m
+% tests fcn_MapGen_generateVoronoiDiagramBetweenPolytopes.m
+%
+% IVSG template: test script v1.1 (2026-12-10)
+
+% REVISION HISTORY:
+%
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - first write of the test script (W006)
+
+% TO-DO:
+%
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The function's plotting step clears the figure (clf) after MATLAB's
+%   % voronoi has drawn into it, so the figure given in figNum ends up
+%   % empty and the handles in h are deleted. Also, voronoi draws into the
+%   % current figure even when figNum is [] or -1. See the BUG section.
+
+
+%% Set up the workspace
+close all
+
+%% Code demos start here
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%   _____                              ____   __    _____          _
+%  |  __ \                            / __ \ / _|  / ____|        | |
+%  | |  | | ___ _ __ ___   ___  ___  | |  | | |_  | |     ___   __| | ___
+%  | |  | |/ _ \ '_ ` _ \ / _ \/ __| | |  | |  _| | |    / _ \ / _` |/ _ \
+%  | |__| |  __/ | | | | | (_) \__ \ | |__| | |   | |___| (_) | (_| |  __/
+%  |_____/ \___|_| |_| |_|\___/|___/  \____/|_|    \_____\___/ \__,_|\___|
+%
+%
+% See: https://patorjk.com/software/taag/#p=display&f=Big&t=Demos%20Of%20Code
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Figures start with 1
+%
+% Each DEMO case is written to be copied: the call is on its own line,
+% exactly as a person would type it, with a comment explaining each input.
+% Anything only the test needs is marked "For automatic testing only".
+% Checks that need captured output (evalc) or hidden setup go in the TEST
+% cases below, never here.
+
+close all;
+fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
+
+%% DEMO case: Voronoi diagram between convex polytopes
+figNum = 10001;
+titleString = sprintf('DEMO case: Voronoi diagram between convex polytopes');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); clf;
+
+% Make a field of convex polytopes from Halton points 200 to 301 in the
+% unit square, keep only those inside the square, and shrink them so there
+% is a gap of 0.025 between neighbors
+seedGeneratorNames = 'haltonset';
+seedGeneratorRanges = [200 301];
+AABBs = [0 0 1 1];
+mapStretchs = [1 1];
+[polytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
+    seedGeneratorNames,...  % string or cellArrayOf_strings with the name of the seed generator to use
+    seedGeneratorRanges,... % vector or cellArrayOf_vectors with the range of points from generator to use
+    (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
+    (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
+    (-1));
+trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, [0 0 1 1], -1);
+shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(trimmedPolytopes, 0.025, -1);
+
+% The call, exactly as you would type it:
+%   shrunkPolytopes - the polytope field, made above
+%   isNonconvex     - 0 because every polytope here is convex (the
+%                     vertices themselves are used as Voronoi seed points)
+%   figNum          - the figure to plot into (omit it for no plot)
+isNonconvex = 0;
+[vx, vy, h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(shrunkPolytopes, isNonconvex, figNum);
+
+% For automatic testing only: make sure the figure opened up. (The
+% function leaves it empty; see the BUG section.)
+assert(~isempty(findall(groot,'Type','figure','Number',figNum)));
+
+% Show the result: polytopes in blue, Voronoi edges in red
+fcn_MapGen_plotPolytopes(shrunkPolytopes, [0 0 1], [], figNum);
+axesHandle = get(findall(groot,'Type','figure','Number',figNum),'CurrentAxes');
+plot(axesHandle, vx, vy, 'r-');
+axis(axesHandle, [-0.5 1.5 -0.5 1.5]);
+
+sgtitle(titleString, 'Interpreter','none');
+
+% For automatic testing only: check the results
+% Check variable types
+assert(isnumeric(vx));
+assert(isnumeric(vy));
+
+% Check variable sizes: one column per Voronoi edge, start and end rows
+assert(size(vx,1)==2);
+assert(isequal(size(vx),size(vy)));
+assert(size(vx,2)>0);
+assert(numel(h)==2);
+
+% Check variable values: same as MATLAB's voronoi on the vertices
+[vxExpected, vyExpected] = voronoi([shrunkPolytopes.xv],[shrunkPolytopes.yv]);
+assert(isequal(vx,vxExpected));
+assert(isequal(vy,vyExpected));
+
+%% DEMO case: Voronoi diagram between nonconvex polytopes
+figNum = 10002;
+titleString = sprintf('DEMO case: Voronoi diagram between nonconvex polytopes');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); clf;
+
+% A field of nonconvex polytopes, saved in the testFixtures folder
+load('flood_plain_4.mat','flood_plain_4');
+nonconvexPolytopes = flood_plain_4;
+
+% The call, exactly as you would type it:
+%   nonconvexPolytopes - the polytope field, loaded above
+%   isNonconvex        - 1 because some polytopes are nonconvex: extra
+%                        seed points are added along every side
+%   figNum             - the figure to plot into (omit it for no plot)
+% (MATLAB's voronoi warns about duplicate points here; that is expected.)
+isNonconvex = 1;
+[vx, vy, h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(nonconvexPolytopes, isNonconvex, figNum);
+
+% For automatic testing only: make sure the figure opened up
+assert(~isempty(findall(groot,'Type','figure','Number',figNum)));
+
+% Show the result: polytopes in blue, Voronoi edges in red
+fcn_MapGen_plotPolytopes(nonconvexPolytopes, [0 0 1], [], figNum);
+axesHandle = get(findall(groot,'Type','figure','Number',figNum),'CurrentAxes');
+plot(axesHandle, vx, vy, 'r-');
+
+sgtitle(titleString, 'Interpreter','none');
+
+% For automatic testing only: check the results
+% Check variable types
+assert(isnumeric(vx));
+assert(isnumeric(vy));
+
+% Check variable sizes
+assert(size(vx,1)==2);
+assert(isequal(size(vx),size(vy)));
+assert(numel(h)==2);
+
+% Check variable values: the extra seed points along the sides give more
+% Voronoi edges than the vertices alone would
+[vxVerticesOnly, ~] = voronoi([nonconvexPolytopes.xv],[nonconvexPolytopes.yv]);
+assert(size(vx,2) > size(vxVerticesOnly,2));
+
+
+%% Check assertions for basic path operations and function testing
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%                              _   _
+%      /\                     | | (_)
+%     /  \   ___ ___  ___ _ __| |_ _  ___  _ __  ___
+%    / /\ \ / __/ __|/ _ \ '__| __| |/ _ \| '_ \/ __|
+%   / ____ \\__ \__ \  __/ |  | |_| | (_) | | | \__ \
+%  /_/    \_\___/___/\___|_|   \__|_|\___/|_| |_|___/
+%
+%
+% See: https://patorjk.com/software/taag/#p=display&f=Big&t=Assertions
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Figures start with 2
+
+close all;
+fprintf(1,'Figure: 2XXXXXX: TEST cases\n');
+
+%% TEST case: Two convex squares give the Voronoi diagram of their 8 corners
+figNum = 20001;
+titleString = sprintf('TEST case: Two convex squares give the Voronoi diagram of their 8 corners');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+squares = fcn_INTERNAL_makeSquares([0 0; 3 0], 1);
+[vx, vy, h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(squares, 0, []);
+
+assert(size(vx,1)==2);
+assert(numel(h)==2);
+[vxExpected, vyExpected] = voronoi([0 1 1 0 3 4 4 3],[0 0 1 1 0 0 1 1]);
+assert(isequal(vx,vxExpected));
+assert(isequal(vy,vyExpected));
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% TEST case: The nonconvex option adds seed points, so more edges
+figNum = 20002;
+titleString = sprintf('TEST case: The nonconvex option adds seed points, so more edges');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+squares = fcn_INTERNAL_makeSquares([0 0; 3 0], 1);
+vxConvex = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(squares, 0, []);
+[vxNonconvex, vyNonconvex] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(squares, 1, []);
+
+assert(size(vxNonconvex,1)==2);
+assert(isequal(size(vxNonconvex),size(vyNonconvex)));
+assert(size(vxNonconvex,2) > size(vxConvex,2));
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+
+%% Fast Mode Tests
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%  ______        _     __  __           _        _______        _
+% |  ____|      | |   |  \/  |         | |      |__   __|      | |
+% | |__ __ _ ___| |_  | \  / | ___   __| | ___     | | ___  ___| |_ ___
+% |  __/ _` / __| __| | |\/| |/ _ \ / _` |/ _ \    | |/ _ \/ __| __/ __|
+% | | | (_| \__ \ |_  | |  | | (_) | (_| |  __/    | |  __/\__ \ |_\__ \
+% |_|  \__,_|___/\__| |_|  |_|\___/ \__,_|\___|    |_|\___||___/\__|___/
+%
+%
+% See: http://patorjk.com/software/taag/#p=display&f=Big&t=Fast%20Mode%20Tests
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Figures start with 8
+
+close all;
+fprintf(1,'Figure: 8XXXXXX: FAST mode cases\n');
+
+%% Basic example - NO FIGURE
+figNum = 80001;
+fprintf(1,'Figure: %.0f: FAST mode, empty figNum\n',figNum);
+figure(figNum); close(figNum);
+
+squares = fcn_INTERNAL_makeSquares([0 0; 3 0], 1);
+[vx, vy] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(squares, 0, []);
+
+[vxExpected, vyExpected] = voronoi([0 1 1 0 3 4 4 3],[0 0 1 1 0 0 1 1]);
+assert(isequal(vx,vxExpected));
+assert(isequal(vy,vyExpected));
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% Basic fast mode - NO FIGURE, FAST MODE
+figNum = 80002;
+fprintf(1,'Figure: %.0f: FAST mode, figNum=-1\n',figNum);
+figure(figNum); close(figNum);
+
+squares = fcn_INTERNAL_makeSquares([0 0; 3 0], 1);
+[vx, vy] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(squares, 0, -1);
+
+[vxExpected, vyExpected] = voronoi([0 1 1 0 3 4 4 3],[0 0 1 1 0 0 1 1]);
+assert(isequal(vx,vxExpected));
+assert(isequal(vy,vyExpected));
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+
+%% BUG cases
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%  ____  _    _  _____
+% |  _ \| |  | |/ ____|
+% | |_) | |  | | |  __    ___ __ _ ___  ___  ___
+% |  _ <| |  | | | |_ |  / __/ _` / __|/ _ \/ __|
+% | |_) | |__| | |__| | | (_| (_| \__ \  __/\__ \
+% |____/ \____/ \_____|  \___\__,_|___/\___||___/
+%
+% See: http://patorjk.com/software/taag/#p=display&v=0&f=Big&t=BUG%20cases
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% All bug case figures start with the number 9
+
+% close all;
+
+%% BUG
+% No call errors. Two plotting problems were found (2026_12_11), noted
+% here rather than tested, so the tests do not lock them in:
+% - The function calls h = voronoi(...), which draws into the current
+%   figure, then its plotting step runs clf on figure figNum. So the figure
+%   given in figNum ends up empty, and the handles returned in h are
+%   deleted (isgraphics(h) is false).
+% - With figNum [] or -1, voronoi still draws into whatever figure is
+%   current (and opens a new one if none is open).
+
+%% Fail conditions
+if 1==0
+
+    %% Fails because is_nonconvex is missing (too few inputs)
+    squares = fcn_INTERNAL_makeSquares([0 0; 3 0], 1);
+    fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(squares);
+
+end
+
+
+%% Functions follow
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%   ______                _   _
+%  |  ____|              | | (_)
+%  | |__ _   _ _ __   ___| |_ _  ___  _ __  ___
+%  |  __| | | | '_ \ / __| __| |/ _ \| '_ \/ __|
+%  | |  | |_| | | | | (__| |_| | (_) | | | \__ \
+%  |_|  |_|\__,_|_|_| |_|\___|\__|_|\___/|_| |_|___/
+%
+% See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% fcn_INTERNAL_makeSquares
+function polytopes = fcn_INTERNAL_makeSquares(lowerLeftCorners, sideLength)
+% Makes one square polytope for each row of lowerLeftCorners ([x y] of the
+% lower-left corner), each side sideLength long, with all fields filled in
+emptyPolytope = fcn_MapGen_polytopeFillEmptyPoly(-1);
+polytopes = repmat(emptyPolytope, 1, size(lowerLeftCorners,1));
+for ith_poly = 1:size(lowerLeftCorners,1)
+    polytopes(ith_poly).vertices = lowerLeftCorners(ith_poly,:) + sideLength*[0 0; 1 0; 1 1; 0 1; 0 0];
+end
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+end % Ends fcn_INTERNAL_makeSquares

@@ -57,6 +57,11 @@ function poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, va
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Reads field_stats.experimental_linear_density_mean, the field that
+%   % fcn_MapGen_statsPolytopes makes; the old name linear_density_mean
+%   % does not exist, so every call errored (B004)
 
 % TO-DO:
 % 
@@ -162,7 +167,7 @@ poly_size_stats.a_d_eff_i_eval_at_o_avg = [];
 max_radius_field = max(extractfield(polytopes,'max_radius'));
 field_stats = fcn_MapGen_statsPolytopes(polytopes, -1);
 field_avg_r_D = field_stats.avg_r_D;
-N_int = field_stats.linear_density_mean;
+N_int = field_stats.experimental_linear_density_mean;
 D_L = field_avg_r_D;
 D_L_i_avg = D_L/N_int*1000;
 o_avg = mean(extractfield(polytopes,'max_radius'))*1000-D_L_i_avg;

@@ -8,6 +8,8 @@
 % -- first write of function
 % 2025_07_17 by Sean Brennan
 % -- imported into MapGen library with updates to formatting
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- added TEST case 20008: a one-column seedMap matrix is refused (D003)
 
 %% Set up the workspace
 close all
@@ -357,6 +359,27 @@ assert(isequal(occupancyMatrix,occupancyMatrix2));
 
 % Make sure plot opened up
 assert(isequal(get(gcf,'Number'),fig_num));
+
+%% TEST case: a one-column seedMap matrix is refused by the input check
+% The matrix seedMap must have 2 or more columns (MapGen D003). Uses no
+% figure: the call is expected to stop with an input-check error.
+fig_num = 20008;
+titleString = sprintf('TEST case: a one-column seedMap matrix is refused by the input check');
+fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
+
+% Set input arguments
+seedMap = rand(30,1);
+
+% Call the function; it must error
+flagErrorThrown = false;
+try
+    fcn_GridMapGen_generateRandomOccupancyMap(...
+        'seedMap', (seedMap), ...
+        'figNum',(fig_num));
+catch
+    flagErrorThrown = true;
+end
+assert(flagErrorThrown, 'A one-column seedMap should have been refused by the input check.');
 
 
 

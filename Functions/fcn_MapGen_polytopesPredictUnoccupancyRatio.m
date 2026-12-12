@@ -60,6 +60,11 @@ function unocc_ests = fcn_MapGen_polytopesPredictUnoccupancyRatio(...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Reads field_stats.experimental_linear_density_mean, the field that
+%   % fcn_MapGen_statsPolytopes makes; the old name linear_density_mean
+%   % does not exist, so every call errored (B004)
 
 % TO-DO:
 % 
@@ -153,7 +158,7 @@ field_avg_r_D = field_stats.avg_r_D;
 occ_area = field_stats.occupied_area;
 r_occ_meas = occ_area/total_area; % calculated occupancy ratio
 r_unocc_meas = 1-r_occ_meas;
-lambda = field_stats.linear_density_mean;
+lambda = field_stats.experimental_linear_density_mean;
 P_tot = field_stats.total_perimeter;
 P_tot_orig = pre_shrink_stats.total_perimeter;
 N_vert = field_stats.NtotalVertices;
@@ -220,7 +225,7 @@ unocc_ests.A_unocc_est_poly_fit = A*x^2+B*x+C;
 %% r_L,unocc estimates
 
 %% r_L,unocc from gap width and side angle
-N_int = field_stats.linear_density_mean;
+N_int = field_stats.experimental_linear_density_mean;
 num_spaces = N_int + 1;
 side_angles = [];
 AABBs = [];
