@@ -1,11 +1,12 @@
-# Handoff — 2026-12-11
-Was doing: B004 and B005 fixes (D009 ← Q008), on top of the unattended night's work: W003 migration + W004 (8cd8474), W007 (d0602e9), W006 nine test scripts (505ac14); B003 sent to the kit (W011, taken as Kit W079); kit request W078 answered.
-Branch: claude/2026-12-11-mapgen-template-v1.4 (stacked on the unmerged claude/2026-12-10-claude-md-fill: Sean merges only the newer pull request and closes the older one)
+# Handoff — 2026-12-15 02:17 ET
+Was doing: work queue moved to cards (acadf13), goals confirmed (D010, db92c21), and card W011 finished: the two test scripts check each case's own figure (template test script v1.2), 3 of 3 hidden runs passed; committed on `claude/2026-12-15-work-queue-cards` (records plus two test scripts).
+Branch: claude/2026-12-15-work-queue-cards (from main after pull request #11, 3ba598b)
 Files touched (uncommitted): none after the commit
 Running now: nothing
-Next step: after the merge, T001 (Sean); with Sean's OK, B006, B007, B008, B001, B002; W009 needs the list of repos that call fcn_GridMapGen_ functions. B001's two demos that failed on linear_density_mean may run now (not rechecked).
+Next step: card #1 (W003) to Finished with 3ba598b; then the cards Next by Sean: T001 (judge the demo menu), W009 (name the calling repos), W008 (OK the demo renames).
 Open questions: none numbered.
-Waiting on the user: the merge (MRG1); T001; the caller list for W009; OK to fix B001, B002, B006–B008.
-Gotchas found this session: ID ledger started at D001 though D001 was used; reading a folder outside the session prompts per file (add it to the session once); the Geometry release lacks fcn_geometry_findIntersectionOfSegments and fcn_geometry_checkInputsToFunctions; running several demos in one base workspace makes leftover variables break later demos; in hidden runs gcf jumps to an older figure at random (B003): check a figure by its number with findall, not with gcf; runtests runs each %% section on its own (no shared variables); fcn_MapGen_statsPolytopes' experimental_linear_density_mean is random (rng(1) in tests); fcn_MapGen_polytopesRadiusDistributions takes about 2 minutes per call, so its test takes about 12 minutes (the Bash call needs a long timeout or a background run).
+Waiting on the user: T001; the W009 caller list; the W008 naming OK; OK to fix B001, B002, B006–B009; merge of this branch when convenient (records and test scripts only).
+Gotchas found this session: run MATLAB tests from the repo root by name: `runtests` on a full path changes into `Functions\`, and `fcn_MapGen_loadTestMap` reads maps from `pwd\Data` (B009); a long `matlab -batch` output is saved where Claude may not read it, so capture test output with evalc and print only result lines; in hidden runs gcf jumps to an older figure at random: check a figure by its handle; runtests runs each %% section on its own; `fcn_MapGen_statsPolytopes`' experimental_linear_density_mean is random (rng(1) in tests); `fcn_MapGen_polytopesRadiusDistributions` takes about 2 minutes per call.
+Requests: REQ__Kit_W087 answered (Taken, W011); none of this repo's own requests is waiting.
 Commit message files: C:\Users\snb10\Desktop\Claude\Project_MapGenClassLibrary\commits\MapGenClassLibrary\ (the kit's hook renames used ones COMMITTED_...)
 Context not carried over: none

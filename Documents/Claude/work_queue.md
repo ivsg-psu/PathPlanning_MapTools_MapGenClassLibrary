@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q010 · S001 · W012 · D011 · T002 · B009 · L002 · R001**
+**ID ledger: next Q010 · S001 · W012 · D011 · T002 · B010 · L002 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
@@ -17,7 +17,7 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-15 02:03*
+*As of: 2026-12-15 02:17*
 
 ### #1 MapGen is on IVSG template release v1.4, merged into main
 *The migration (bootstrap block, `dependencies.json`, `DemoScripts/` with a menu, README, the seedMap check fix) and the new tests were merged as pull request #11 (3ba598b). Nothing is left but moving this card to Finished.*
@@ -68,23 +68,7 @@
 - **As of:** 2026-12-15 01:59
 - **ID:** W009
 
-### #4 Hidden test runs no longer fail on the random figure jump
-*In Claude's hidden runs the current figure (gcf) sometimes jumps back to an older figure, so the template's "plot opened up" check failed although the plot was right (bug B003). The kit confirmed it and updated its skill; Templates answered with a new check in test script v1.2 (kit request W087, 2026-12-14). Left: the receipt, and the change in MapGen's two affected test scripts.*
-- **Status:** Now
-- **Goal:** G2
-- **What:** Close the request to the kit, and switch the two affected test scripts to the template's handle-based figure check.
-- **Why:** False failures in hidden runs look like real bugs and waste review time.
-- **How:** Write a Taken receipt for `REQ__Kit_W087`; then in `script_test_fcn_MapGen_loadTestMap.m` and `script_test_fcn_MapGen_generatePolysFromSeedGeneratorNames.m` replace `assert(isequal(get(gcf,'Number'),figNum))` with the v1.2 pattern (`figHandle = figure(figNum)` ... `assert(~isempty(findobj(figHandle,'Type','axes')))`), and run both hidden.
-- **Then:** Bug B003 closes.
-- **Next by:** Claude
-- **Next:** Write the Taken receipt for `REQ__Kit_W087` in the kit's mailbox.
-- **Sean's part:** Unattended: none.
-- **Duration:** Claude 30 min
-- **Can start:** now
-- **As of:** 2026-12-15 01:59
-- **ID:** W011
-
-### #5 The 11 demo scripts meet the template's demo-script rules
+### #4 The 11 demo scripts meet the template's demo-script rules
 *The demos were moved into `DemoScripts/` but not rewritten; 7 of them stop with errors (bug B001).*
 - **Status:** Now
 - **Goal:** G1
@@ -118,7 +102,7 @@
 *Full B-items are kept here until closed (skill debugging). Fixing them waits on Sean's OK, one at a time (B004 and B005 fixed 2026-12-11, D009).*
 - B001 (found 2026-12-11 by Claude's hidden run; predates the migration, checked by rerunning with the old setup) Seven demo scripts in `DemoScripts/` stop with an error. Repro: `script_demo_MapGen`, then each script by name. Expected: each runs to the end. Actual: `compare_random_normal_to_halton` and `fcn_MapGen_polytopesShrinkToGapSize`: unrecognized field `linear_density_mean`; `fcn_MapGen_generateVoronoiDiagramBetweenPolytopes` and `fcn_MapGen_polytopesPredictUnoccupancyRatio`: no function `fcn_MapGen_polytopesShrinkFromEdges`; `fcn_MapGen_polytopesFlattenMap`: `figNum` undefined; `fcn_MapGen_polytopesPredictLengthCostRatio`: `fcn_MapGen_statsPolytopes` line 370, "Unexpected results found in overlap calculations"; `removalOfSelfIntersection`: an assert fails. The menu marks these "not working yet".
 - B002 (found 2026-12-11; predates the migration: the demo's own content, unchanged) `script_demo_MapGen` stops after its third demo figure: "Unrecognized function or variable 'trimmed_polytopes'". Expected: the demo runs to the end.
-- B003 (found 2026-12-11; seen with the old setup too) `script_test_fcn_MapGen_loadTestMap` (cases 4–9, which ones varies by run) and `script_test_fcn_MapGen_generatePolysFromSeedGeneratorNames` (case 20004) fail `assert(isequal(get(gcf,'Number'),figNum))` in hidden runs (`matlab -batch -noFigureWindows`). Diagnosed 02:55 (probe `claudeRun_B003probe.m`): in hidden runs the current figure jumps back to an earlier figure at random after a map is loaded and plotted; the plot itself goes to figNum. A hidden-run effect, not a MapGen bug; the fix is a template choice, sent to the kit as W011. Not yet known whether it also happens in a normal MATLAB.
+- B009 (found 2026-12-15 by Claude's hidden run; predates the migration) `fcn_MapGen_loadTestMap` finds its stored maps at `fullfile(pwd,'Data',...)` (lines 223, 242, 252 and on), so it works only when MATLAB's current folder is the repo root. From any other folder it does not find the map, rebuilds it, and fails to save it ("Cannot create 'DATA_fcn_MapGen_loadTestMap_shrunk_polytopes1.mat' because '...\Functions\Data' does not exist"). Repro: `runtests` on its test script by full path (which changes into `Functions\`). Expected: the maps are found from any folder (for example by the function's own location).
 - B008 (found 2026-12-11 after the B004 fix; predates the migration) `fcn_MapGen_polytopesRadiusDistributions` with a figure number errors "Index in position 1 exceeds array bounds. Index must not exceed 21." (line 433, its plotting code). Before that it prints histogram objects to the screen (a missing `;`) and writes six `d_eff_*.fig` files into the current folder (`savefig`, line 434). Without a figure number it works but is slow (minutes for 21 polytopes: the loop at lines 362-385 steps every 0.2 offset, every 0.1 depth and every bin). Repro: BUG case 90001 in its test script.
 - B006 (found 2026-12-11 by the W006 tests; predates the migration) `fcn_MapGen_polytopesFlattenMap`: without a figure number (none, `[]` or -1) it errors "Unrecognized function or variable 'figNum'" (line 145). Overlapping polytopes also fail: the plot errors because the triangles' cost is not numeric (set by a DEPRECATED function), the recursive call at line 290 passes no figure number, and the `overlapped_real_world_polys` fixture errors at line 237 (struct fields do not match). Works only for polytopes that do not overlap, with a figure number.
 - B007 (found 2026-12-11 by the W006 tests; predates the migration) `fcn_MapGen_generateVoronoiDiagramBetweenPolytopes` calls `clf` (line 184) after `voronoi` has drawn, so its figure ends up empty and the returned plot handles are deleted. No error. Smaller findings sit in the new test scripts' TO-DO lists (ugvSensorErrorBubble, the ugvSensorError header, RadiusDistributions writes `.fig` files into the current folder, polytopeShrinkEvenly_FAST needs a function now only in `DEPRECATED/`).
@@ -138,6 +122,7 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] W011 and B003 Hidden test runs no longer fail on the random figure jump: the kit's skill now says to judge a figure by its handle, Templates answered with test script v1.2 (kit request W087, Taken receipt written), and `script_test_fcn_MapGen_loadTestMap` and `script_test_fcn_MapGen_generatePolysFromSeedGeneratorNames` check each case's own figure; both passed 3 of 3 hidden runs (21/21 each). Case 20005's old check passed only by accident and now checks that nothing is drawn (claude/2026-12-15-work-queue-cards, 2026-12-15)
 - [x] B004 PredictUnoccupancyRatio and RadiusDistributions read `experimental_linear_density_mean` (the field `fcn_MapGen_statsPolytopes` makes); 3 functions run again, their BUG cases are now DEMO/TEST/FAST cases. Note: their answers vary from run to run, since that field comes from 10 random sample lines; tests fix the seed with `rng(1)` (D009 ← Q008, 2026-12-11)
 - [x] B005 `polytopesShrinkToGapSize` runs with a figure number (leftover old-style plot call removed; debug mode plots into `debug_figNum`); BUG case 90001 is now TEST case 20003 (D009 ← Q008, 2026-12-11)
 - [x] W006 Test scripts for the 9 functions that had none (MUST 2): all 9 pass in a hidden run, outside their BUG cases; 4 of the functions are broken (B004–B007), and those cases wait under BUG in `if 1==0` (claude/2026-12-11-mapgen-template-v1.4, 2026-12-11)

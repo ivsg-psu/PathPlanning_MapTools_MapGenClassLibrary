@@ -12,6 +12,14 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_15 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Each plotting case keeps its figure in figHandle and checks that
+%   % figure for axes, instead of checking gcf (template test script
+%   % v1.2). In hidden runs gcf jumps to an older figure at random, which
+%   % made case 20004 fail although the plot was right (B003)
+% - TEST case 20005 (default inputs, no figure number) now checks that
+%   % nothing is drawn; its old check passed only by accident
 
 % TO-DO:
 % 
@@ -44,7 +52,7 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: basic example of multiple tilings on same map');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 
 mapStretch = [1 1];
@@ -84,7 +92,7 @@ mapStretchs{ith_set,1} = mapStretch;
     (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
     (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -123,13 +131,13 @@ assert(isempty(polytopes(1).parent_poly_id));
 % (these change randomly)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% DEMO case: Create overlapping sets
 figNum = 10002;
 titleString = sprintf('DEMO case: Create overlapping sets');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 
 mapStretch = [1 1];
@@ -163,7 +171,7 @@ mapStretchs{ith_set,1} = mapStretch;
     (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
     (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -202,14 +210,14 @@ assert(isempty(polytopes(1).parent_poly_id));
 % (these change randomly)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% DEMO case: Animate a set moving sideways
 close all;
 figNum = 10003;
 titleString = sprintf('DEMO case: Animate a set moving sideways');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 
 mapStretch = [1 1];
@@ -242,7 +250,7 @@ end
     (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
     (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -281,7 +289,7 @@ assert(isempty(polytopes(1).parent_poly_id));
 % (these change randomly)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %%
 if 1==1
@@ -318,7 +326,7 @@ fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 figNum = 20001;
 titleString = sprintf('TEST case: Show that the mapStretch works with multiple generators');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapStretch = [100 200];
 set_range = [1 100];
@@ -357,7 +365,7 @@ mapStretchs{ith_set,1} = mapStretch;
     (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
     (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -396,13 +404,13 @@ assert(isempty(polytopes(1).parent_poly_id));
 % (these change randomly)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Single set test
 figNum = 20001;
 titleString = sprintf('TEST case: Single set test');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapStretch = [1 1];
 set_range = [1 100];
@@ -429,7 +437,7 @@ mapStretchs{ith_set,1} = mapStretch;
     (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
     (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -468,13 +476,13 @@ assert(isempty(polytopes(1).parent_poly_id));
 % (these change randomly)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Single set test with sobolset
 figNum = 20002;
 titleString = sprintf('TEST case: Single set test with sobolset');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapStretch = [1 1];
 set_range = [1 100];
@@ -501,7 +509,7 @@ mapStretchs{ith_set,1} = mapStretch;
     (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
     (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -540,13 +548,13 @@ assert(isempty(polytopes(1).parent_poly_id));
 % (these change randomly)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Single set test with non cell inputs
 figNum = 20003;
 titleString = sprintf('TEST case: Single set test with non cell inputs');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 
 
@@ -571,7 +579,7 @@ mapStretchs = mapStretch;
     (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
     (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -610,13 +618,13 @@ assert(isempty(polytopes(1).parent_poly_id));
 % (these change randomly)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Test of all generator types
 figNum = 20004;
 titleString = sprintf('TEST case: Test of all generator types');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 allGeneratorTypes = {'haltonset', 'sobolset','lhsdesign','rand','randn'};
 
@@ -652,7 +660,7 @@ for ith_set = 1:length(allGeneratorTypes)
         (figNum));
     title(allGeneratorTypes{ith_set})
 
-    sgtitle(titleString, 'Interpreter','none');
+    sgtitle(figHandle, titleString, 'Interpreter','none');
     legend('off');
     axis equal
 
@@ -693,14 +701,14 @@ for ith_set = 1:length(allGeneratorTypes)
     % (these change randomly)
 
     % Make sure plot opened up
-    assert(isequal(get(gcf,'Number'),figNum));
+    assert(~isempty(findobj(figHandle,'Type','axes')));
 end
 
 %% TEST case: default inputs
 figNum = 20005;
 titleString = sprintf('TEST case: default inputs');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 
 set_range = [1 100];
@@ -714,7 +722,7 @@ Nsets = 1;
     set_range...    % vector or cellArrayOf_vectors with the range of points from generator to use
     );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -752,8 +760,10 @@ assert(isempty(polytopes(1).parent_poly_id));
 % Check variable values
 % (these change randomly)
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+% Make sure nothing was drawn: the call gives no figure number, and the
+% function's default is no plot. (The old check, gcf equal to figNum,
+% passed only because this case had made figure figNum current.)
+assert(isempty(findobj(figHandle,'Type','axes')));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
