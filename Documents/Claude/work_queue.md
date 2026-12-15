@@ -17,25 +17,9 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-15 02:17*
+*As of: 2026-12-15 03:39*
 
-### #1 MapGen is on IVSG template release v1.4, merged into main
-*The migration (bootstrap block, `dependencies.json`, `DemoScripts/` with a menu, README, the seedMap check fix) and the new tests were merged as pull request #11 (3ba598b). Nothing is left but moving this card to Finished.*
-- **Status:** Now
-- **Goal:** G1
-- **What:** Bring the repo up to the lab's template release v1.4: install code, dependency list, demo folder and menu, README facts.
-- **Why:** So MapGen installs its libraries and sets its path the same way as every other IVSG repo, and repos that use it can install it the standard way.
-- **How:** Done on branch `claude/2026-12-11-mapgen-template-v1.4`; changes listed in `Documents/Documentation_MapGenClassLibrary_templateMigration.md` section 3.
-- **Then:** Sean judges the demo menu (card #2).
-- **Next by:** Claude
-- **Next:** Move this card to Finished with commit 3ba598b (pull request #11).
-- **Sean's part:** Unattended: nothing left; the merge is done.
-- **Duration:** Claude 2 min
-- **Can start:** now
-- **As of:** 2026-12-15 01:59
-- **ID:** W003
-
-### #2 Sean has judged the demo menu's titles and order
+### #1 Sean has judged the demo menu's titles and order
 *The main demo now opens a menu of the 11 demo scripts. A script checked that it runs; whether the titles and order make sense is a person's judgment.*
 - **Status:** Now
 - **Goal:** G1
@@ -51,7 +35,7 @@
 - **As of:** 2026-12-15 01:59
 - **ID:** T001
 
-### #3 The GridMapGen functions carry the repo's prefix, with every caller updated
+### #2 The GridMapGen functions carry the repo's prefix, with every caller updated
 *Sean chose the new names `fcn_MapGen_grid...` (decision D008). Claude may not search other repos, so the rename waits until Sean names the repos that call these functions.*
 - **Status:** Blocked
 - **Goal:** G3
@@ -68,7 +52,7 @@
 - **As of:** 2026-12-15 01:59
 - **ID:** W009
 
-### #4 The 11 demo scripts meet the template's demo-script rules
+### #3 The 11 demo scripts meet the template's demo-script rules
 *The demos were moved into `DemoScripts/` but not rewritten; 7 of them stop with errors (bug B001).*
 - **Status:** Now
 - **Goal:** G1
@@ -96,7 +80,7 @@
 
 ### Tests to run
 *T-step ranges and the design file they are in.*
-- T001: card #2 above.
+- T001: card #1 above.
 
 ## Bugs (open)
 *Full B-items are kept here until closed (skill debugging). Fixing them waits on Sean's OK, one at a time (B004 and B005 fixed 2026-12-11, D009).*
@@ -122,6 +106,7 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] W003 MapGen on IVSG template release v1.4 (bootstrap block, `dependencies.json`, `DemoScripts/` with a menu, README facts, seedMap check fix, new tests): merged into main by Sean as pull request #11 (3ba598b), with #10 (a78c026) (card closed 2026-12-15)
 - [x] W011 and B003 Hidden test runs no longer fail on the random figure jump: the kit's skill now says to judge a figure by its handle, Templates answered with test script v1.2 (kit request W087, Taken receipt written), and `script_test_fcn_MapGen_loadTestMap` and `script_test_fcn_MapGen_generatePolysFromSeedGeneratorNames` check each case's own figure; both passed 3 of 3 hidden runs (21/21 each). Case 20005's old check passed only by accident and now checks that nothing is drawn (claude/2026-12-15-work-queue-cards, 2026-12-15)
 - [x] B004 PredictUnoccupancyRatio and RadiusDistributions read `experimental_linear_density_mean` (the field `fcn_MapGen_statsPolytopes` makes); 3 functions run again, their BUG cases are now DEMO/TEST/FAST cases. Note: their answers vary from run to run, since that field comes from 10 random sample lines; tests fix the seed with `rng(1)` (D009 ← Q008, 2026-12-11)
 - [x] B005 `polytopesShrinkToGapSize` runs with a figure number (leftover old-style plot call removed; debug mode plots into `debug_figNum`); BUG case 90001 is now TEST case 20003 (D009 ← Q008, 2026-12-11)
