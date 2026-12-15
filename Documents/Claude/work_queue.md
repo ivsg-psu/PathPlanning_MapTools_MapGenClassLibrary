@@ -1,40 +1,121 @@
-# Work queue: MapGenClassLibrary   (updated 2026-12-11)
-Next IDs: Q009 · S001 · W012 · D010 · T002 · B009 · L002 · R001
-<!-- Kit v0.9. Read at session start by the startup hook (first ~120 lines), so keep the important parts near the top and the file under ~150 lines. Claude updates the ID ledger in the same edit that assigns an ID. -->
+# Work queue: MapGenClassLibrary
+**ID ledger: next Q010 · S001 · W012 · D010 · T002 · B009 · L002 · R001**
+<!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
-## Now
-*What Claude is actively doing; at most two items, each with what "done" looks like.*
-- 
+## Goals
+- **G1 (draft) MapGen follows the current IVSG template, so it installs, sets its path and tests the same way as the other IVSG libraries.** Done when: the migration is merged, Sean has judged the demo menu, and the demo scripts meet the template's demo-script rules.
+- **G2 (draft) Every MapGen function and demo runs without error, so path-planning researchers can trust the maps it makes.** Done when: the full test suite and every script in `DemoScripts/` run to the end in a hidden run, with no false failures.
+- **G3 (draft) MapGen's function names follow the IVSG naming rules without breaking any caller in other repos.** Done when: the `GridMapGen/` functions carry the `fcn_MapGen_` prefix and every known caller is updated.
+
+## Names
+- **MapGen**: this repo, MapGenClassLibrary: MATLAB code that builds polytope obstacle maps for testing path planners.
+- **GridMapGen**: the `GridMapGen/` folder of this repo: grid (occupancy) maps; its functions are still named `fcn_GridMapGen_...`.
+- **IVSG template**: the lab's standard repo layout and install code, kept in the Templates repo (`Errata_MATLAB_Templates`); its **bootstrap block** is the install code copied verbatim into `script_demo_MapGen.m`.
+- **DemoScripts**: the folder of 11 demo scripts, started from the menu in `script_demo_MapGen.m`.
+- **Hidden run**: Claude's test runs in a separate MATLAB with no figure windows (`matlab -batch ... -noFigureWindows`).
+- **The kit**: Claude's shared rules and skills (`_Kit`), which answer requests from repos through the shared Requests folder.
+- **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*W- and T-items, highest first, grouped High / Medium / Low / Someday. Open items only, redrawn after each finished item; a finished item moves to "Finished" below, newest first (`- [x] W031 Title (commit, date)`), never dropped. Format: `- [ ] W### (<tag>) Title — done when: … — links: Q/D/B IDs`, the tag saying who the item needs (Kit W072): **Blocked** (the item ends with why and on whom), **<User> heavy** (much interaction), **<User> light** (a few questions), **Unattended** (can run while the user is away); `<User>` is the user's first name (`Sean light`). Tags never reorder the list.*
-### High
-- [ ] W003 (Blocked) Migrate to IVSG template release v1.4 (MG1–MG10, `Documents/Documentation_MapGenClassLibrary_templateMigration.md` section 3; takes in W002 and W004) — done when: merged into main — links: D004–D007. Built and tested hidden on `claude/2026-12-11-mapgen-template-v1.4`; Blocked on Sean: the merge. No failure new to the migration (section 6 of the doc)
-- [ ] B001/B002, B006–B008 (Sean light) Older bugs found by the hidden runs and the new W006 tests (see Bugs): fix with Sean's OK, one at a time (B004 and B005 fixed 2026-12-11, D009)
-### Medium
-- [ ] W009 (Blocked) Rename the 5 `GridMapGen/` functions `fcn_GridMapGen_...` to `fcn_MapGen_grid...` (D008), every caller listed first — Blocked on Sean: which other repos call them (Claude may not search outside this repo; BoundedAStar is likely). Q007 answered "C: Not sure yet" (2026-12-11 ~02:53): Sean checks
-- [ ] W011 (Blocked) Waiting on _Kit: REQ_MapGenClassLibrary_W011 (B003: the template's gcf assert fails at random in hidden runs) — Blocked on the kit's answer. Taken as Kit W079 (2026-12-11 03:00); the kit forwards the template part to Templates
-### Low
-- [ ] W008 (Sean light) Bring the 11 demo scripts up to the demo-script v1.0 rules (one figure, titled, narrated steps); rename them `script_demo_MapGen_<topic>`
-### Someday
-- [ ] W010 Per-file `IVSG template: <kind> vX.Y` lines — SHOULD 3. Moved here 2026-12-11 03:00: 27 of 44 functions still use the old varargin layout, so a "function v1.0" line would claim a match that is not there; the lines go in with the Name=Value conversion
-- [ ] Name=Value options (both-form, KIT-D031); `fcn_MapGen_polytopeShrinkEvenly_FAST` underscore (C1); the demo's TO-DO list; fill `Documents/Documentation_MapGenClassLibrary_template.md`; the Geometry release has neither `fcn_geometry_findIntersectionOfSegments` (only in its TO_MOVE/OLD) nor `fcn_geometry_checkInputsToFunctions`, which two MapGen files name
+*As of: 2026-12-15 01:59*
+
+### #1 MapGen is on IVSG template release v1.4, merged into main
+*The migration (bootstrap block, `dependencies.json`, `DemoScripts/` with a menu, README, the seedMap check fix) and the new tests were merged as pull request #11 (3ba598b). Nothing is left but moving this card to Finished.*
+- **Status:** Now
+- **Goal:** G1
+- **What:** Bring the repo up to the lab's template release v1.4: install code, dependency list, demo folder and menu, README facts.
+- **Why:** So MapGen installs its libraries and sets its path the same way as every other IVSG repo, and repos that use it can install it the standard way.
+- **How:** Done on branch `claude/2026-12-11-mapgen-template-v1.4`; changes listed in `Documents/Documentation_MapGenClassLibrary_templateMigration.md` section 3.
+- **Then:** Sean judges the demo menu (card #2).
+- **Next by:** Claude
+- **Next:** Move this card to Finished with commit 3ba598b (pull request #11).
+- **Sean's part:** Unattended: nothing left; the merge is done.
+- **Duration:** Claude 2 min
+- **Can start:** now
+- **As of:** 2026-12-15 01:59
+- **ID:** W003
+
+### #2 Sean has judged the demo menu's titles and order
+*The main demo now opens a menu of the 11 demo scripts. A script checked that it runs; whether the titles and order make sense is a person's judgment.*
+- **Status:** Now
+- **Goal:** G1
+- **What:** Run `script_demo_MapGen` once in Sean's own MATLAB and judge the demo menu: the 11 titles, their order, and the "not working yet" marks.
+- **Why:** Titles and order are read by students; a test cannot judge whether they read well.
+- **How:** The steps are in `Documents/Documentation_MapGenClassLibrary_templateMigration.md`, "Tests for the user".
+- **Then:** Claude renames or reorders the menu entries Sean asks for.
+- **Next by:** Sean
+- **Next:** Run `script_demo_MapGen` in Sean's MATLAB, look at the menu, and say what to change (or "fine").
+- **Sean's part:** Light: one demo run and a look, about 5 minutes.
+- **Duration:** Sean 5 min, Claude 10 min afterwards
+- **Can start:** now
+- **As of:** 2026-12-15 01:59
+- **ID:** T001
+
+### #3 The GridMapGen functions carry the repo's prefix, with every caller updated
+*Sean chose the new names `fcn_MapGen_grid...` (decision D008). Claude may not search other repos, so the rename waits until Sean names the repos that call these functions.*
+- **Status:** Blocked
+- **Goal:** G3
+- **What:** Rename the 5 functions in `GridMapGen/` from `fcn_GridMapGen_...` to `fcn_MapGen_grid...`, with their test scripts.
+- **Why:** The IVSG naming rule says each repo's functions carry its own prefix; two prefixes in one repo confuse users and the path.
+- **How:** List every caller first (this repo, and each repo Sean names), rename with `git mv`, update callers and tests, run the GridMapGen tests hidden.
+- **Then:** Callers in other repos are changed through change requests to those repos.
+- **Next by:** Sean
+- **Next:** Sean names the other repos that call `fcn_GridMapGen_...` functions (BoundedAStar is likely).
+- **Sean's part:** Light: name the repos, about 5 minutes.
+- **Duration:** Claude 1 h, Sean 5 min
+- **Can start:** when Sean names the calling repos
+- **Waits on:** Sean's list of calling repos (question Q007 was answered "Not sure yet")
+- **As of:** 2026-12-15 01:59
+- **ID:** W009
+
+### #4 Hidden test runs no longer fail on the random figure jump
+*In Claude's hidden runs the current figure (gcf) sometimes jumps back to an older figure, so the template's "plot opened up" check failed although the plot was right (bug B003). The kit confirmed it and updated its skill; Templates answered with a new check in test script v1.2 (kit request W087, 2026-12-14). Left: the receipt, and the change in MapGen's two affected test scripts.*
+- **Status:** Now
+- **Goal:** G2
+- **What:** Close the request to the kit, and switch the two affected test scripts to the template's handle-based figure check.
+- **Why:** False failures in hidden runs look like real bugs and waste review time.
+- **How:** Write a Taken receipt for `REQ__Kit_W087`; then in `script_test_fcn_MapGen_loadTestMap.m` and `script_test_fcn_MapGen_generatePolysFromSeedGeneratorNames.m` replace `assert(isequal(get(gcf,'Number'),figNum))` with the v1.2 pattern (`figHandle = figure(figNum)` ... `assert(~isempty(findobj(figHandle,'Type','axes')))`), and run both hidden.
+- **Then:** Bug B003 closes.
+- **Next by:** Claude
+- **Next:** Write the Taken receipt for `REQ__Kit_W087` in the kit's mailbox.
+- **Sean's part:** Unattended: none.
+- **Duration:** Claude 30 min
+- **Can start:** now
+- **As of:** 2026-12-15 01:59
+- **ID:** W011
+
+### #5 The 11 demo scripts meet the template's demo-script rules
+*The demos were moved into `DemoScripts/` but not rewritten; 7 of them stop with errors (bug B001).*
+- **Status:** Now
+- **Goal:** G1
+- **What:** Bring the 11 scripts in `DemoScripts/` up to demo-script v1.0 (one figure, a title, narrated steps) and rename them `script_demo_MapGen_<topic>`.
+- **Why:** Students learn the library from the demos; the template's rules make each demo readable on its own, and the repo prefix keeps names consistent.
+- **How:** Rework one demo first as a sample for Sean, then the rest; update the menu in `script_demo_MapGen.m`; run each hidden.
+- **Then:** The menu's "not working yet" marks come off as demos are fixed.
+- **Next by:** Sean
+- **Next:** Sean OKs the renaming to `script_demo_MapGen_<topic>` and picks the demo to rework first.
+- **Sean's part:** Light: a naming OK and a look at one sample demo, about 15 minutes.
+- **Duration:** Claude 3 h, Sean 15 min
+- **Can start:** now
+- **As of:** 2026-12-15 01:59
+- **ID:** W008
+
+## Someday
+- W010 Per-file `IVSG template: <kind> vX.Y` lines — SHOULD 3. Moved here 2026-12-11 03:00: 27 of 44 functions still use the old varargin layout, so a "function v1.0" line would claim a match that is not there; the lines go in with the Name=Value conversion
+- Name=Value options (both-form, KIT-D031); `fcn_MapGen_polytopeShrinkEvenly_FAST` underscore (C1); the demo's TO-DO list; fill `Documents/Documentation_MapGenClassLibrary_template.md`; the Geometry release has neither `fcn_geometry_findIntersectionOfSegments` (only in its TO_MOVE/OLD) nor `fcn_geometry_checkInputsToFunctions`, which two MapGen files name
 
 ## Waiting on the user
 *Only what is still undecided or untested; answered items come off as soon as they are read. A BUG answer closes the test and the fix moves to Next or Bugs.*
 ### Questions
 *Self-contained: files, items, options (recommended first), what each leads to.*
-- 
+- Q009 (asked 2026-12-15): are the three draft goals G1–G3 at the top of this file right? (A) Keep them as written, (B) Sean edits them, (C) different goals. When answered, the "(draft)" marks come off.
 
 ### Tests to run
 *T-step ranges and the design file they are in.*
-- T001 (after W003 is merged): `Documents/Documentation_MapGenClassLibrary_templateMigration.md`, "Tests for the user"
-
-## Blocked
-- W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
+- T001: card #2 above.
 
 ## Bugs (open)
-*Full B-items are kept here until closed (skill debugging).*
+*Full B-items are kept here until closed (skill debugging). Fixing them waits on Sean's OK, one at a time (B004 and B005 fixed 2026-12-11, D009).*
 - B001 (found 2026-12-11 by Claude's hidden run; predates the migration, checked by rerunning with the old setup) Seven demo scripts in `DemoScripts/` stop with an error. Repro: `script_demo_MapGen`, then each script by name. Expected: each runs to the end. Actual: `compare_random_normal_to_halton` and `fcn_MapGen_polytopesShrinkToGapSize`: unrecognized field `linear_density_mean`; `fcn_MapGen_generateVoronoiDiagramBetweenPolytopes` and `fcn_MapGen_polytopesPredictUnoccupancyRatio`: no function `fcn_MapGen_polytopesShrinkFromEdges`; `fcn_MapGen_polytopesFlattenMap`: `figNum` undefined; `fcn_MapGen_polytopesPredictLengthCostRatio`: `fcn_MapGen_statsPolytopes` line 370, "Unexpected results found in overlap calculations"; `removalOfSelfIntersection`: an assert fails. The menu marks these "not working yet".
 - B002 (found 2026-12-11; predates the migration: the demo's own content, unchanged) `script_demo_MapGen` stops after its third demo figure: "Unrecognized function or variable 'trimmed_polytopes'". Expected: the demo runs to the end.
 - B003 (found 2026-12-11; seen with the old setup too) `script_test_fcn_MapGen_loadTestMap` (cases 4–9, which ones varies by run) and `script_test_fcn_MapGen_generatePolysFromSeedGeneratorNames` (case 20004) fail `assert(isequal(get(gcf,'Number'),figNum))` in hidden runs (`matlab -batch -noFigureWindows`). Diagnosed 02:55 (probe `claudeRun_B003probe.m`): in hidden runs the current figure jumps back to an earlier figure at random after a map is loaded and plotted; the plot itself goes to figNum. A hidden-run effect, not a MapGen bug; the fix is a template choice, sent to the kit as W011. Not yet known whether it also happens in a normal MATLAB.
@@ -42,12 +123,19 @@ Next IDs: Q009 · S001 · W012 · D010 · T002 · B009 · L002 · R001
 - B006 (found 2026-12-11 by the W006 tests; predates the migration) `fcn_MapGen_polytopesFlattenMap`: without a figure number (none, `[]` or -1) it errors "Unrecognized function or variable 'figNum'" (line 145). Overlapping polytopes also fail: the plot errors because the triangles' cost is not numeric (set by a DEPRECATED function), the recursive call at line 290 passes no figure number, and the `overlapped_real_world_polys` fixture errors at line 237 (struct fields do not match). Works only for polytopes that do not overlap, with a figure number.
 - B007 (found 2026-12-11 by the W006 tests; predates the migration) `fcn_MapGen_generateVoronoiDiagramBetweenPolytopes` calls `clf` (line 184) after `voronoi` has drawn, so its figure ends up empty and the returned plot handles are deleted. No error. Smaller findings sit in the new test scripts' TO-DO lists (ugvSensorErrorBubble, the ugvSensorError header, RadiusDistributions writes `.fig` files into the current folder, polytopeShrinkEvenly_FAST needs a function now only in `DEPRECATED/`).
 
-## Parked / Someday
-- 
-
 ## Rules learned (to place into the kit)
 *`L### (<who>, YYYY-MM-DD HH:MM) "<their words>" → proposed layer: global / skill / project`*
 - L001 (Sean, 2026-12-11 02:05 and 02:09) "Please follow the template for questions like this one" / "Please post questions in clickable panels, with one option at end for "Other" being a textbox entry" → proposed layer: global (Questions from Claude). Why: at 2:05 AM Claude posted Q003–Q006 only as text (KIT-D008 shape plus the design file) and no clickable panel, though the global rule says "Clickable, always". The design file and the clickable panel both carry the question, with the same letters. (AskUserQuestion adds the "Other" textbox itself.)
+
+## Item notes
+*The old priority lines, word for word, kept at the move to cards (2026-12-15).*
+- **W003:** - W003 (Blocked) Migrate to IVSG template release v1.4 (MG1–MG10, `Documents/Documentation_MapGenClassLibrary_templateMigration.md` section 3; takes in W002 and W004) — done when: merged into main — links: D004–D007. Built and tested hidden on `claude/2026-12-11-mapgen-template-v1.4`; Blocked on Sean: the merge. No failure new to the migration (section 6 of the doc)
+- **B001/B002, B006–B008:** - B001/B002, B006–B008 (Sean light) Older bugs found by the hidden runs and the new W006 tests (see Bugs): fix with Sean's OK, one at a time (B004 and B005 fixed 2026-12-11, D009)
+- **W009:** - W009 (Blocked) Rename the 5 `GridMapGen/` functions `fcn_GridMapGen_...` to `fcn_MapGen_grid...` (D008), every caller listed first — Blocked on Sean: which other repos call them (Claude may not search outside this repo; BoundedAStar is likely). Q007 answered "C: Not sure yet" (2026-12-11 ~02:53): Sean checks
+- **W011:** - W011 (Blocked) Waiting on _Kit: REQ_MapGenClassLibrary_W011 (B003: the template's gcf assert fails at random in hidden runs) — Blocked on the kit's answer. Taken as Kit W079 (2026-12-11 03:00); the kit forwards the template part to Templates
+- **W008:** - W008 (Sean light) Bring the 11 demo scripts up to the demo-script v1.0 rules (one figure, titled, narrated steps); rename them `script_demo_MapGen_<topic>`
+- **T001:** - T001 (after W003 is merged): `Documents/Documentation_MapGenClassLibrary_templateMigration.md`, "Tests for the user"
+- **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
 - [x] B004 PredictUnoccupancyRatio and RadiusDistributions read `experimental_linear_density_mean` (the field `fcn_MapGen_statsPolytopes` makes); 3 functions run again, their BUG cases are now DEMO/TEST/FAST cases. Note: their answers vary from run to run, since that field comes from 10 random sample lines; tests fix the seed with `rng(1)` (D009 ← Q008, 2026-12-11)
