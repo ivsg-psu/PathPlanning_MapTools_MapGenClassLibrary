@@ -56,3 +56,8 @@ Affects: W009, GridMapGen/.
 "A: Fix both (Recommended)": Claude fixes B004 (read `experimental_linear_density_mean`) and B005 (remove the leftover old-style plot call) on the same branch, and turns their BUG cases into passing TEST cases.  ← Q008
 Why: (no reason given)
 Affects: B004, B005; fcn_MapGen_polytopesPredictUnoccupancyRatio, fcn_MapGen_polytopesRadiusDistributions, fcn_MapGen_polytopesShrinkToGapSize and their test scripts.
+
+## D010 · 2026-12-15 02:03 ET (answer seen) · Sean Brennan
+"A: Keep as written (Recommended)": the work queue's goals are G1 (MapGen follows the current IVSG template), G2 (every function and demo runs without error) and G3 (function names follow the IVSG naming rules without breaking callers), as drafted at the move to cards.  ← Q009
+Why: (no reason given)
+Affects: Documents/Claude/work_queue.md, Goals and every card's Goal field.

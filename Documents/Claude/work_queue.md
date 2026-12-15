@@ -1,11 +1,11 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q010 · S001 · W012 · D010 · T002 · B009 · L002 · R001**
+**ID ledger: next Q010 · S001 · W012 · D011 · T002 · B009 · L002 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
-- **G1 (draft) MapGen follows the current IVSG template, so it installs, sets its path and tests the same way as the other IVSG libraries.** Done when: the migration is merged, Sean has judged the demo menu, and the demo scripts meet the template's demo-script rules.
-- **G2 (draft) Every MapGen function and demo runs without error, so path-planning researchers can trust the maps it makes.** Done when: the full test suite and every script in `DemoScripts/` run to the end in a hidden run, with no false failures.
-- **G3 (draft) MapGen's function names follow the IVSG naming rules without breaking any caller in other repos.** Done when: the `GridMapGen/` functions carry the `fcn_MapGen_` prefix and every known caller is updated.
+- **G1 MapGen follows the current IVSG template, so it installs, sets its path and tests the same way as the other IVSG libraries.** Done when: the migration is merged, Sean has judged the demo menu, and the demo scripts meet the template's demo-script rules.
+- **G2 Every MapGen function and demo runs without error, so path-planning researchers can trust the maps it makes.** Done when: the full test suite and every script in `DemoScripts/` run to the end in a hidden run, with no false failures.
+- **G3 MapGen's function names follow the IVSG naming rules without breaking any caller in other repos.** Done when: the `GridMapGen/` functions carry the `fcn_MapGen_` prefix and every known caller is updated.
 
 ## Names
 - **MapGen**: this repo, MapGenClassLibrary: MATLAB code that builds polytope obstacle maps for testing path planners.
@@ -17,7 +17,7 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-15 01:59*
+*As of: 2026-12-15 02:03*
 
 ### #1 MapGen is on IVSG template release v1.4, merged into main
 *The migration (bootstrap block, `dependencies.json`, `DemoScripts/` with a menu, README, the seedMap check fix) and the new tests were merged as pull request #11 (3ba598b). Nothing is left but moving this card to Finished.*
@@ -108,7 +108,7 @@
 *Only what is still undecided or untested; answered items come off as soon as they are read. A BUG answer closes the test and the fix moves to Next or Bugs.*
 ### Questions
 *Self-contained: files, items, options (recommended first), what each leads to.*
-- Q009 (asked 2026-12-15): are the three draft goals G1–G3 at the top of this file right? (A) Keep them as written, (B) Sean edits them, (C) different goals. When answered, the "(draft)" marks come off.
+- (none open; Q009, the goals, answered A 2026-12-15, D010)
 
 ### Tests to run
 *T-step ranges and the design file they are in.*
