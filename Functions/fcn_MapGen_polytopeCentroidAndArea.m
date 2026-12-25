@@ -79,6 +79,8 @@ function [centroid, area] = fcn_MapGen_polytopeCentroidAndArea( vertices, vararg
 % - The centroid is now also right for corners listed clockwise. Before, it
 %   % was then the plain average of the corners (B016)
 % - An area as small as rounding errors now counts as zero
+% - Coordinates are measured from the first vertex, so that rounding no
+%   % longer spoils the results far from the origin (B020)
 
 % TO-DO:
 % 
@@ -167,13 +169,19 @@ end
 %See: http://patorjk.com/software/taag/#p=display&f=Big&t=Main
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
+% Work with coordinates measured from the first vertex. The formulas below
+% subtract products of coordinates: for a small polytope far from the origin,
+% these are huge numbers that are nearly equal, and rounding spoils the result
+firstVertex = vertices(1,:);
+localVertices = vertices - firstVertex;
+
 % current points
-xi = vertices(1:end-1,1); 
-yi = vertices(1:end-1,2);
+xi = localVertices(1:end-1,1);
+yi = localVertices(1:end-1,2);
 
 % next points
-xip1 = vertices(2:end,1); 
-yip1 = vertices(2:end,2);
+xip1 = localVertices(2:end,1);
+yip1 = localVertices(2:end,2);
 
 % signed area
 A = sum(xi.*yip1 - xip1.*yi)/2; 
@@ -182,15 +190,15 @@ A = sum(xi.*yip1 - xip1.*yi)/2;
 % negative if clockwise; the centroid formula below holds for both. An area
 % that is no larger than rounding errors counts as zero: the corners are then
 % on one line, or all at one point, and dividing by it would give nonsense
-smallestArea = 10*eps*max(abs(vertices),[],'all')^2;
+smallestArea = 10*eps*max(abs(vertices),[],'all')*max(abs(localVertices),[],'all');
 
 % centroid calculation
 if abs(A)>smallestArea
     Cx = sum((xi+xip1).*(xi.*yip1 - xip1.*yi))/(6*A); % centroid x coordinate
     Cy = sum((yi+yip1).*(xi.*yip1 - xip1.*yi))/(6*A); % centroid y coordinate
-    centroid = [Cx, Cy];
+    centroid = firstVertex + [Cx, Cy];
 else
-    centroid = [mean(xi) mean(yi)];
+    centroid = firstVertex + [mean(xi) mean(yi)];
 end
 
 area = abs(A); % unsigned area

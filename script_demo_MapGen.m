@@ -263,7 +263,10 @@
 %   % * the error now depends on the distance from the sensor (B013)
 % - In fcn_MapGen_polytopesFillFieldsFromVertices and
 %   % fcn_MapGen_polytopeCentroidAndArea
-%   % * center and radii are now right for corners listed clockwise (B016)
+%   % * center and radii are now right for corners listed clockwise
+%   %   % (B016), and far from the origin (B020)
+% - In fcn_MapGen_polytopesIncreaseVertexCount
+%   % * every corner is kept, and all fields are filled (B019)
 % - In fcn_MapGen_loadTestMap
 %   % * the starts and finishes of maps 4, 5 and 6 are now in the map's own
 %   %   % coordinates (B014)

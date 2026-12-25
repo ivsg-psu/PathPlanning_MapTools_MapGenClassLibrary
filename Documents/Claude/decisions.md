@@ -113,3 +113,8 @@ Affects: W014, W015, W016.
 "For T002, demo 11 seems to have a bug where, in panel 5, it looks like there's a branch that goes through an obstacle that was kept. This is an error.": recorded as B017 and fixed on the same branch.
 Why: (B016: no reason given) a road through an obstacle is wrong.
 Affects: W017, B016, B017, T002.
+
+## D021 · 2026-12-25, between 12:27 and 12:42 PM ET (answer seen) · Sean Brennan
+"(A) B018 and a sweep (Recommended)": on the branch that waits for its merge, Claude fixes B018, then checks every function that returns polytopes for centers, areas, radii and side lengths that disagree with the corners, and fixes faults of that kind; returned numbers may change.  ← Q022 (it takes the place of Q021)
+Why: "so that we can get them all out in the same merge".
+Affects: W018, B018, B019, B020.

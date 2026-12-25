@@ -12,6 +12,10 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20001 to 20003: the outline keeps its corners, and all
+%   % fields agree with the new vertices (B019)
 
 % TO-DO:
 % 
@@ -99,12 +103,70 @@ assert(isequal(get(gcf,'Number'),figNum));
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
+
+%% TEST case: the outlines stay the same, and every corner is kept (B019)
+figNum = 20001;
+titleString = sprintf('TEST case: the outlines stay the same, and every corner is kept');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytopes = fcn_INTERNAL_loadExampleData;
+for resolution = [0.013 0.05 10] % 10 is longer than any side: nothing to add
+    interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytopes, resolution, -1);
+    for ith_poly = 1:length(polytopes)
+        oldCorners = polytopes(ith_poly).vertices(1:end-1,:);
+        newVertices = interpolatedPolytopes(ith_poly).vertices;
+        assert(isequal(newVertices(1,:),newVertices(end,:)));
+        assert(all(ismember(oldCorners,newVertices,'rows')));
+        newArea = polyarea(newVertices(1:end-1,1),newVertices(1:end-1,2));
+        assert(abs(newArea-polyarea(oldCorners(:,1),oldCorners(:,2)))<1e-12);
+
+        % No gap is longer than the resolution, and no point comes twice
+        gaps = sqrt(sum(diff(newVertices).^2,2));
+        assert(all(gaps<=resolution*(1+1e-6)));
+        assert(all(gaps>0));
+        if resolution==10
+            assert(isequal(newVertices,polytopes(ith_poly).vertices));
+        end
+    end
+end
+
+%% TEST case: points on a rectangle, listed in order (B019)
+figNum = 20002;
+titleString = sprintf('TEST case: points on a rectangle, listed in order');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+rectangle1 = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[0 0; 2 0; 2 1; 0 1; 0 0]), 0, -1);
+result = fcn_MapGen_polytopesIncreaseVertexCount(rectangle1, 0.5, -1);
+expectedVertices = [0 0; 0.5 0; 1 0; 1.5 0; 2 0; 2 0.5; 2 1; 1.5 1; 1 1; 0.5 1; 0 1; 0 0.5; 0 0];
+assert(max(abs(result.vertices-expectedVertices),[],'all')<1e-12);
+
+%% TEST case: all the fields agree with the new vertices (B019)
+figNum = 20003;
+titleString = sprintf('TEST case: all the fields agree with the new vertices');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytopes = fcn_INTERNAL_loadExampleData;
+[polytopes.parent_poly_id] = deal(7);
+randomStateBefore = rng;
+interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytopes, 0.02, -1);
+assert(isequal(randomStateBefore,rng)); % MATLAB's random numbers are not used
+for ith_poly = 1:length(polytopes)
+    result = interpolatedPolytopes(ith_poly);
+    vertices = result.vertices;
+    assert(isequal([result.xv' result.yv'],vertices(1:end-1,:)));
+    assert(max(abs(result.distances-sqrt(sum(diff(vertices).^2,2))))<1e-12);
+    assert(max(abs(result.mean-polytopes(ith_poly).mean))<1e-9);
+    assert(abs(result.area-polytopes(ith_poly).area)<1e-12);
+    expectedRadii = sqrt(sum((vertices(1:end-1,:)-result.mean).^2,2));
+    assert(max(abs(result.radii-expectedRadii))<1e-12);
+    assert(abs(result.min_radius-min(expectedRadii))<1e-12);
+    assert(abs(result.max_radius-max(expectedRadii))<1e-12);
+    assert(abs(result.mean_radius-mean(expectedRadii))<1e-12);
+
+    % The cost and the parent are those of the polytope that was given
+    assert(isequal(result.cost,polytopes(ith_poly).cost));
+    assert(isequal(result.parent_poly_id,7));
+end
 
 
 %% Fast Mode Tests

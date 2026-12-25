@@ -136,7 +136,11 @@ Sean's decision D017: remove what a new demo covers. Git keeps every removed tex
 - **B014: some starts and finishes are not on the map.** `fcn_MapGen_loadTestMap` returns them in longitude and latitude for maps 4 and 5, and for one pair of map 6. **Now:** they are in the coordinates of their map.
 - **B015: `fcn_MapGen_polytopesExpandEvenly` does not expand evenly.** It scales. Growing a 4 x 0.8 bar by 0.4 moves its long sides by only 0.08, so a planner that relies on it can hit the obstacle. **Now:** every edge moves by the whole distance.
 - **B016: a polytope with its corners listed clockwise got a wrong center and wrong radii** (D020). `fcn_MapGen_polytopesFillFieldsFromVertices` used the average of the corners as the center. **Now:** the center is the true one for either order, and agrees with MATLAB's own `centroid`.
-- **B017: demo 11 kept a line that cut through the tip of the triangle** (found by Sean, D020). The demo dropped only lines whose start, middle or end was in an obstacle. **Now:** it keeps a line only if it runs between points of two different obstacles. MATLAB's `polyshape` finds none of the 211 lines kept inside an obstacle. The points are also closer together (0.2), so the roads are smoother, and the dead end beside the L-shape is gone.
+- **B017: demo 11 kept a line that cut through the tip of the triangle** (found by Sean, D020). The demo dropped only lines whose start, middle or end was in an obstacle. **Now:** it keeps a line only if it runs between points of two different obstacles. MATLAB's `polyshape` finds none of the 219 lines kept inside an obstacle. The points are also closer together (0.2), so the roads are smoother, and the dead end beside the L-shape is gone.
+- **A sweep for more faults of this kind** (D021): every function that returns polytopes was called with several kinds of input, and each field compared with the corners, worked out without MapGen. It found three faults, all fixed:
+  - **B018:** in stored map 1, the centers of 20 obstacles were 1.5 below the obstacles.
+  - **B019:** `fcn_MapGen_polytopesIncreaseVertexCount` lost corners (the area changed for 73 of 80 polytopes), and left the side lengths and radii out of date. Demo 11 uses this function.
+  - **B020:** at coordinates like UTM meters, rounding made centers wrong by up to 0.2 of the obstacle's size.
 
 ## 5. How it was checked
 
@@ -148,14 +152,14 @@ All in hidden runs, on 2026-12-25, MATLAB R2025b, with the newest libraries (Deb
 
 After the fixes of section 4.2 and the solid lines, the same day, on the repo itself with the same libraries: 886 of 886 sections in 53 test scripts passed (one new test was wrong in the first run; corrected and run again); the nine demos these changes touch played and passed the same checks.
 
-After the fixes of B016 and B017: 893 of 893 sections in 53 test scripts passed; demos 6 and 8 to 12 played and passed the same checks, and only demo 11's pictures changed.
+After the fixes of B016 to B020: 898 of 898 sections in 53 test scripts passed; all 13 demos played and passed the same checks. The pictures of demo 11 changed, and one of demo 3, with the same content.
 
 Not checked: how the demos look and feel on screen, with buttons, at normal speed.
 
 ## Plan
 
 1. Sean reviews (T002). Claude changes what Sean asks for.
-2. B012 to B015: done (D018). B016 and B017: done (D020).
+2. B012 to B015: done (D018). B016 and B017: done (D020). B018 to B020: done (D021).
 3. Demos of the grid maps (`GridMapGen/`), once their functions have their new names (W009).
 
 ## Tests for the user

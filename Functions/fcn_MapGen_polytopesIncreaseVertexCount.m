@@ -29,9 +29,14 @@ function interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytop
 %
 %
 %     interpolatedPolytopes - a polytope field equivalent to the input but with vertices added
-%     along the polytopes sides every RESOLUTION units such that each polytope now has more vertices
+%     along the polytopes sides every RESOLUTION units such that each polytope now has more vertices.
+%     The original corners are all kept, so the last gap on a side may be
+%     shorter. All fields agree with the new vertices; cost and
+%     parent_poly_id are those of the input
 %
 % DEPENDENCIES:
+%
+%     fcn_MapGen_polytopesFillFieldsFromVertices
 %
 % EXAMPLES:
 %
@@ -62,6 +67,13 @@ function interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytop
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Every corner of the polytopes is kept, once, and the vertices on a
+%   % vertical side are in the right order. Before, many corners were left
+%   % out, which changed the shape (B019)
+% - All fields are calculated from the new vertices. Before, only xv and yv
+%   % were. The cost and parent_poly_id are kept (B019)
 
 % TO-DO:
 % 
@@ -166,68 +178,57 @@ for i = 1:length(polytopes)
 
     % loop through all vertices
     for j = 1:(size(polytopes(i).vertices,1)-1)
-        % note the side range in x
-        delta_x = polytopes(i).vertices(j,1) - polytopes(i).vertices(j+1,1);
-        % note hte side range in y
-        delta_y = polytopes(i).vertices(j,2) - polytopes(i).vertices(j+1,2);
+        % the corners at the start and the end of this side
+        side_start = polytopes(i).vertices(j,:);
+        side_vector = polytopes(i).vertices(j+1,:) - side_start;
         % find the side length
-        side_length = sqrt(delta_x^2+delta_y^2);
-        % determine number of vertices to place on this side per resolution
-        num_verts_needed_this_side = side_length/resolution;
-        % evenly space vertices in x since interp1 interpolates in x
-        resolution_in_x = abs(delta_x)/num_verts_needed_this_side;
-        % we expect the lower index vertex to have a lower x value than the higher
-        % index vertex however...
-        if polytopes(i).vertices(j,1) < polytopes(i).vertices(j+1,1)
-            % sample x points for interp1
-            xq = polytopes(i).vertices(j,1):resolution_in_x:polytopes(i).vertices(j+1,1);
-            % see matlab documentation on interp1 for further examples of what this does
-            vq = interp1([polytopes(i).vertices(j,1),polytopes(i).vertices(j+1,1)],...
-                [polytopes(i).vertices(j,2),polytopes(i).vertices(j+1,2)],...
-                xq);
-            % ...if this side goes backwards (from larger x to smaller x) we
-            % have to flip the interpolated points, additionally...
-        elseif polytopes(i).vertices(j,1) > polytopes(i).vertices(j+1,1)
-            xq = polytopes(i).vertices(j+1,1):resolution_in_x:polytopes(i).vertices(j,1);
-            vq = interp1([polytopes(i).vertices(j+1,1),polytopes(i).vertices(j,1)],...
-                [polytopes(i).vertices(j+1,2),polytopes(i).vertices(j,2)],...
-                xq);
-            % if this is a "backwards side" flip the interpolated vectors back
-            vq = flip(vq);
-            xq = flip(xq);
-            % ...if this side is completely vertical (i.e. the vertices have the same x)...
-        elseif polytopes(i).vertices(j,1) == polytopes(i).vertices(j+1,1)
-            % ...then we can interpolate in y instead
-            % we don't need to use interp1 because we know the slope of the side is inf.
-            % so simple linearly space between the low y and high y
-            vq = linspace(min(polytopes(i).vertices(j,2),polytopes(i).vertices(j+1,2)),...
-                max(polytopes(i).vertices(j,2),polytopes(i).vertices(j+1,2)),...
-                num_verts_needed_this_side);
-            % and make an x vector of the appropriate size containing the only x value possible
-            xq = ones(1,length(vq)).*polytopes(i).vertices(j,1);
-        else
-            error(sprintf('polytope in position %i could not be interpolated between vertex %i and %i. Does this vertex pair correctly represent a polytope side?',i,j,j+1)) %#ok<SPERR>
+        side_length = sqrt(sum(side_vector.^2));
+
+        % Place a vertex at the start corner, and one after every step of
+        % the resolution, up to the end corner. The end corner itself is
+        % left out: it is the start corner of the next side. The small
+        % number keeps rounding from adding a vertex almost on the end
+        % corner. A side of zero length (a repeated corner) adds nothing.
+        num_verts_this_side = ceil(side_length/resolution - 1e-6);
+        steps = (0:num_verts_this_side-1)';
+        if 0==side_length
+            steps = zeros(0,1);
+        elseif isempty(steps)
+            steps = 0; % a very short side still has its start corner
         end
 
         % log new vertices for this side
-        new_verts_this_side = [xq; vq]';
+        new_verts_this_side = side_start + steps*(resolution/side_length)*side_vector;
 
         % append to array of new vertices for this polytope
         new_verts = [new_verts; new_verts_this_side]; %#ok<AGROW>
 
     end
 
-    % update this polytope's fields based on the new vertices found
-    polytopes(i).vertices = [new_verts;new_verts(1,:)];
-    polytopes(i).xv = new_verts(:,1)';
-    polytopes(i).yv = new_verts(:,2)';
+    % update this polytope's vertices. One that is a single repeated point
+    % has no sides, and stays as it is
+    if ~isempty(new_verts)
+        polytopes(i).vertices = [new_verts;new_verts(1,:)];
+    end
 
     % plot the new vertices in a different color for comparison
     if flag_do_plots
         plotting_updated_vertices = [plotting_updated_vertices; polytopes(i).vertices; nan nan]; %#ok<AGROW>
     end
 end
-interpolatedPolytopes = polytopes;
+
+% Calculate all the other fields from the new vertices. The polytopes are
+% passed as nonconvex, because rounding can turn a vertex along a side very
+% slightly inward. The cost and the parent do not depend on the vertices, so
+% they are kept. (The seed only keeps MATLAB's random numbers unchanged.)
+interpolatedPolytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 1, -1, 'CostSeed', 0);
+if isfield(polytopes,'cost')
+    [interpolatedPolytopes.cost] = deal(polytopes.cost);
+end
+if isfield(polytopes,'parent_poly_id')
+    [interpolatedPolytopes.parent_poly_id] = deal(polytopes.parent_poly_id);
+end
+
 %% Plot the results (for debugging)?
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %   _____       _

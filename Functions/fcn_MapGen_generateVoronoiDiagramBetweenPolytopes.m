@@ -172,8 +172,8 @@ else
     % resolution = (poly_map_stats.average_side_length - 2*poly_map_stats.std_side_length)/2;
     resolution = min_distance_between_verts/2;
     interpolated_polytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytopes, resolution);
-    % Each corner ends one side and starts the next, so it comes twice.
-    % MATLAB's voronoi would leave out the repeats itself, with a warning
+    % Polytopes that touch can have points in common. MATLAB's voronoi would
+    % leave out the repeats itself, with a warning
     seedPoints = unique([[interpolated_polytopes.xv]' [interpolated_polytopes.yv]'],'rows','stable');
     seedX = seedPoints(:,1)';
     seedY = seedPoints(:,2)';

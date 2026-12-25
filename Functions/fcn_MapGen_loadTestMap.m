@@ -122,6 +122,8 @@ function [polytopes, starts, finishes, resolution_scale, length_cost_weights, na
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Fixed bug where the starts and finishes of maps 4 and 5, and the first
 %   % pair of map 6, were not in the coordinates of their map (B014)
+% - Fixed bug where the centers (mean) of the 20 obstacles north of the
+%   % canyon in map 1 stayed behind when the obstacles were moved (B018)
 
 % TO-DO:
 % 
@@ -285,6 +287,7 @@ switch mapIndex
             num_verts_this_poly = length(shrunk_polytopes2(i).yv);
             shrunk_polytopes2(i).yv = shrunk_polytopes2(i).yv + second_field_vertical_translation;
             shrunk_polytopes2(i).vertices = shrunk_polytopes2(i).vertices + [zeros(num_verts_this_poly+1,1) second_field_vertical_translation*ones(num_verts_this_poly+1,1)];
+            shrunk_polytopes2(i).mean = shrunk_polytopes2(i).mean + [0 second_field_vertical_translation];
         end
 
         % combine polytope fields and canyon choke point into one field
