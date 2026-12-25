@@ -157,7 +157,7 @@ Not checked: how the demos look and feel on screen, with buttons, at normal spee
 
 1. Sean's review (T002): done, passed (D023).
 2. B012 to B015: done (D018). B016 and B017: done (D020). B018 to B020: done (D021).
-3. Demos of the grid maps (`GridMapGen/`), once their functions have their new names (W009).
+3. Demos of the grid maps (`GridMapGen/`): possible now that their functions have their new names (W009); not planned yet.
 
 ## Tests for the user
 

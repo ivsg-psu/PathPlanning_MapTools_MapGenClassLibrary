@@ -1,11 +1,11 @@
-# Handoff — 2026-12-25 14:31 ET
-Was doing: nothing open. MapGenClass_v2026_12_25 is released (W019), from pull request #16 (4e671d8).
-Branch: claude/2026-12-25-close-w019, started from main after pull request #16: these records only. No merge needed on its own; start the next branch from it, or merge it with the next work.
+# Handoff — 2026-12-25 14:44 ET
+Was doing: W009, new names for the five grid map functions (D024): done, tested, waiting for Sean's merge. MapGenClass_v2026_12_25 is released (W019), without the new names.
+Branch: claude/2026-12-25-close-w019, started from main after pull request #16 (4e671d8): the records of the release, and W009.
 Files touched (uncommitted): none
 Running now: nothing
-Next step: W009, as Sean answers Q023. T002 passed (D023). New notes go under a new heading in `README.md`, above the release's.
-Open questions: Q023 (how to rename the grid map functions)
-Waiting on the user: Q023.
+Next step: check the merge, then close W009. RepoCensus found no public caller of the old names (W020), so no change requests. The new names wait for the next release; its notes so far: `README.md`, "In progress".
+Open questions: none
+Waiting on the user: the merge of this branch.
 
 ## What to know about the fixes
 - **B012:** `fcn_MapGen_verticesCropCellToAABB` is new. `fcn_MapGen_verticesRemoveInfinite`, the old step, is no longer called by any function here; it stays, with its test, since other repos may call it. `fcn_MapGen_verticesCropToAABB` also has no caller left in the two fixed functions.
@@ -15,7 +15,8 @@ Waiting on the user: Q023.
 - **B013 to B020** change numbers that other repos may use: README, "What may break". No other repo was searched.
 
 ## How to check (scratch folder, `C:\Users\snb10\Desktop\Claude\Project_MapGenClassLibrary\scratch`)
-- `claudeRun_W008tests('<name after script_test_fcn_MapGen_>', ...)`: test scripts. `claudeRun_W014suite(k,5)`, k = 1 to 5 in parallel: the full suite on the repo itself, under a minute (898 sections, 2026-12-25).
+- `claudeRun_W008tests('<name after script_test_fcn_MapGen_>', ...)`: test scripts. `claudeRun_W014suite(k,5)`, k = 1 to 5 in parallel: the full suite on the repo itself, under a minute (912 sections, 2026-12-25).
+- `claudeRun_W009check('tests')`: the grid map tests only. `claudeRun_W009check('<script_demo_...>')`: one demo of `GridMapGen/`.
 - `claudeRun_B018sweep`: every function that returns polytopes, each field against the corners. "WRONG" with only "clockwise", or "missing" for map 8, is expected.
 - `claudeRun_B016maps('compare')`: 12 maps against those of the code before B016 (`B016_reference.mat`). `claudeRun_B016check`: centers of the stored maps against MATLAB's `centroid`, and demo 11's roads.
 - `claudeRun_B012compare(k,6)`, k = 1 to 6 in parallel: 857 seed sets against the cells of the old code (`B012_reference.mat`).

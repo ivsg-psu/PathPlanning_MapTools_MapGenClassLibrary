@@ -1,5 +1,5 @@
-function [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = fcn_GridMapGen_dilateByN(occupancyMatrix, dilationLevel, varargin)
-% fcn_GridMapGen_dilateByN  dilates a matrix by N cells
+function [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = fcn_MapGen_gridDilateByN(occupancyMatrix, dilationLevel, varargin)
+% fcn_MapGen_gridDilateByN  dilates a matrix by N cells
 % 
 % given an N-by-M occupancyMatrix, returns an N-by-M dilatedMatrix which is
 % occupancyMatrix dialated by n pixels. 
@@ -18,7 +18,7 @@ function [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = fcn_
 % FORMAT:
 % 
 %     [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = ...
-%        fcn_GridMapGen_dilateByN(occupancyMatrix, dilationLevel, ...
+%        fcn_MapGen_gridDilateByN(occupancyMatrix, dilationLevel, ...
 %        (leftDilationMultiplier), (rightDilationMultiplier), (fig_num));
 % 
 % INPUTS:
@@ -71,13 +71,13 @@ function [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = fcn_
 % EXAMPLES:
 %
 %     occupancyMatrix = rand(100,100)<0.1; % about 10 percent occupied
-%     percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix*1.0, (28282));
+%     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix*1.0, (28282));
 %     dilationLevel = 1;
 %     
 %     % Call the function
-%     dilatedMatrix = fcn_GridMapGen_dilateByN(occupancyMatrix, dilationLevel, (fig_num));
+%     dilatedMatrix = fcn_MapGen_gridDilateByN(occupancyMatrix, dilationLevel, (fig_num));
 %
-% See the script: script_test_fcn_GridMapGen_dilateByN
+% See the script: script_test_fcn_MapGen_gridDilateByN
 % for a full test suite.
 % 
 % This function was written on 2008_10_18 by Sean Brennan
@@ -90,6 +90,8 @@ function [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = fcn_
 % -- first write of function
 % 2025_07_17 by Sean Brennan
 % -- imported into MapGen library with updates to formatting
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- renamed from fcn_GridMapGen_dilateByN (W009)
 
 % TO DO
 % -- none

@@ -274,6 +274,13 @@
 % - See README.md, "Major release versions", release
 %   % MapGenClass_v2026_12_25
 % (new release)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Renamed the five functions in GridMapGen from fcn_GridMapGen_... to
+%   % fcn_MapGen_grid... (W009; list in README.md). The old names, in
+%   % GridMapGen/DEPRECATED, warn and then call the new ones
+% - In script_demo_dilateCompareDilateByNSpeeds
+%   % * fixed the error at its first call (B021)
 
 
 % TO-DO:

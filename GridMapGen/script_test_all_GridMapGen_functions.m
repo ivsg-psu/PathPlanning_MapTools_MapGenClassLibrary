@@ -10,8 +10,7 @@
 clearvars; 
 close all; 
 clc;
-% all_scripts = dir(cat(2,'.',filesep,'Functions',filesep,'script_test_fcn_GridMapGen_*.m'));
-all_scripts = dir(cat(2,'.',filesep,'GridMapGen',filesep,'script_test_fcn_GridMapGen_*.m'));
+all_scripts = dir(cat(2,'.',filesep,'GridMapGen',filesep,'script_test_fcn_MapGen_grid*.m'));
 N_files = length(all_scripts);
 testing_times = nan(N_files,1);
 

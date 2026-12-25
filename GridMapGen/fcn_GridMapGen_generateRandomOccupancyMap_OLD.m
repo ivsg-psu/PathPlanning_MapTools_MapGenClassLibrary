@@ -89,11 +89,11 @@ end
 % set(gcf,'Position',[16 149 293 231]);
 % image(occupancy_map+1);
 % colormap([1 1 1;0 0 0])
-% percent_occupied = fcn_GridMapGen_dilateOccupancyStats(occupancy_map);
+% percent_occupied = fcn_MapGen_gridDilateOccupancyStats(occupancy_map);
 % title(sprintf('Percent occupied at dialation %d, r of %.2f: %.4f\n',1,r,percent_occupied));
 
 %% Dilate on original random image with bad dialation function
-rand_map_d1 = fcn_GridMapGen_dilateByN(rand_map,dilation,18181);
+rand_map_d1 = fcn_MapGen_gridDilateByN(rand_map,dilation,18181);
 
 %% Iterate to find the right value of r that preserves ratio
 low = min(min(rand_map_d1));
@@ -103,7 +103,7 @@ levels = low:(high-low)/100:high;
 percentages = zeros(length(levels),1);
 for i=1:length(levels)
     temp_occupancy = rand_map_d1<levels(i);
-    percentages(i) = fcn_GridMapGen_dilateOccupancyStats(temp_occupancy);
+    percentages(i) = fcn_MapGen_gridDilateOccupancyStats(temp_occupancy);
 end
 indices = find(percentages>r);
 r_d = levels(indices(1));

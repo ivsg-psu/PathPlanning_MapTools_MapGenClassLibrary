@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q024 · S001 · W020 · D024 · T003 · B021 · L003 · R001**
+**ID ledger: next Q024 · S001 · W021 · D025 · T003 · B022 · L003 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
@@ -9,7 +9,7 @@
 
 ## Names
 - **MapGen**: this repo, MapGenClassLibrary: MATLAB code that builds polytope obstacle maps for testing path planners.
-- **GridMapGen**: the `GridMapGen/` folder of this repo: grid (occupancy) maps; its functions are still named `fcn_GridMapGen_...`.
+- **GridMapGen**: the `GridMapGen/` folder of this repo: grid (occupancy) maps; its functions are named `fcn_MapGen_grid...`, and were `fcn_GridMapGen_...` until 2026-12-25.
 - **IVSG template**: the lab's standard repo layout and install code, kept in the Templates repo (`Errata_MATLAB_Templates`); its **bootstrap block** is the install code copied verbatim into `script_demo_MapGen.m`.
 - **DemoScripts**: the folder of 13 demo scripts, started from the menu in `script_demo_MapGen.m`.
 - **Hidden run**: Claude's test runs in a separate MATLAB with no figure windows (`matlab -batch ... -noFigureWindows`).
@@ -17,23 +17,22 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 14:31*
+*As of: 2026-12-25 14:44*
 
 ### #1 The GridMapGen functions carry the repo's prefix, with every caller updated
-*Sean chose the new names `fcn_MapGen_grid...` (decision D008). Claude may not search other repos, so the rename waits until Sean names the repos that call these functions.*
-- **Status:** Blocked
+*The five functions have their new names, `fcn_MapGen_grid...` (D008, D024). The old names still work: they warn, then call the new ones. No public repo uses an old name (RepoCensus, W020).*
+- **Status:** Now
 - **Goal:** G3
-- **What:** Rename the 5 functions in `GridMapGen/` from `fcn_GridMapGen_...` to `fcn_MapGen_grid...`, with their test scripts.
+- **What:** Sean merges the renamed functions (W009).
 - **Why:** The IVSG naming rule says each repo's functions carry its own prefix; two prefixes in one repo confuse users and the path.
-- **How:** List every caller first (this repo, and each repo Sean names), rename with `git mv`, update callers and tests, run the GridMapGen tests hidden.
-- **Then:** Callers in other repos are changed through change requests to those repos.
+- **How:** Built and tested in hidden runs on `claude/2026-12-25-close-w019`. The list of names is in `README.md`, "In progress".
+- **Then:** The new names go out with the next release. The old names stay for the repos that RepoCensus does not read (not public, or not on this computer); when Sean decides that they are no longer needed, `GridMapGen/DEPRECATED/` and its test can go.
 - **Next by:** Sean
-- **Next:** Sean names the other repos that call `fcn_GridMapGen_...` functions (BoundedAStar is likely).
-- **Sean's part:** Light: name the repos, about 5 minutes.
-- **Duration:** Claude 1 h, Sean 5 min
-- **Can start:** when Sean names the calling repos
-- **Waits on:** Sean's list of calling repos (question Q007 was answered "Not sure yet"), or question Q023: a way that needs no list
-- **As of:** 2026-12-25 14:31
+- **Next:** Review and merge the pull request.
+- **Sean's part:** Light: one merge.
+- **Duration:** Sean 10 min
+- **Can start:** now
+- **As of:** 2026-12-25 14:44
 - **ID:** W009
 
 ## Someday
@@ -46,7 +45,7 @@
 *Only what is still undecided or untested; answered items come off as soon as they are read. A BUG answer closes the test and the fix moves to Next or Bugs.*
 ### Questions
 *Self-contained: files, items, options (recommended first), what each leads to.*
-- Q023 How should the 5 grid map functions get their new names, `fcn_MapGen_grid...` (W009)? (A) Rename them, and keep a short function under each old name that calls the new one and says so: nothing breaks in other repos, and no list of callers is needed. (B) Wait for Sean's list of the repos that call them, then rename with no old names left. (C) Move W009 to Someday; the names stay as they are.
+- (none open; Q023 answered 2026-12-25 14:35, D024)
 
 ### Tests to run
 *T-step ranges and the design file they are in.*
@@ -72,6 +71,8 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] W020 RepoCensus asked for the callers of the old grid map names (REQ_MapGenClassLibrary_W020; its W046): none in the 82 public repos searched; repos that are not public, or not cloned on this computer, were not looked at. No change request is needed. The folder name `GridMapGen` is used by three repos' installs: noted in `CLAUDE.md`, Gotchas (2026-12-25)
+- [x] B021 `script_demo_dilateCompareDilateByNSpeeds` stopped at its first call. Cause: the random map function takes its inputs as names and values since 2025_07_20, and this caller was not changed. Found while renaming (W009). Checked: runs to the end, 18 s (claude/2026-12-25-close-w019, 2026-12-25)
 - [x] W008 (card "The 13 new demos are reviewed, merged and released") and T002: "T002 is pass. Looks good overall." (Sean, 14:30, D023). Merged as pull request #13, corrected in #14 and #15, released in MapGenClass_v2026_12_25 (2026-12-25)
 - [x] W019 (card "MapGen's new demos and fixes are released as MapGenClass_v2026_12_25"): merged by Sean as pull request #16 (4e671d8) and released; checked on GitHub: a full release, marked Latest, its tag on 4e671d8 (2026-12-25)
 - [x] W017 and W018 (card "The fixes of B016 to B020 are merged"): merged into main by Sean as pull request #15 (64e20ba) (2026-12-25)

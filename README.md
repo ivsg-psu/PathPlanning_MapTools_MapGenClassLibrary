@@ -617,6 +617,24 @@ Distributed under the MIT License. See `LICENSE` for more information.
 
 This code is still in development (alpha testing)
 
+### In progress
+
+What's new:
+
+* **New names for the five grid map functions**, so that every function of this library starts with fcn_MapGen_. The old names still work: each prints a warning that gives the new name, then calls the new function with the same inputs. To turn the warning off: `warning('off','MapGen:renamedFunction')`.
+
+| Old name | New name |
+|---|---|
+| fcn_GridMapGen_generateRandomOccupancyMap | fcn_MapGen_gridGenerateRandomOccupancyMap |
+| fcn_GridMapGen_dilateByN | fcn_MapGen_gridDilateByN |
+| fcn_GridMapGen_dilateDerivativeByN | fcn_MapGen_gridDilateDerivativeByN |
+| fcn_GridMapGen_dilateOccupancyByN | fcn_MapGen_gridDilateOccupancyByN |
+| fcn_GridMapGen_dilateOccupancyStats | fcn_MapGen_gridDilateOccupancyStats |
+
+Fixed:
+
+* **script_demo_dilateCompareDilateByNSpeeds**, in GridMapGen, runs again.
+
 ### MapGenClass_v2026_12_25
 
 MapGen has 13 new demos, makes maps from any seed points, and gives obstacles the right size, center and radii in many cases where it did not. Some returned numbers change: see "What may break".
