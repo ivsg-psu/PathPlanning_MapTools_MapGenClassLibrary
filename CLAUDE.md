@@ -52,7 +52,6 @@ MATLAB library (IVSG) that builds polytope obstacle maps for testing path planne
 - Change requests to any repo go to the shared folder `%USERPROFILE%\Desktop\Claude\Requests\<that repo>\`, never into that repo (skill `change-requests`, KIT-D052).   <!-- kit line: update_repo_kit.ps1 keeps it current -->
 - DebugTools (`Errata_Tutorials_DebugTools`): the installer and the two scripts that run all tests; no function needs it (W021); installed.
 - PathClass (`PathPlanning_PathTools_PathClassLibrary`): `fcn_Path_findSensorHitOnWall`, in 6 functions; installed.
-- GeometryClass (`PathPlanning_GeomTools_GeomClassLibrary`): installed, but no function here calls it (2026-12-25).
 - VertexSkeleton (`ivsg-psu-PathPlanning_MapTools_VertexSkeleton`): the shrinking code that `fcn_MapGen_polytopeShrinkEvenly` calls (W013); installed.
 - BoundedAStar, Greedy, VGraph: install MapGen, with the folder `GridMapGen/` (Gotchas).
 

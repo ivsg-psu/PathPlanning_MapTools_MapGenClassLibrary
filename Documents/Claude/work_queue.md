@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q037 · S001 · W023 · D030 · T004 · B035 · L004 · R001**
+**ID ledger: next Q037 · S001 · W023 · D031 · T004 · B035 · L004 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
@@ -18,22 +18,22 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 16:19*
+*As of: 2026-12-25 16:35*
 
 ### #1 The converted functions, the new shrinking and nine fixes are merged and released
-*Every MapGen function now takes options by name and checks its inputs without DebugTools; shrinking uses the VertexSkeleton library; demo 6 is reworked; nine older faults are fixed. All tests and demos pass. The install with VertexSkeleton has not been tried yet.*
+*Every MapGen function now takes options by name and checks its inputs without DebugTools; shrinking uses the VertexSkeleton library; demo 6 is reworked; nine older faults are fixed. All tests and demos pass, and so does the install in a fresh copy.*
 - **Status:** Now
 - **Goal:** G1
-- **What:** Test the install in a fresh copy, merge the branch `claude/2026-12-25-someday-items`, and make a release.
-- **Why:** Other repos get the changes only through a release. The tests used Sean's own copy of VertexSkeleton, not its release, which is what users install.
-- **How:** `claudeRun_W008menu('examples')` (scratch folder) runs the main demo in a fresh copy with its own install.
+- **What:** Merge the branch `claude/2026-12-25-someday-items`, and make a release.
+- **Why:** Other repos get the changes only through a release.
+- **How:** Sean merges the pull request (squash and merge). The install was tested in fresh copies with the released `VSkel_2026_12_16b`: the main demo ran to the end, and the shrinking tests passed, 95 of 95.
 - **Then:** Claude prepares the release notes from `README.md`, "In progress"; Sean makes the release.
 - **Next by:** Sean
-- **Next:** Answer Q035 (may the install test download the libraries), then merge.
-- **Sean's part:** Light: Q035, Q036, one merge, one release.
+- **Next:** Merge MRG1.
+- **Sean's part:** Light: one merge, one release.
 - **Duration:** Claude 10 min, Sean 15 min
 - **Can start:** now
-- **As of:** 2026-12-25 16:19
+- **As of:** 2026-12-25 16:35
 - **ID:** W022
 
 ## Someday
@@ -47,8 +47,7 @@
 *Only what is still undecided or untested; answered items come off as soon as they are read. A BUG answer closes the test and the fix moves to Next or Bugs.*
 ### Questions
 *Self-contained: files, items, options (recommended first), what each leads to.*
-- Q035 May Claude run the install test for card #1? It runs the main demo in a new temporary copy, and its installer downloads the newest releases of DebugTools, PathClass, Geometry and VertexSkeleton from github.com/ivsg-psu into that copy. (A) Yes. (B) No: Sean runs `script_demo_MapGen` after the merge, before the release.
-- Q036 No MapGen function calls the Geometry library any more. Does it stay in `dependencies.json`? (A) Yes, for now: a repo that installs MapGen may count on getting Geometry with it. (B) No: remove it; such a repo must then list Geometry itself.
+- (none open; the merge MRG1 waits, card #1)
 
 ### Tests to run
 *T-step ranges and the design file they are in.*

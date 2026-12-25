@@ -1,13 +1,13 @@
-# Handoff — 2026-12-25 16:19 ET
+# Handoff — 2026-12-25 16:35 ET
 Was doing: clearing the Someday items (W010, W013, W015, W021, the old grid map names, B022 to B030). All are built and tested; the merge and the release are card #1 (W022).
 Branch: claude/2026-12-25-someday-items, started from claude/2026-12-25-close-w009 (records only, not merged): merging the newer one brings both.
 Files touched (uncommitted): none after this commit
 Running now: nothing
-Next step: Sean answers Q035 (may the install test download the libraries) and Q036 (does Geometry stay in `dependencies.json`); then the merge, then the release.
-Open questions: Q035, Q036
-Waiting on the user: Q035, Q036, the merge
+Next step: Sean merges (MRG1); then Claude prepares the release request from `README.md`, "In progress".
+Open questions: none
+Waiting on the user: the merge
 Tests so far: the full suite on 2026-12-25 at 16:12, 1100 of 1100, with only PathClass and VertexSkeleton on the path; all 13 demos; both grid demos. After it, only README, records, and comments and one menu text of `script_demo_MapGen.m` changed.
-**Not tested:** the install with VertexSkeleton in `dependencies.json`. The tests used Sean's own copy of that library (read only), not its release.
+**Install:** tested in two fresh copies, without Geometry (D030) and with the released `VSkel_2026_12_16b`: the main demo ran to the end, and the shrinking tests passed there, 95 of 95 (`claudeRun_W022release(1)` and `(2)`, after `claudeRun_W008menu('examples')`).
 
 ## How to check (scratch folder, `C:\Users\snb10\Desktop\Claude\Project_MapGenClassLibrary\scratch`)
 - **Libraries:** `claudeSetPath.m` names the ones that hidden runs use: PathClass, and Sean's VertexSkeleton folder. DebugTools and Geometry are left out on purpose, so that a test fails if a function needs them again.

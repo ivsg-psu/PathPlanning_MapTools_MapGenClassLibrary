@@ -146,8 +146,6 @@ The following are the top level directories within the repository:
 
 * [PathPlanning_PathTools_PathClassLibrary](https://github.com/ivsg-psu/PathPlanning_PathTools_PathClassLibrary) - Path functions, such as fcn_Path_findSensorHitOnWall, used by many MapGen functions.
 
-* [PathPlanning_GeomTools_GeomClassLibrary](https://github.com/ivsg-psu/PathPlanning_GeomTools_GeomClassLibrary) - Geometry functions. Installed with MapGen, but no MapGen function calls them now.
-
 * [ivsg-psu-PathPlanning_MapTools_VertexSkeleton](https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton) - Shrinks polytopes, for fcn_MapGen_polytopeShrinkEvenly and the functions that use it.
 
 The dependencies are listed in `dependencies.json` at the repo root. DebugTools is always installed first; script_demo_MapGen installs all of them, and their own dependencies, into the Utilities folder (see <a href="#installation">Installation</a>).
@@ -656,6 +654,7 @@ Fixed:
 What may break:
 
 * The old names of the grid map functions (table above).
+* **MapGen no longer lists the Geometry library** (GeometryClass) as one to install, since no MapGen function uses it. Code that got it only through MapGen must list it in its own dependencies.json.
 * Wrong inputs give new error identifiers, `MapGen:<function>:bad<Input>`. Some wrong inputs that used to slip through are now refused: 3D arrays, and text or true/false in place of numbers.
 * Calls of fcn_MapGen_generatePolysFromName that gave axis limits or a style now get them in the plot.
 

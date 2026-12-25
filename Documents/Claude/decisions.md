@@ -149,6 +149,11 @@ Affects: W015, T003b.
 Why: (no reason given)
 Affects: W013.
 
+## D030 · 2026-12-25, between 16:20 and 16:35 ET · Sean Brennan
+"B: Remove it": the Geometry library comes out of `dependencies.json`, since no MapGen function calls it; a repo that got it only through MapGen must list it itself.  ← Q036. "A: Yes, run it (Recommended)": the install is tested before the merge, with downloads.  ← Q035
+Why: (no reason given)
+Affects: W022, dependencies.json.
+
 ## D029 · 2026-12-25 15:50 ET · Sean Brennan
 "A: All nine (Recommended)": the older faults B022 to B030, found during the conversions, are fixed now, in the same merge.  ← Q033. "A: Make them work (Recommended)": `axis_limits` and `axis_style` of `fcn_MapGen_generatePolysFromName` start working, as its header describes them.  ← Q034
 Why: (no reason given)
