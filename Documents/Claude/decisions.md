@@ -81,3 +81,18 @@ Affects: W012, fcn_MapGen_polytopesFillFieldsFromVertices (the 'CostSeed' option
 "A: Bootstrap now, demos later (Recommended)": before the release, bootstrap v1.8 and the installer are copied from the Templates repo, DebugTools is listed in dependencies.json, and the result is tested. The header keeps template release v1.4; the demos are rewritten as panels in a later work item (W008).  ← Q013
 Why: Sean asked at 11:31 PM to "confirm code is up to latest template version. If so, prep for a release"; it was not (v1.4, latest v1.10), and three repos wait for the fixes.
 Affects: W012, W008, script_demo_MapGen.m, Installer/, dependencies.json, README.md.
+
+## D015 · 2026-12-25, between 12:45 and 12:50 AM ET (answer seen) · Sean Brennan
+"A: All 13 (Recommended)": Claude builds 13 demos unattended, as template v1.10 panels named script_demo_MapGen_<topic>: buildMap, compareSeedPoints, tileMap, movingMap, shrinkObstacles, expandObstacles, measureMap, loadStoredMaps, sensorErrorBubble, repairSelfIntersection, voronoiBetweenObstacles, flattenOverlaps, predictFreeSpace; each finished and tested before the next, with a picture sheet for Sean's review.  ← Q014
+Why: "letting MapGen run in unattended mode the rest of the night and into tomorrow".
+Affects: W008, DemoScripts/, Functions/, Documents/, Images/.
+
+## D016 · 2026-12-25, between 12:45 and 12:50 AM ET (answer seen) · Sean Brennan
+"A: Fix all five (Recommended)": Claude fixes B001, B002, B006, B007 and B008 unattended, each with a test that fails before the fix and passes after. Anything that would change a function's inputs, or the numbers it returns, is written up for Sean and not changed.  ← Q015
+Why: (no reason given)
+Affects: B001, B002, B006, B007, B008.
+
+## D017 · 2026-12-25, between 12:45 and 12:50 AM ET (answer seen) · Sean Brennan
+"A: Remove what is covered (Recommended)": the older demos in script_demo_MapGen.m after its menu, and the 11 old scripts in DemoScripts/, are removed where a new demo covers them, on the branch, with a table of what went where.  ← Q016
+Why: (no reason given; git keeps the old text, and nothing reaches main until Sean merges)
+Affects: W008, B002, script_demo_MapGen.m, DemoScripts/.

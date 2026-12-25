@@ -112,7 +112,7 @@ To get a local copy up and running follow these simple steps.
    ```
 
 3. Run the main code in the root of the folder (`script_demo_MapGen.m`). The first time it runs, it downloads the latest release of each required library from GitHub (the libraries are listed in `dependencies.json`), unzips each into its own folder under ./Utilities, and adds those folders to the MATLAB path. An internet connection is needed for this first run. On later runs, or if the computer is offline, the newest release of each library already in ./Utilities is used. Note: to force the install to occur again, delete the Utilities directory and run `script_demo_MapGen` again.
-4. Confirm it works! Run `script_demo_MapGen`. It opens with a menu of the demo scripts in the DemoScripts folder (type a number and press Enter, q to leave the menu), then runs the older demos in the script itself. If the code works, the script should run without errors. This script produces numerous example images such as those in this README file.
+4. Confirm it works! Run `script_demo_MapGen`. After the install, it opens a menu of 13 demos in its own window: click a demo, or press Enter to run the next one not yet shown. Each demo plays as panels in one figure, with buttons to pause and to step back and forward. Each is also explained, with a picture, in the Documents folder (Documentation_MapGen_DemoExplanation_&lt;topic&gt;.md). If the code works, every demo should run without errors.
 
 <a href="#pathplanning_maptools_mapgenclasslibrary">Back to top</a>
 
@@ -126,7 +126,7 @@ To get a local copy up and running follow these simple steps.
 The following are the top level directories within the repository:
 <ul>
     <li>/Data folder: Small data files used by the library, such as the test maps read by fcn_MapGen_loadTestMap.</li>
-    <li>/DemoScripts folder: Demo scripts that show the functions at work; the menu at the start of script_demo_MapGen runs them. They are not functions and have no test scripts.</li>
+    <li>/DemoScripts folder: Demo scripts that show the functions at work; the menu that script_demo_MapGen opens runs them. They are not functions and have no test scripts. Each has an explanation file in /Documents.</li>
     <li>/Documents folder: Descriptions of the functionality and usage of the various MATLAB functions and scripts in the repository.</li>
     <li>/Functions folder: The majority of the code functionalities are implemented in this directory. All functions as well as test scripts are provided. Functions/DEPRECATED holds older functions kept for old callers.</li>
     <li>/GridMapGen folder: Functions and test scripts for grid (occupancy) maps.</li>
@@ -616,6 +616,27 @@ Distributed under the MIT License. See `LICENSE` for more information.
 ## Major release versions
 
 This code is still in development (alpha testing)
+
+### In progress: IVSG template release v1.10
+
+What's new:
+
+* **13 new demos** that play as panels in one figure, chosen from a menu window: building, comparing, tiling, moving, shrinking, expanding, measuring and loading maps; sensor error; repairing outlines; paths between obstacles; overlapping obstacles; and predicting free space. They replace the older demos of the same subjects (Documents/Documentation_MapGenClassLibrary_demos.md lists what went where).
+* **New functions** fcn_MapGen_demoPanels, fcn_MapGen_demoMenu and fcn_MapGen_demoIcon play the demos. They are copies from the IVSG template.
+
+Fixed:
+
+* **script_demo_MapGen** runs to its end.
+* **fcn_MapGen_polytopesFlattenMap** works for polytopes that overlap, and without a figure number. Where polytopes overlap, their costs add up exactly.
+* **fcn_MapGen_generateVoronoiDiagramBetweenPolytopes** shows its result in the figure it is given; the figure was left empty before.
+* **fcn_MapGen_polytopesRadiusDistributions** works with a figure number, is about 40 times faster, and no longer writes d_eff_*.fig files. fcn_MapGen_polytopesPredictUnoccupancyRatio, which uses it, is faster too.
+
+What may break:
+
+* **fcn_MapGen_generateVoronoiDiagramBetweenPolytopes** no longer draws into the current figure when it is called without a figure number, unless its third output (the plot handles) is asked for. In fast mode (figure number -1) it never draws, and the third output is empty.
+* The older demo scripts are gone from DemoScripts.
+
+Known problem: fcn_MapGen_generatePolysFromVoronoiAABB, and the functions that use it, stop with an error for some sets of seed points, most often small random ones. fcn_MapGen_generatePolysFromVoronoiAABBWithTiling does not have this problem.
 
 ### MapGenClass_v2026_12_24
 

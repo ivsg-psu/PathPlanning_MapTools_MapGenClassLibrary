@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q014 · S001 · W014 · D015 · T002 · B012 · L002 · R001**
+**ID ledger: next Q017 · S001 · W015 · D018 · T003 · B016 · L002 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
@@ -11,29 +11,29 @@
 - **MapGen**: this repo, MapGenClassLibrary: MATLAB code that builds polytope obstacle maps for testing path planners.
 - **GridMapGen**: the `GridMapGen/` folder of this repo: grid (occupancy) maps; its functions are still named `fcn_GridMapGen_...`.
 - **IVSG template**: the lab's standard repo layout and install code, kept in the Templates repo (`Errata_MATLAB_Templates`); its **bootstrap block** is the install code copied verbatim into `script_demo_MapGen.m`.
-- **DemoScripts**: the folder of 11 demo scripts, started from the menu in `script_demo_MapGen.m`.
+- **DemoScripts**: the folder of 13 demo scripts, started from the menu in `script_demo_MapGen.m`.
 - **Hidden run**: Claude's test runs in a separate MATLAB with no figure windows (`matlab -batch ... -noFigureWindows`).
 - **The kit**: Claude's shared rules and skills (`_Kit`), which answer requests from repos through the shared Requests folder.
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 00:23*
+*As of: 2026-12-25 02:07*
 
-### #1 Sean has judged the demo menu's titles and order
-*The main demo now opens a menu of the 11 demo scripts. A script checked that it runs; whether the titles and order make sense is a person's judgment.*
+### #1 The 13 new demos are reviewed, merged and released
+*Claude built 13 demos as panels with a menu window, fixed bugs B001, B002, B006, B007 and B008, and removed the older demos they cover (decisions D015 to D017). All tests pass in hidden runs. No person has seen the demos on screen yet.*
 - **Status:** Now
 - **Goal:** G1
-- **What:** Run `script_demo_MapGen` once in Sean's own MATLAB and judge the demo menu: the 11 titles, their order, and the "not working yet" marks.
-- **Why:** Titles and order are read by students; a test cannot judge whether they read well.
-- **How:** The steps are in `Documents/Documentation_MapGenClassLibrary_templateMigration.md`, "Tests for the user".
-- **Then:** Claude renames or reorders the menu entries Sean asks for.
+- **What:** Sean judges the stories, wording and pace of the demos (test T002), then merges the branch `claude/2026-12-25-demo-panels`. A release follows if Sean wants one.
+- **Why:** Students learn the library from the demos; a test cannot judge whether a story reads well. All 13 are written in the same way, so a complaint about demo 1 probably holds for the others.
+- **How:** `Documents/Documentation_MapGenClassLibrary_demos.md` has every panel of every demo in pictures, the test's steps, and what happened to the older demos.
+- **Then:** Claude changes what Sean asks for, and prepares the release notes (README.md has them, "In progress").
 - **Next by:** Sean
-- **Next:** Run `script_demo_MapGen` in Sean's MATLAB, look at the menu, and say what to change (or "fine").
-- **Sean's part:** Light: one demo run and a look, about 5 minutes.
-- **Duration:** Sean 5 min, Claude 10 min afterwards
+- **Next:** Open the review file, or run `script_demo_MapGen`, starting with demo 1.
+- **Sean's part:** Light: about 15 minutes to look, 5 to merge.
+- **Duration:** Sean 20 min, Claude 30 min afterwards
 - **Can start:** now
-- **As of:** 2026-12-15 01:59
-- **ID:** T001
+- **As of:** 2026-12-25 02:07
+- **ID:** W008
 
 ### #2 The GridMapGen functions carry the repo's prefix, with every caller updated
 *Sean chose the new names `fcn_MapGen_grid...` (decision D008). Claude may not search other repos, so the rename waits until Sean names the repos that call these functions.*
@@ -52,21 +52,21 @@
 - **As of:** 2026-12-15 01:59
 - **ID:** W009
 
-### #3 The 11 demo scripts meet the template's demo-script rules
-*The demos were moved into `DemoScripts/` but not rewritten; 7 of them stop with errors (bug B001). Since template v1.6, demos play as panels in one figure, with a menu window and an explanation file each; this is what keeps MapGen at template v1.4 while the latest is v1.10 (decision D014).*
+### #3 Sean has decided on four faults that change what functions return
+*Found while the demos were built (bugs B012 to B015, below). Claude did not change them, because a fix changes numbers that other repos may use.*
 - **Status:** Now
-- **Goal:** G1
-- **What:** Rewrite the 11 scripts in `DemoScripts/` as panels (demo script v2.1), rename them `script_demo_MapGen_<topic>`, copy in the template's panel, menu and icon functions, and write one explanation file per demo. Then MapGen's template release line can say v1.10.
-- **Why:** Students learn the library from the demos; the template's rules make each demo readable on its own, and the repo prefix keeps names consistent.
-- **How:** Rework one demo first as a sample for Sean, then the rest; update the menu in `script_demo_MapGen.m`; run each hidden.
-- **Then:** The menu's "not working yet" marks come off as demos are fixed.
+- **Goal:** G2
+- **What:** Decide, for each, whether to fix it: B012 cropping cells to a box fails for many seed points; B013 the sensor error bubble ignores distance; B014 some starts and finishes are not in the map's coordinates; B015 "expand evenly" scales instead.
+- **Why:** B012 stops 44 of 200 random maps of 100 obstacles, and more for smaller maps. B013 and B015 make obstacles look smaller than is safe.
+- **How:** Claude asks each as a numbered question, B012 first; then a failing test, the fix, and the callers listed.
+- **Then:** The fixes go into a release, with a note to the repos that use these functions.
 - **Next by:** Sean
-- **Next:** Sean OKs the renaming to `script_demo_MapGen_<topic>` and picks the demo to rework first.
-- **Sean's part:** Light: a naming OK and a look at one sample demo, about 15 minutes.
-- **Duration:** Claude 3 h (estimated before panels were asked for; likely more), Sean 15 min
+- **Next:** Say whether Claude may fix B012.
+- **Sean's part:** Light: four short decisions, about 10 minutes.
+- **Duration:** Claude 2 h, Sean 10 min
 - **Can start:** now
-- **As of:** 2026-12-24 23:37
-- **ID:** W008
+- **As of:** 2026-12-25 02:07
+- **ID:** W014
 
 ## Someday
 - W013 Move MapGen's callers of its old polytope-shrinking code to the VertexSkeleton library (`fcn_VSkel_*`, as a dependency), then retire the old copy (item 2 of request REQ_VertexSkeleton_W037; D011, 2026-12-24)
@@ -77,19 +77,18 @@
 *Only what is still undecided or untested; answered items come off as soon as they are read. A BUG answer closes the test and the fix moves to Next or Bugs.*
 ### Questions
 *Self-contained: files, items, options (recommended first), what each leads to.*
-- (none open; Q009, the goals, answered A 2026-12-15, D010)
+- (none open; the choices for B012 to B015 are card #3)
 
 ### Tests to run
 *T-step ranges and the design file they are in.*
-- T001: card #1 above.
+- T002: card #1 above; steps in `Documents/Documentation_MapGenClassLibrary_demos.md`, "Tests for the user". (It takes the place of T001, whose menu is gone.)
 
 ## Bugs (open)
 *Full B-items are kept here until closed (skill debugging). Fixing them waits on Sean's OK, one at a time (B004 and B005 fixed 2026-12-11, D009).*
-- B001 (found 2026-12-11 by Claude's hidden run; predates the migration, checked by rerunning with the old setup) Seven demo scripts in `DemoScripts/` stop with an error. Repro: `script_demo_MapGen`, then each script by name. Expected: each runs to the end. Actual: `compare_random_normal_to_halton` and `fcn_MapGen_polytopesShrinkToGapSize`: unrecognized field `linear_density_mean`; `fcn_MapGen_generateVoronoiDiagramBetweenPolytopes` and `fcn_MapGen_polytopesPredictUnoccupancyRatio`: no function `fcn_MapGen_polytopesShrinkFromEdges`; `fcn_MapGen_polytopesFlattenMap`: `figNum` undefined; `fcn_MapGen_polytopesPredictLengthCostRatio`: `fcn_MapGen_statsPolytopes` line 370, "Unexpected results found in overlap calculations"; `removalOfSelfIntersection`: an assert fails. The menu marks these "not working yet".
-- B002 (found 2026-12-11; predates the migration: the demo's own content, unchanged) `script_demo_MapGen` stops after its third demo figure: "Unrecognized function or variable 'trimmed_polytopes'". Expected: the demo runs to the end.
-- B008 (found 2026-12-11 after the B004 fix; predates the migration) `fcn_MapGen_polytopesRadiusDistributions` with a figure number errors "Index in position 1 exceeds array bounds. Index must not exceed 21." (line 433, its plotting code). Before that it prints histogram objects to the screen (a missing `;`) and writes six `d_eff_*.fig` files into the current folder (`savefig`, line 434). Without a figure number it works but is slow (minutes for 21 polytopes: the loop at lines 362-385 steps every 0.2 offset, every 0.1 depth and every bin). Repro: BUG case 90001 in its test script.
-- B006 (found 2026-12-11 by the W006 tests; predates the migration) `fcn_MapGen_polytopesFlattenMap`: without a figure number (none, `[]` or -1) it errors "Unrecognized function or variable 'figNum'" (line 145). Overlapping polytopes also fail: the plot errors because the triangles' cost is not numeric (set by a DEPRECATED function), the recursive call at line 290 passes no figure number, and the `overlapped_real_world_polys` fixture errors at line 237 (struct fields do not match). Works only for polytopes that do not overlap, with a figure number.
-- B007 (found 2026-12-11 by the W006 tests; predates the migration) `fcn_MapGen_generateVoronoiDiagramBetweenPolytopes` calls `clf` (line 184) after `voronoi` has drawn, so its figure ends up empty and the returned plot handles are deleted. No error. Smaller findings sit in the new test scripts' TO-DO lists (ugvSensorErrorBubble, the ugvSensorError header, RadiusDistributions writes `.fig` files into the current folder, polytopeShrinkEvenly_FAST needs a function now only in `DEPRECATED/`).
+- B012 (found 2026-12-25 by Claude while building demos; not one of the five bugs of D016, so not fixed: needs Sean's OK) `fcn_MapGen_generatePolysFromVoronoiAABB` stops for many sets of seed points, or, less often, returns cells that leave part of the box uncovered. Measured with 200 sets of uniform random points in the unit box: fails for 162 sets of 10 points, 105 of 25, 63 of 50, 44 of 100. Halton points 1 to N fail for N = 5 to 16 and 24 to 27. Repro: `p = scramble(haltonset(2),'RR2'); s = p(1:25,:); [V,C] = voronoin(s); fcn_MapGen_generatePolysFromVoronoiAABB(s,V,C,[0 0 1 1],[1 1],-1)`. Actual: "Nonfinite endpoints or increment for colon operator in index" in `fcn_INTERNAL_addCorners` (line 506), or the warning "A single vertex polytope was encountered" from `fcn_MapGen_verticesRemoveInfinite` (line 299). Expected: cells that fill the box, for any seed points. Also reached through `fcn_MapGen_generatePolysFromTiling` and `fcn_MapGen_generatePolysFromSeedGeneratorNames` (for example Halton points 20 to 25); `fcn_MapGen_generatePolysFromVoronoiAABBWithTiling` does not have the problem. Cause: not looked for; both messages come from the code that handles cells that run off to infinity. Measured by `scratch\claudeRun_B012probe.m`
+- B013 (found 2026-12-25 by Claude; changes returned numbers, so written up and not changed, D016) `fcn_MapGen_ugvSensorErrorBubble` ignores how far away an obstacle is: it takes the obstacle's side lengths (`distances`, line 245) as the range to the sensor. A 1 m square at 500 m gets a bubble of 0.08 m; its true range gives 0.40 m (default errors). The comment at line 248 already asks whether this is right. It also mixes a column with rows, so `err.x` is a square table and not one value per corner
+- B014 (found 2026-12-25 by Claude; changes returned numbers, so written up and not changed, D016) `fcn_MapGen_loadTestMap` gives starts and finishes that are not in the map's coordinates: all of them for maps 4 and 5, and one of the 7 pairs for map 6. They stay in longitude and latitude (for example [-77.49 40.84]) while the map is converted to km; the first two outputs of the conversion are ignored (`[~, ~, polytopes] = ...`)
+- B015 (found 2026-12-25 by Claude; changes returned numbers, so written up and not changed, D016) `fcn_MapGen_polytopesExpandEvenly` does not expand evenly: it scales the obstacle about its center. Expanding a 4 x 0.8 bar by 0.4 moves its ends by 0.39 but its long sides by only 0.08, so a planner that relies on it can drive a vehicle into the obstacle. `fcn_MapGen_polytopesExpandEvenlyForConcave` moves every edge by the full 0.4, for convex shapes too
 
 ## Rules learned (to place into the kit)
 *`L### (<who>, YYYY-MM-DD HH:MM) "<their words>" → proposed layer: global / skill / project`*
@@ -106,6 +105,11 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] B001 Seven old demos stopped with an error. Six are replaced by new demos. The seventh, the length-cost study, reads the current field names and is beside its unfinished function in `Functions/SCRIPTS_comeBackLater/`; a shortened run (4 of its 510 maps) reaches the end (claude/2026-12-25-demo-panels, 2026-12-25)
+- [x] B002 `script_demo_MapGen` stopped partway. Cause: a renamed variable, in a section that a new demo now covers. Guard: hidden runs of the whole script in a fresh install, with the menu and with the short examples (claude/2026-12-25-demo-panels, 2026-12-25)
+- [x] B006 `fcn_MapGen_polytopesFlattenMap` failed for overlapping polytopes, or without a figure number. Fix: polytopes are cut into regions first, then into triangles. Guard: DEMO case 10002, TEST cases 20003 to 20006 (10 random maps with exact areas and costs; the 23 and 12 polytopes of the old demo) (claude/2026-12-25-demo-panels, 2026-12-25)
+- [x] B007 `fcn_MapGen_generateVoronoiDiagramBetweenPolytopes` cleared its figure after drawing. Guard: DEMO case 10001, TEST case 20003 (claude/2026-12-25-demo-panels, 2026-12-25)
+- [x] B008 `fcn_MapGen_polytopesRadiusDistributions` stopped with a figure number and took minutes. Same answers to 13 digits, about 40 times faster. Guard: TEST cases 20002 and 20003 (claude/2026-12-25-demo-panels, 2026-12-25)
 - [x] W012 The five mailbox requests (REQ_BoundedAStar_W014, REQ_DebugTools_W055, REQ_HighSpeedSteadyState_W009, REQ_HighSpeedSteadyState_W013, REQ_VertexSkeleton_W037) are fixed in release MapGenClass_v2026_12_24: merged and released by Sean as pull request #12 (d00f8ae); receipts marked Done, with REQ__Kit_W087's (2026-12-25)
 - [x] B009 `fcn_MapGen_loadTestMap` found its stored maps only from the repo root. Cause: it looked in `pwd`. Fix: it looks beside its own file. Guard: TEST case 20011, all 9 maps from the temp folder (claude/2026-12-24-mailbox-fixes, 2026-12-24)
 - [x] B010 `fcn_MapGen_statsPolytopes` stopped at random on small or sparse maps, and counted a missed sample line as one hit. Cause: a miss was returned as polytope ID 0. Fix: a miss is an empty list, counted as 0 (D012); lines stay inside maps too short for the margins. Guard: TEST cases 20001 to 20003, 40 seeds each (claude/2026-12-24-mailbox-fixes, 2026-12-24)

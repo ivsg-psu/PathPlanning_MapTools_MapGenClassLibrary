@@ -18,6 +18,11 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Reads the statistics' current field names, experimental_linear_density_mean
+%   % and _std (B001)
+% - Moved here from DemoScripts, beside the unfinished function it studies
 
 % TO-DO:
 % 
@@ -167,8 +172,8 @@ for tiles=100 % a range can be input here to do fields with different numbers of
                 debug_ang_all = [debug_ang_all, debug_ang];
                 debug_sine_all = [debug_sine_all, debug_sine];
                 N_int_from_shrink_dist_all = [N_int_from_shrink_dist_all, N_int_from_shrink_dist];
-                N_int_actual = field_stats.linear_density_mean;
-                N_int_actual_std = field_stats.linear_density_std;
+                N_int_actual = field_stats.experimental_linear_density_mean;
+                N_int_actual_std = field_stats.experimental_linear_density_std;
                 N_int_linear = N_int_from_density*(1-shrunk_distance/R_bar_initial);
                 % uncomment for 30% correction factor, this empirically improves the linear
                 % encounter rate estimate but has no theoretical meaning

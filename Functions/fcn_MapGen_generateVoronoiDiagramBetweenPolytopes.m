@@ -32,6 +32,10 @@ function [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes
 %     Outputs are forwarded directly from Matlab's voronoi function.  See here for description:
 %       https://www.mathworks.com/help/matlab/ref/voronoi.html
 %
+%     h holds the plot handles. If figNum is not given, asking for h draws
+%     into the current figure, as MATLAB's voronoi does. If figNum is -1, h
+%     is empty.
+%
 % DEPENDENCIES:
 %     Matlab's voronoi function
 %     fcn_MapGen_polytopesIncreaseVertexCount
@@ -64,6 +68,13 @@ function [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - With a figure number, the figure shows the diagram and the polytopes,
+%   % and the handles in h are valid. Before, the figure was cleared after
+%   % drawing (B007)
+% - Without a figure number, nothing is drawn unless h is asked for; in
+%   % fast mode (figNum = -1), never, and h is then empty
 
 % TO-DO:
 % 
@@ -150,8 +161,8 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
 if ~is_nonconvex
-    [vx,vy] = voronoi([polytopes.xv],[polytopes.yv]);
-    h = voronoi([polytopes.xv],[polytopes.yv]);
+    seedX = [polytopes.xv];
+    seedY = [polytopes.yv];
 else
     % min of diff between all points /2 so at least every side is cut in half
     distances = diff([[polytopes.xv]',[polytopes.yv]']);
@@ -161,8 +172,21 @@ else
     % resolution = (poly_map_stats.average_side_length - 2*poly_map_stats.std_side_length)/2;
     resolution = min_distance_between_verts/2;
     interpolated_polytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytopes, resolution);
-    [vx,vy] = voronoi([interpolated_polytopes.xv], [interpolated_polytopes.yv]);
-    h = voronoi([interpolated_polytopes.xv], [interpolated_polytopes.yv]);
+    % Each corner ends one side and starts the next, so it comes twice.
+    % MATLAB's voronoi would leave out the repeats itself, with a warning
+    seedPoints = unique([[interpolated_polytopes.xv]' [interpolated_polytopes.yv]'],'rows','stable');
+    seedX = seedPoints(:,1)';
+    seedY = seedPoints(:,2)';
+end
+[vx,vy] = voronoi(seedX, seedY);
+
+% The plot handles, h. With a figure number, they are made in the plotting
+% section below. Without one, MATLAB's voronoi draws into the current
+% figure, as it always does; so it is called only if h was asked for, and
+% never in fast mode
+h = [];
+if ~flag_do_plots && (0==flag_max_speed) && nargout>=3
+    h = voronoi(seedX, seedY);
 end
 
 %% Plot the results (for debugging)?
@@ -180,16 +204,23 @@ end
 
 
 if flag_do_plots
-    figure(figNum)
-    clf;
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes(figHandle);
+    hold(axesHandle,'on');
 
-    % LineWidth = 2;
-    % fcn_MapGen_plotPolytopes(polytopes,figNum,'r-',LineWidth);
-    % fcn_MapGen_plotPolytopes(exp_polytopes,figNum,'b-',LineWidth,'square');
-    % legend('Original','Expanded')
-    % box on
-    % xlabel('X Position')
-    % ylabel('Y Position')
+    % The Voronoi diagram, then the polytopes in black. The axes show the
+    % polytopes: some Voronoi edges run on very far
+    h = voronoi(axesHandle, seedX, seedY);
+    plotFormat.LineWidth = 2;
+    plotFormat.LineStyle = '-';
+    plotFormat.Color = [0 0 0];
+    fillFormat = [];
+    fcn_MapGen_plotPolytopes(polytopes, (plotFormat), (fillFormat), (figNum));
+    lowest  = [min(seedX) min(seedY)];
+    highest = [max(seedX) max(seedY)];
+    margin = 0.1*(highest-lowest);
+    axis(axesHandle, [lowest(1)-margin(1) highest(1)+margin(1) lowest(2)-margin(2) highest(2)+margin(2)]);
 
 end % Ends the flag_do_plot if statement
 

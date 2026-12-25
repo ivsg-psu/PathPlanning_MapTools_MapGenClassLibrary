@@ -7,15 +7,15 @@
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - first write of the test script (W006)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - B007 fixed: DEMO case 10001 checks that the figure holds the diagram,
+%   % and TEST case 20003 that nothing is drawn unless asked for
 
 % TO-DO:
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
-% - The function's plotting step clears the figure (clf) after MATLAB's
-%   % voronoi has drawn into it, so the figure given in figNum ends up
-%   % empty and the handles in h are deleted. Also, voronoi draws into the
-%   % current figure even when figNum is [] or -1. See the BUG section.
-
+% - (fill in items here)
 
 %% Set up the workspace
 close all
@@ -74,15 +74,12 @@ shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(trimmedPolytopes, 0.025, -
 isNonconvex = 0;
 [vx, vy, h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(shrunkPolytopes, isNonconvex, figNum);
 
-% For automatic testing only: make sure the figure opened up. (The
-% function leaves it empty; see the BUG section.)
-assert(~isempty(findall(groot,'Type','figure','Number',figNum)));
-
-% Show the result: polytopes in blue, Voronoi edges in red
-fcn_MapGen_plotPolytopes(shrunkPolytopes, [0 0 1], [], figNum);
-axesHandle = get(findall(groot,'Type','figure','Number',figNum),'CurrentAxes');
-plot(axesHandle, vx, vy, 'r-');
-axis(axesHandle, [-0.5 1.5 -0.5 1.5]);
+% For automatic testing only: the figure holds the diagram, and the
+% handles in h belong to it
+figHandle = findall(groot,'Type','figure','Number',figNum);
+assert(~isempty(findobj(figHandle,'Type','line')));
+assert(all(isgraphics(h)));
+assert(isequal(ancestor(h(1),'figure'), figHandle));
 
 sgtitle(titleString, 'Interpreter','none');
 
@@ -199,6 +196,25 @@ assert(size(vxNonconvex,2) > size(vxConvex,2));
 % Make sure plot did NOT open up
 assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 
+%% TEST case: Without a figure number, nothing is drawn unless asked for
+figNum = 20003;
+titleString = sprintf('TEST case: Without a figure number, nothing is drawn unless asked for');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+close all;
+
+squares = fcn_INTERNAL_makeSquares([0 0; 3 0], 1);
+[vx, vy] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(squares, 0); % no plot handles asked for
+assert(isequal(size(vx),size(vy)));
+assert(isempty(findall(groot,'Type','figure')));
+
+[~, ~, h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(squares, 0, -1); % fast mode never plots
+assert(isempty(h));
+assert(isempty(findall(groot,'Type','figure')));
+
+[~, ~, h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(squares, 0); % asked for: drawn, as voronoi does
+assert(all(isgraphics(h)));
+close all;
+
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -266,15 +282,7 @@ assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 % close all;
 
 %% BUG
-% No call errors. Two plotting problems were found (2026_12_11), noted
-% here rather than tested, so the tests do not lock them in:
-% - The function calls h = voronoi(...), which draws into the current
-%   figure, then its plotting step runs clf on figure figNum. So the figure
-%   given in figNum ends up empty, and the handles returned in h are
-%   deleted (isgraphics(h) is false).
-% - With figNum [] or -1, voronoi still draws into whatever figure is
-%   current (and opens a new one if none is open).
-
+% (none open)
 %% Fail conditions
 if 1==0
 

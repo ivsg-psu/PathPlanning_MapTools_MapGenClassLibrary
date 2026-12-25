@@ -7,17 +7,15 @@
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - first write of the test script (W006)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - B006 fixed: BUG cases 90001 to 90005 are now DEMO case 10002, TEST
+%   % cases 20003 to 20006 and FAST cases 80001 and 80002
 
 % TO-DO:
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
-% - The function works only when the polytopes do not overlap AND a
-%   % figure number is given. Every other call errors: see the BUG
-%   % section. When fixed, move the BUG cases up into DEMO, TEST and FAST
-%   % cases (the old demo, DemoScripts\script_demo_fcn_MapGen_polytopesFlattenMap.m,
-%   % expected 23 polytopes from overlapped_real_world_polys and 12 from
-%   % the first two polytopes of bound_entire_map).
-
+% - (fill in items here)
 
 %% Set up the workspace
 close all
@@ -61,8 +59,7 @@ polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
 
 % The call, exactly as you would type it:
 %   polytopes - the polytope field, made above
-%   figNum    - the figure to plot into. (For now it must be given: the
-%               call without it errors, see the BUG section.)
+%   figNum    - the figure to plot into (omit it for no plot)
 flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, figNum);
 
 sgtitle(titleString, 'Interpreter','none');
@@ -85,6 +82,41 @@ assert(all([flattened_polytopes.area] >= 1e-10));
 % Make sure plot opened up
 assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','line')));
 
+%% DEMO case: Two overlapping squares become triangles that do not overlap
+figNum = 10002;
+titleString = sprintf('DEMO case: Two overlapping squares become triangles that do not overlap');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); clf;
+
+% Two unit squares that share a quarter of their area, one costing 0.2 to
+% drive through and the other 0.5
+polytopes = fcn_MapGen_polytopeFillEmptyPoly(-1);
+polytopes(2) = polytopes(1);
+polytopes(1).vertices = [0 0; 1 0; 1 1; 0 1; 0 0];
+polytopes(2).vertices = [0.5 0.5; 1.5 0.5; 1.5 1.5; 0.5 1.5; 0.5 0.5];
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.2;
+polytopes(2).cost = 0.5;
+
+% The call, exactly as you would type it:
+%   polytopes - the polytope field, made above
+%   figNum    - the figure to plot into (omit it for no plot)
+flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, figNum);
+
+sgtitle(titleString, 'Interpreter','none');
+
+% For automatic testing only: check the results
+% The areas: each square is 1, and they share 0.25
+costs = [flattened_polytopes.cost];
+areas = [flattened_polytopes.area];
+assert(abs(sum(areas)-1.75) < 1e-10);
+assert(abs(sum(areas(abs(costs-0.2)<1e-10))-0.75) < 1e-10); % the first square alone
+assert(abs(sum(areas(abs(costs-0.5)<1e-10))-0.75) < 1e-10); % the second square alone
+assert(abs(sum(areas(abs(costs-0.7)<1e-10))-0.25) < 1e-10); % both: the costs add up
+
+% Make sure plot opened up
+assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','line')));
+
 
 %% Check assertions for basic path operations and function testing
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -99,9 +131,6 @@ assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','l
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Assertions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Figures start with 2
-%
-% NOTE: every working call needs a figure number for now (see the BUG
-% section), so these TEST cases plot.
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST cases\n');
@@ -137,6 +166,71 @@ assert(isequal(flattened_polytopes.vertices, polytopes.vertices));
 % Make sure plot opened up
 assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','line')));
 
+%% TEST case: The call without a figure number makes no figure
+figNum = 20003;
+titleString = sprintf('TEST case: The call without a figure number makes no figure');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+close all;
+
+polytopes = fcn_INTERNAL_makeSquares([0 0; 0.5 0.5], [1 1]);
+flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes);
+assert(abs(sum([flattened_polytopes.area])-1.75) < 1e-10);
+assert(isempty(findall(groot,'Type','figure')));
+
+%% TEST case: Many random squares: areas and costs match an exact count
+figNum = 20004;
+titleString = sprintf('TEST case: Many random squares: areas and costs match an exact count');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+randomStream = RandStream('mt19937ar','Seed',1);
+tolerance = 1e-8;
+for ith_map = 1:10
+    polytopes = fcn_INTERNAL_makeSquares(2*rand(randomStream,4,2), 0.5+rand(randomStream,1,4));
+    flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, -1);
+
+    % The result covers the same area as all the squares together
+    together = union(fcn_INTERNAL_toPolyshapes(polytopes));
+    assert(abs(sum([flattened_polytopes.area])-area(together)) < tolerance);
+
+    % Cost times area adds up to the same, since overlaps add their costs
+    costBefore = sum([polytopes.area].*[polytopes.cost]);
+    costAfter  = sum([flattened_polytopes.area].*[flattened_polytopes.cost]);
+    assert(abs(costBefore-costAfter) < tolerance);
+
+    % No two results overlap
+    resultShapes = fcn_INTERNAL_toPolyshapes(flattened_polytopes);
+    assert(abs(sum(area(resultShapes))-area(union(resultShapes))) < tolerance);
+
+end
+
+%% TEST case: Squares that only touch come back unchanged
+figNum = 20005;
+titleString = sprintf('TEST case: Squares that only touch come back unchanged');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytopes = fcn_INTERNAL_makeSquares([0 0; 1 0; 0 1], [1 1 1]);
+flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, -1);
+assert(isequal({flattened_polytopes.vertices}, {polytopes.vertices}));
+
+%% TEST case: Loaded maps with other fields (23 and 12 polytopes)
+% The numbers are those of the function's first demo, by Steve Harnett
+figNum = 20006;
+titleString = sprintf('TEST case: Loaded maps with other fields (23 and 12 polytopes)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); clf;
+
+loadedMap = load('overlapped_real_world_polys.mat','polytopes'); % in testFixtures
+flattened_polytopes = fcn_MapGen_polytopesFlattenMap(loadedMap.polytopes, figNum);
+assert(length(flattened_polytopes)==23);
+assert(all([flattened_polytopes.area] >= 1e-10));
+assert(isequal(fieldnames(flattened_polytopes), fieldnames(loadedMap.polytopes)));
+
+loadedMap = load('bound_entire_map.mat','polytopes'); % in testFixtures
+flattened_polytopes = fcn_MapGen_polytopesFlattenMap(loadedMap.polytopes(1:2), -1);
+assert(length(flattened_polytopes)==12);
+assert(all([flattened_polytopes.area] >= 1e-10));
+
+
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -156,9 +250,29 @@ assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','l
 close all;
 fprintf(1,'Figure: 8XXXXXX: FAST mode cases\n');
 
-%% FAST mode
-% (none yet: figNum [] and -1 both error; see BUG cases 90002 and 90003)
+%% Basic example - NO FIGURE
+figNum = 80001;
+fprintf(1,'Figure: %.0f: FAST mode, empty figNum\n',figNum);
+figure(figNum); close(figNum);
 
+polytopes = fcn_INTERNAL_makeSquares([0 0; 3 0], [1 1]);
+flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, []);
+assert(length(flattened_polytopes)==2);
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% Basic fast mode - NO FIGURE, FAST MODE
+figNum = 80002;
+fprintf(1,'Figure: %.0f: FAST mode, figNum=-1\n',figNum);
+figure(figNum); close(figNum);
+
+polytopes = fcn_INTERNAL_makeSquares([0 0; 3 0], [1 1]);
+flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, -1);
+assert(length(flattened_polytopes)==2);
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 
 %% BUG cases
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -177,58 +291,7 @@ fprintf(1,'Figure: 8XXXXXX: FAST mode cases\n');
 % close all;
 
 %% BUG
-% Found 2026_12_11 (W006). Each case below errors on valid inputs, so it is
-% kept inside "if 1==0" until the function is fixed.
-if 1==0
-
-    % BUG case 90001: no figure number given
-    % Error: Unrecognized function or variable 'figNum'.
-    % (fcn_MapGen_polytopesFlattenMap line 145: "if ~isempty(figNum)" runs
-    % before figNum is ever set when the input is left out)
-    figNum = 90001;
-    polytopes = fcn_INTERNAL_makeSquares([0 0; 3 0], [1 1]);
-    flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes);
-
-    % BUG case 90002: figNum given as [] (no plot)
-    % Error: Unrecognized function or variable 'figNum'. (same line 145)
-    figNum = 90002;
-    polytopes = fcn_INTERNAL_makeSquares([0 0; 3 0], [1 1]);
-    flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, []);
-
-    % BUG case 90003: figNum given as -1 (fast mode)
-    % Error: Unrecognized function or variable 'figNum'. (same line 145)
-    figNum = 90003;
-    polytopes = fcn_INTERNAL_makeSquares([0 0; 3 0], [1 1]);
-    flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, -1);
-
-    % BUG case 90004: two overlapping squares, with a figure number
-    % Error: Error setting property 'FaceAlpha' of class 'Patch':
-    %        Value must be numeric
-    % (in fcn_MapGen_plotPolytopes line 333, while plotting the new
-    % triangles; their cost is set by the DEPRECATED function
-    % fcn_polytope_editing_set_all_costs, which also warns). Even with the
-    % plot fixed, the recursive call at line 290 passes no figNum, so it
-    % would then hit BUG case 90001.
-    figNum = 90004;
-    figure(figNum); clf;
-    polytopes = fcn_INTERNAL_makeSquares([0 0; 0.5 0.5], [1 1]);
-    flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, figNum);
-
-    % BUG case 90005: the test fixture of overlapping real-world polytopes
-    % Error: Number of fields in structure arrays being concatenated do not
-    %        match. Concatenation of structure arrays requires that these
-    %        arrays have the same set of fields.
-    % (fcn_MapGen_polytopesFlattenMap line 237: the new triangles have
-    % different fields from the loaded polytopes)
-    figNum = 90005;
-    figure(figNum); clf;
-    load('overlapped_real_world_polys.mat','polytopes'); % in testFixtures
-    flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, figNum);
-    % Expected once fixed (old demo script): 23 polytopes, none with area
-    % below 1e-10
-    assert(length(flattened_polytopes)==23);
-
-end
+% (none open)
 
 %% Fail conditions
 if 1==0
@@ -263,3 +326,12 @@ for ith_poly = 1:size(lowerLeftCorners,1)
 end
 polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
 end % Ends fcn_INTERNAL_makeSquares
+
+% fcn_INTERNAL_toPolyshapes
+function shapes = fcn_INTERNAL_toPolyshapes(polytopes)
+% The polytopes as MATLAB polyshapes, to check areas in another way
+shapes = repmat(polyshape, 1, length(polytopes));
+for ith_poly = 1:length(polytopes)
+    shapes(ith_poly) = polyshape(polytopes(ith_poly).vertices(1:end-1,:));
+end
+end % Ends fcn_INTERNAL_toPolyshapes
