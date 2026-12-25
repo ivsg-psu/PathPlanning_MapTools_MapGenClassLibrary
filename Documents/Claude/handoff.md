@@ -1,12 +1,11 @@
-# Handoff — 2026-12-25 12:43 ET
-Was doing: W017 and W018 (bugs B016 to B020, and a sweep for more of the kind): done, tested, on the branch below. Waiting for Sean's merge.
-Branch: claude/2026-12-25-fix-b016, started from main after pull request #14 (906b67b).
+# Handoff — 2026-12-25 14:03 ET
+Was doing: committing the kit's update of `.claude/settings.json`, which Sean restored from the stash, and the records of the merge of B016 to B020 (pull request #15, 64e20ba).
+Branch: claude/2026-12-25-settings-and-records, started from main after pull request #15.
 Files touched (uncommitted): none
 Running now: nothing
-Next step: after Sean's merge, `git fetch origin` and check it; then a release if Sean wants one (notes in `README.md`, "In progress"). W015 (demo 6) is under Someday.
+Next step: the release request, when Sean wants it (notes in `README.md`, "In progress"; last release MapGenClass_v2026_12_24). Work for the release can go on this branch if it is not merged yet. W015 (demo 6) is under Someday.
 Open questions: none
-Waiting on the user: the merge; whether T002 is finished; whether to release; the W009 caller list; the stash below.
-**Stash (GitHub Desktop, "Stashed changes" of branch claude/2026-12-25-fix-b012-b015):** two files. `Documents/Claude/work_queue.md` in it is out of date (only Q020, now answered). `.claude/settings.json` in it is the kit's update of that file, not in main: Sean decides where it goes. Claude never edits that file. Until it is settled, that local branch must stay, or GitHub Desktop no longer shows the stash.
+Waiting on the user: whether T002 is finished; whether to release; the merge of this branch; the W009 caller list.
 
 ## What to know about the fixes
 - **B012:** `fcn_MapGen_verticesCropCellToAABB` is new. `fcn_MapGen_verticesRemoveInfinite`, the old step, is no longer called by any function here; it stays, with its test, since other repos may call it. `fcn_MapGen_verticesCropToAABB` also has no caller left in the two fixed functions.
