@@ -123,3 +123,8 @@ Affects: W018, B018, B019, B020.
 "Yes, prepare it": Claude prepares the release request for MapGenClass_v2026_12_25, without waiting for T002 to finish.
 Why: (no reason given)
 Affects: W019, W008.
+
+## D023 · 2026-12-25 14:30 ET · Sean Brennan
+"T002 is pass. Looks good overall." and "W015 is a someday item, not urgent and not even appropriate for a card. Very minor.": the review of the 13 demos is finished; demo 6's refinement stays one line under Someday.
+Why: (no reason given)
+Affects: W008, T002, W015.

@@ -1,11 +1,11 @@
-# Handoff — 2026-12-25 14:26 ET
+# Handoff — 2026-12-25 14:31 ET
 Was doing: nothing open. MapGenClass_v2026_12_25 is released (W019), from pull request #16 (4e671d8).
 Branch: claude/2026-12-25-close-w019, started from main after pull request #16: these records only. No merge needed on its own; start the next branch from it, or merge it with the next work.
 Files touched (uncommitted): none
 Running now: nothing
-Next step: what Sean finds in T002; or W015 (demo 6, under Someday), if Sean wants it. New notes go under a new heading in `README.md`, above the release's.
-Open questions: none
-Waiting on the user: whether T002 is finished; the W009 caller list.
+Next step: W009, as Sean answers Q023. T002 passed (D023). New notes go under a new heading in `README.md`, above the release's.
+Open questions: Q023 (how to rename the grid map functions)
+Waiting on the user: Q023.
 
 ## What to know about the fixes
 - **B012:** `fcn_MapGen_verticesCropCellToAABB` is new. `fcn_MapGen_verticesRemoveInfinite`, the old step, is no longer called by any function here; it stays, with its test, since other repos may call it. `fcn_MapGen_verticesCropToAABB` also has no caller left in the two fixed functions.

@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q023 · S001 · W020 · D023 · T003 · B021 · L003 · R001**
+**ID ledger: next Q024 · S001 · W020 · D024 · T003 · B021 · L003 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
@@ -17,25 +17,9 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 14:26*
+*As of: 2026-12-25 14:31*
 
-### #1 The 13 new demos are reviewed, merged and released
-*Claude built 13 demos as panels with a menu window, fixed bugs B001, B002, B006, B007 and B008, and removed the older demos they cover (decisions D015 to D017). All tests pass in hidden runs. Merged as pull request #13. Sean gave feedback on 2026-12-25 at 2:31 AM (W015, W016) and 12:08 PM (B017, fixed). All fixes up to B020 are merged (pull request #15).*
-- **Status:** Now
-- **Goal:** G1
-- **What:** Sean judges the stories, wording and pace of the demos (test T002). A release follows if Sean wants one.
-- **Why:** Students learn the library from the demos; a test cannot judge whether a story reads well. All 13 are written in the same way, so a complaint about demo 1 probably holds for the others.
-- **How:** `Documents/Documentation_MapGenClassLibrary_demos.md` has every panel of every demo in pictures, the test's steps, and what happened to the older demos.
-- **Then:** Claude changes what Sean asks for, and prepares the release notes (README.md has them, "In progress").
-- **Next by:** Sean
-- **Next:** Say whether T002 is finished, or name what else should change. The demos are released (W019); changes go into a next release.
-- **Sean's part:** Light: about 15 minutes to look.
-- **Duration:** Sean 15 min, Claude 30 min afterwards
-- **Can start:** now
-- **As of:** 2026-12-25 14:03
-- **ID:** W008
-
-### #2 The GridMapGen functions carry the repo's prefix, with every caller updated
+### #1 The GridMapGen functions carry the repo's prefix, with every caller updated
 *Sean chose the new names `fcn_MapGen_grid...` (decision D008). Claude may not search other repos, so the rename waits until Sean names the repos that call these functions.*
 - **Status:** Blocked
 - **Goal:** G3
@@ -48,12 +32,12 @@
 - **Sean's part:** Light: name the repos, about 5 minutes.
 - **Duration:** Claude 1 h, Sean 5 min
 - **Can start:** when Sean names the calling repos
-- **Waits on:** Sean's list of calling repos (question Q007 was answered "Not sure yet")
-- **As of:** 2026-12-15 01:59
+- **Waits on:** Sean's list of calling repos (question Q007 was answered "Not sure yet"), or question Q023: a way that needs no list
+- **As of:** 2026-12-25 14:31
 - **ID:** W009
 
 ## Someday
-- W015 Refine demo 6, growing obstacles by the size of the vehicle (Sean, 2026-12-25 02:31): "the use of a circle in panel 5 of 7 is confusing, as it would make a rounded dilation. As well, it mixes vehicle representation as a point and as an object. Need clearer visualizations comparing before and after representations of the vehicle / object pairs"
+- W015 (very minor, never a card: Sean, 2026-12-25 14:30) Refine demo 6, growing obstacles by the size of the vehicle (Sean, 2026-12-25 02:31): "the use of a circle in panel 5 of 7 is confusing, as it would make a rounded dilation. As well, it mixes vehicle representation as a point and as an object. Need clearer visualizations comparing before and after representations of the vehicle / object pairs"
 - W013 Move MapGen's callers of its old polytope-shrinking code to the VertexSkeleton library (`fcn_VSkel_*`, as a dependency), then retire the old copy (item 2 of request REQ_VertexSkeleton_W037; D011, 2026-12-24)
 - W010 Per-file `IVSG template: <kind> vX.Y` lines — SHOULD 3. Moved here 2026-12-11 03:00: 27 of 44 functions still use the old varargin layout, so a "function v1.0" line would claim a match that is not there; the lines go in with the Name=Value conversion
 - Name=Value options (both-form, KIT-D031); `fcn_MapGen_polytopeShrinkEvenly_FAST` underscore (C1); the demo's TO-DO list; fill `Documents/Documentation_MapGenClassLibrary_template.md`; the Geometry release has neither `fcn_geometry_findIntersectionOfSegments` (only in its TO_MOVE/OLD) nor `fcn_geometry_checkInputsToFunctions`, which two MapGen files name
@@ -62,11 +46,11 @@
 *Only what is still undecided or untested; answered items come off as soon as they are read. A BUG answer closes the test and the fix moves to Next or Bugs.*
 ### Questions
 *Self-contained: files, items, options (recommended first), what each leads to.*
-- (none open; Q021 replaced by Q022, answered 2026-12-25, D021)
+- Q023 How should the 5 grid map functions get their new names, `fcn_MapGen_grid...` (W009)? (A) Rename them, and keep a short function under each old name that calls the new one and says so: nothing breaks in other repos, and no list of callers is needed. (B) Wait for Sean's list of the repos that call them, then rename with no old names left. (C) Move W009 to Someday; the names stay as they are.
 
 ### Tests to run
 *T-step ranges and the design file they are in.*
-- T002: card #1 above; steps in `Documents/Documentation_MapGenClassLibrary_demos.md`, "Tests for the user". (It takes the place of T001, whose menu is gone.)
+- (none open; T002 passed 2026-12-25, D023)
 
 ## Bugs (open)
 *Full B-items are kept here until closed (skill debugging). Fixing them waits on Sean's OK, one at a time (B004 and B005 fixed 2026-12-11, D009).*
@@ -88,6 +72,7 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] W008 (card "The 13 new demos are reviewed, merged and released") and T002: "T002 is pass. Looks good overall." (Sean, 14:30, D023). Merged as pull request #13, corrected in #14 and #15, released in MapGenClass_v2026_12_25 (2026-12-25)
 - [x] W019 (card "MapGen's new demos and fixes are released as MapGenClass_v2026_12_25"): merged by Sean as pull request #16 (4e671d8) and released; checked on GitHub: a full release, marked Latest, its tag on 4e671d8 (2026-12-25)
 - [x] W017 and W018 (card "The fixes of B016 to B020 are merged"): merged into main by Sean as pull request #15 (64e20ba) (2026-12-25)
 - [x] W018 Sweep of every function that returns polytopes (D021; scratch `claudeRun_B018sweep`): each field compared with the corners, worked out without MapGen. Found B018 to B020, all fixed; none left. Seen and left: stored map 8 has no fields `radii`, `mean_radius`, `parent_poly_id`; one outline each in maps 4 and 5 crosses itself in a tiny place (under 0.004% of its area) (claude/2026-12-25-fix-b016, 2026-12-25)
