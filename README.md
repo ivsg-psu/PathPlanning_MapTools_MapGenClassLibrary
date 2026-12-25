@@ -631,6 +631,10 @@ Fixed:
 * **fcn_MapGen_polytopesExpandEvenly** moves every edge outward by the whole distance. Before, it scaled the polytope: growing a 4 x 0.8 bar by 0.4 moved its long sides by only 0.08.
 * **fcn_MapGen_ugvSensorErrorBubble** uses the distance and direction of each corner from the sensor, which is at (0,0). Before, it used the lengths of the obstacle's sides, so the bubbles of far obstacles were much too small.
 * **fcn_MapGen_loadTestMap** gives the starts and finishes of maps 4 and 5, and the first pair of map 6, in the coordinates of the map. Before, they were far away from it.
+* **fcn_MapGen_polytopesFillFieldsFromVertices and fcn_MapGen_polytopeCentroidAndArea** give the true center, and radii measured from it, also when the corners are listed clockwise. Before, the center was then the average of the corners. This also corrects the results of fcn_MapGen_polytopesExpandEvenlyForConcave, and some obstacles of the stored test maps 2, 3, 5 and 6.
+* **fcn_MapGen_polytopesIncreaseVertexCount** keeps every corner of a polytope. Before, it left out many of them, which changed the shape. All fields now agree with the new vertices, no longer only xv and yv.
+* **Polytopes far from the origin**, for example in UTM meters, get the right center and area. Before, rounding errors spoiled both.
+* **Stored test map 1** (fcn_MapGen_loadTestMap): the centers of the 20 obstacles north of the canyon are now where the obstacles are, no longer 1.5 below them.
 * **script_demo_MapGen** runs to its end.
 * **fcn_MapGen_polytopesFlattenMap** works for polytopes that overlap, and without a figure number. Where polytopes overlap, their costs add up exactly.
 * **fcn_MapGen_generateVoronoiDiagramBetweenPolytopes** shows its result in the figure it is given; the figure was left empty before.
@@ -645,8 +649,8 @@ What may break:
 * **Starts and finishes** of maps 4, 5 and 6 changed. Code that converted them itself must stop doing so.
 * **Cells at the edge of a map** list the same corners, but may start at another one. Their corners are no longer rounded to 6 decimals.
 * **Fewer polytopes than seed points** come back when a seed point is outside the box and no part of its cell is inside.
-
-Known problem: when fcn_MapGen_polytopesFillFieldsFromVertices is given corners listed clockwise, the center (mean) it returns is the average of the corners, not the true center, and the radii are measured from there. This also holds for the results of fcn_MapGen_polytopesExpandEvenlyForConcave.
+* **Corners listed clockwise.** The fields mean, max_radius, min_radius, mean_radius and radii of such polytopes changed (see "Fixed"). Where fcn_MapGen_polytopesFillFieldsFromVertices turns the corners around, xv, yv and distances now follow the new order too. A shape with an inward corner keeps the order it was given.
+* **Added vertices are in other places.** fcn_MapGen_polytopesIncreaseVertexCount now steps along each side from its first corner, and lists each corner once. The number of vertices changes, and with it the diagram that fcn_MapGen_generateVoronoiDiagramBetweenPolytopes makes for nonconvex polytopes.
 
 ### MapGenClass_v2026_12_24
 

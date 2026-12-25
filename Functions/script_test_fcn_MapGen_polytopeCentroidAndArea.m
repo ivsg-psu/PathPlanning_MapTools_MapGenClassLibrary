@@ -12,6 +12,11 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20001 and 20002: corners listed clockwise, and
+%   % polytopes with no area (B016)
+% - Added TEST case 20003: a polytope far from the origin (B020)
 
 % TO-DO:
 % 
@@ -87,12 +92,67 @@ assert(isequal(get(gcf,'Number'),figNum));
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
+
+%% TEST case: the order of the corners does not matter (B016)
+figNum = 20001;
+titleString = sprintf('TEST case: the order of the corners does not matter');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% An L-shape made of two rectangles: 4 x 1 with its center at (2,0.5), and
+% 1 x 2 with its center at (0.5,2). By hand, the area is 4 + 2 = 6 and the
+% center is (4*[2 0.5] + 2*[0.5 2])/6 = [1.5 1]
+counterClockwise = [0 0; 4 0; 4 1; 1 1; 1 3; 0 3; 0 0];
+[centroid,area] = fcn_MapGen_polytopeCentroidAndArea(counterClockwise, -1);
+assert(max(abs(centroid-[1.5 1]))<1e-12);
+assert(abs(area-6)<1e-12);
+
+[centroid,area] = fcn_MapGen_polytopeCentroidAndArea(flipud(counterClockwise), -1);
+assert(max(abs(centroid-[1.5 1]))<1e-12);
+assert(abs(area-6)<1e-12);
+
+%% TEST case: with no area, the centroid is the average of the corners
+figNum = 20002;
+titleString = sprintf('TEST case: with no area, the centroid is the average of the corners');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% One repeated point
+[centroid,area] = fcn_MapGen_polytopeCentroidAndArea([2 3; 2 3; 2 3; 2 3], -1);
+assert(isequal(centroid,[2 3]));
+assert(isequal(area,0));
+
+% Corners along a line, in both directions. Rounding may give these a tiny
+% area, positive or negative, which must not be divided by
+alongLine = [0.1 0.1; 0.3 0.7; 0.7 1.9; 0.1 0.1];
+for scaleFactor = [1/3 1 7 1000/3]
+    for vertices = {alongLine, flipud(alongLine)}
+        lineVertices = vertices{1}*scaleFactor;
+        [centroid,area] = fcn_MapGen_polytopeCentroidAndArea(lineVertices, -1);
+        assert(max(abs(centroid-mean(lineVertices(1:end-1,:),1)))<1e-12*scaleFactor);
+        assert(area<1e-12*scaleFactor^2);
+    end
+end
+
+%% TEST case: a polytope far from the origin (B020)
+figNum = 20003;
+titleString = sprintf('TEST case: a polytope far from the origin');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The L-shape of case 20001, made smaller, and moved as far as coordinates in
+% UTM meters are. The coordinates themselves are exact to about 1e-9 there
+farAway = [450000.123 4500000.457];
+scaleFactor = 0.03;
+lShape = scaleFactor*[0 0; 4 0; 4 1; 1 1; 1 3; 0 3; 0 0];
+for vertices = {lShape, flipud(lShape)}
+    [centroid,area] = fcn_MapGen_polytopeCentroidAndArea(vertices{1}+farAway, -1);
+    assert(max(abs(centroid-(scaleFactor*[1.5 1]+farAway)))<1e-8);
+    assert(abs(area-6*scaleFactor^2)<1e-8);
+end
+
+% A line far away still counts as a line
+alongLine = [0.1 0.1; 0.3 0.7; 0.7 1.9; 0.1 0.1];
+[centroid,area] = fcn_MapGen_polytopeCentroidAndArea(alongLine+farAway, -1);
+assert(max(abs(centroid-([1.1 2.7]/3+farAway)))<1e-8);
+assert(area<1e-8);
 
 
 %% Fast Mode Tests

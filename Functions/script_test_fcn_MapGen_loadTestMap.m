@@ -35,6 +35,8 @@
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Added TEST cases 20012 and 20013: the starts and finishes are in the
 %   % map's own coordinates (B014)
+% - Added TEST case 20014: the centers and radii agree with the corners
+%   % (B018)
 
 % TO-DO:
 % 
@@ -449,6 +451,30 @@ for backAgain = [starts(2,:)' finishes(2,:)'; 1037 1037; -4712 -4725]
     earthRadius = 6378.137/sqrt(1-0.00669438*sind(longitudeLatitude(2))^2) + 0.3517;
     distanceFromAxis = earthRadius*cosd(longitudeLatitude(2));
     assert(max(abs(distanceFromAxis*[cosd(longitudeLatitude(1)) sind(longitudeLatitude(1))]-backAgain(3:4)'))<0.2);
+end
+
+%% TEST case: every center and largest radius agrees with the corners (B018)
+figNum = 20014;
+titleString = sprintf('TEST case: every center and largest radius agrees with the corners');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+for mapIndex = 1:9
+    polytopes = fcn_MapGen_loadTestMap(mapIndex, (0), (-1));
+    for ith_poly = 1:length(polytopes)
+        corners = polytopes(ith_poly).vertices(1:end-1,:);
+        size1 = max(max(corners,[],1)-min(corners,[],1));
+
+        % The center, by the areas of the triangles that each side makes with
+        % the first corner
+        toStart = corners - corners(1,:);
+        toEnd = toStart([2:end 1],:);
+        triangleAreas = (toStart(:,1).*toEnd(:,2)-toEnd(:,1).*toStart(:,2))/2;
+        expectedCenter = corners(1,:) + sum(triangleAreas.*(toStart+toEnd)/3,1)/sum(triangleAreas);
+        assert(max(abs(polytopes(ith_poly).mean-expectedCenter))<1e-4*size1);
+
+        expectedRadius = max(sqrt(sum((corners-expectedCenter).^2,2)));
+        assert(abs(polytopes(ith_poly).max_radius-expectedRadius)<1e-4*size1);
+    end
 end
 
 

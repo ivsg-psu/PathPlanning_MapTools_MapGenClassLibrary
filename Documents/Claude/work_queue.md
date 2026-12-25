@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q020 · S001 · W017 · D020 · T003 · B017 · L003 · R001**
+**ID ledger: next Q023 · S001 · W019 · D022 · T003 · B021 · L003 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
@@ -17,10 +17,10 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 02:42*
+*As of: 2026-12-25 12:42*
 
 ### #1 The 13 new demos are reviewed, merged and released
-*Claude built 13 demos as panels with a menu window, fixed bugs B001, B002, B006, B007 and B008, and removed the older demos they cover (decisions D015 to D017). All tests pass in hidden runs. Merged as pull request #13. Sean gave feedback on 2026-12-25 at 2:31 AM (W015, W016).*
+*Claude built 13 demos as panels with a menu window, fixed bugs B001, B002, B006, B007 and B008, and removed the older demos they cover (decisions D015 to D017). All tests pass in hidden runs. Merged as pull request #13. Sean gave feedback on 2026-12-25 at 2:31 AM (W015, W016) and 12:08 PM (B017, fixed: card #3).*
 - **Status:** Now
 - **Goal:** G1
 - **What:** Sean judges the stories, wording and pace of the demos (test T002). A release follows if Sean wants one.
@@ -52,21 +52,21 @@
 - **As of:** 2026-12-15 01:59
 - **ID:** W009
 
-### #3 The fixes of B012 to B015 and the solid lines are merged
-*Four wrong or failing functions are fixed (D018), and the demos draw no dotted or dashed lines (W016, rule L002).*
+### #3 The fixes of B016 to B020 are merged
+*Every function that returns polytopes gives centers, areas, radii and side lengths that agree with the corners, and demo 11 draws no road through an obstacle (D020, D021).*
 - **Status:** Now
 - **Goal:** G2
-- **What:** Sean merges the branch `claude/2026-12-25-fix-b012-b015`.
-- **Why:** B012 stopped many random maps. B013 and B015 made obstacles look smaller than is safe.
-- **How:** Built and tested in hidden runs. What each fix changed is in `README.md`, "In progress", under "Fixed" and "What may break".
-- **Then:** A release, if Sean wants one: the numbers that other repos get from three functions change.
+- **What:** Sean merges the branch `claude/2026-12-25-fix-b016`.
+- **Why:** Planners read the center and radii of an obstacle. Demo 11 taught a road that hits one.
+- **How:** Built and tested in hidden runs. What changed is in `README.md`, "In progress", under "Fixed" and "What may break".
+- **Then:** A release, if Sean wants one.
 - **Next by:** Sean
 - **Next:** Review and merge the pull request.
 - **Sean's part:** Light: one merge.
 - **Duration:** Sean 10 min
 - **Can start:** now
-- **As of:** 2026-12-25 02:42
-- **ID:** W014, W016
+- **As of:** 2026-12-25 12:42
+- **ID:** W017, W018
 
 ## Someday
 - W015 Refine demo 6, growing obstacles by the size of the vehicle (Sean, 2026-12-25 02:31): "the use of a circle in panel 5 of 7 is confusing, as it would make a rounded dilation. As well, it mixes vehicle representation as a point and as an object. Need clearer visualizations comparing before and after representations of the vehicle / object pairs"
@@ -78,7 +78,7 @@
 *Only what is still undecided or untested; answered items come off as soon as they are read. A BUG answer closes the test and the fix moves to Next or Bugs.*
 ### Questions
 *Self-contained: files, items, options (recommended first), what each leads to.*
-- (none open; Q018 and Q019 answered 2026-12-25 02:33, D019)
+- (none open; Q021 replaced by Q022, answered 2026-12-25, D021)
 
 ### Tests to run
 *T-step ranges and the design file they are in.*
@@ -86,7 +86,7 @@
 
 ## Bugs (open)
 *Full B-items are kept here until closed (skill debugging). Fixing them waits on Sean's OK, one at a time (B004 and B005 fixed 2026-12-11, D009).*
-- B016 (found 2026-12-25 by Claude while checking B015; changes returned numbers, so written up and not changed) `fcn_MapGen_polytopesFillFieldsFromVertices`, given corners listed clockwise, turns `vertices` around but fills `xv`, `yv`, `distances` and `mean` from the old order (lines 254 to 262 read `polytopes`, not `filled_polytopes`). `fcn_MapGen_polytopeCentroidAndArea` then gives the plain average of the corners, not the true center, so `mean` and all radii are off. The results of `fcn_MapGen_polytopesExpandEvenlyForConcave` have this fault, since MATLAB's `polybuffer` lists corners clockwise. Repro: `script_test_fcn_MapGen_polytopesExpandEvenly`'s DEMO polytope grown by 0.04 with `polybuffer`: largest radius 0.2016; with MATLAB's own `centroid`, 0.1848
+- (none open)
 
 ## Rules learned (to place into the kit)
 *`L### (<who>, YYYY-MM-DD HH:MM) "<their words>" → proposed layer: global / skill / project`*
@@ -104,6 +104,14 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] W018 Sweep of every function that returns polytopes (D021; scratch `claudeRun_B018sweep`): each field compared with the corners, worked out without MapGen. Found B018 to B020, all fixed; none left. Seen and left: stored map 8 has no fields `radii`, `mean_radius`, `parent_poly_id`; one outline each in maps 4 and 5 crosses itself in a tiny place (under 0.004% of its area) (claude/2026-12-25-fix-b016, 2026-12-25)
+- [x] B018 Stored map 1: the `mean` of the 20 obstacles north of the canyon was 1.5 too low. Cause: the move north changed `yv` and `vertices` only. Guard: TEST case 20014 of `script_test_fcn_MapGen_loadTestMap`, all 9 maps (claude/2026-12-25-fix-b016, 2026-12-25)
+- [x] B019 `fcn_MapGen_polytopesIncreaseVertexCount` lost corners, listed vertical sides in the wrong order, and filled only `xv` and `yv`. Cause: steps in x that miss a side's end corner. Guard: TEST cases 20001 to 20003 (claude/2026-12-25-fix-b016, 2026-12-25)
+- [x] B020 Centers and areas were wrong far from the origin (UTM meters). Cause: rounding in products of large coordinates. Fix: `fcn_MapGen_polytopeCentroidAndArea` measures from the first vertex. Guard: TEST case 20003 (claude/2026-12-25-fix-b016, 2026-12-25)
+- [x] W017 B016 and B017 fixed, tested and pushed; the merge is card #3 (claude/2026-12-25-fix-b016, 2026-12-25)
+- [x] B016 Center and radii were wrong for corners listed clockwise. Cause: `fcn_MapGen_polytopeCentroidAndArea` used the average of the corners when the signed area was negative, and `fcn_MapGen_polytopesFillFieldsFromVertices` filled fields from the old corner order. Guard: TEST cases 20001 and 20002 of the first, 20003 to 20005 of the second, 20001 of `fcn_MapGen_polytopesExpandEvenlyForConcave` (claude/2026-12-25-fix-b016, 2026-12-25)
+- [x] B017 (Sean, 2026-12-25 12:08 PM) Demo 11, panel 5, kept a line through the tip of the triangle. Cause: only the start, middle and end of each line were checked. Fix: keep a line only if it runs between points of two different obstacles. Guard: TEST case 20004 of `script_test_fcn_MapGen_generateVoronoiDiagramBetweenPolytopes` (claude/2026-12-25-fix-b016, 2026-12-25)
+- [x] W014 and W016 (card "The fixes of B012 to B015 and the solid lines are merged"): merged into main by Sean as pull request #14 (906b67b) (2026-12-25)
 - [x] B012 Maps from many sets of seed points stopped, or did not fill the box. Cause: the steps that replaced corners at infinity by guesses. Fix: `fcn_MapGen_verticesCropCellToAABB` cuts the box by the halfway lines. 857 seed sets: none stops or leaves a gap now; every map that filled the box before is the same, but for one tiny edge that rounding had removed. Guard: its own test script, and TEST cases 20001 and 20002 of the two callers (claude/2026-12-25-fix-b012-b015, 2026-12-25)
 - [x] B013 The sensor error bubble ignored distance. Fix: distance and direction of each corner from the sensor at (0,0). Guard: TEST cases 20003 to 20005 (claude/2026-12-25-fix-b012-b015, 2026-12-25)
 - [x] B014 Starts and finishes of maps 4 and 5, and one pair of map 6, were not in the map's coordinates. Map 5's second pair was in the older coordinates and is converted too. Guard: TEST cases 20012 and 20013 (claude/2026-12-25-fix-b012-b015, 2026-12-25)
