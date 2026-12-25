@@ -1,10 +1,10 @@
-function percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix, varargin)
-% fcn_GridMapGen_dilateOccupancyStats  calculates percentage occupancy,
+function percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, varargin)
+% fcn_MapGen_gridDilateOccupancyStats  calculates percentage occupancy,
 % namely the percentage of pixels greater than or equal to 1 (occupied). 
 % 
 % FORMAT:
 % 
-%     percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix), (fig_num))
+%     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix), (fig_num))
 % 
 % INPUTS:
 % 
@@ -32,9 +32,9 @@ function percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix, 
 %
 %      % Example: Generates about 50% occupied
 %      occupancyMatrix = rand(100,100);
-%      percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix)
+%      percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix)
 %
-% See the script: script_test_fcn_GridMapGen_dilateOccupancyStats
+% See the script: script_test_fcn_MapGen_gridDilateOccupancyStats
 % for a full test suite.
 % 
 % This function was written on 2008_10_18 by Sean Brennan
@@ -47,6 +47,8 @@ function percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix, 
 % -- first write of function
 % 2025_07_17 by Sean Brennan
 % -- imported into MapGen library with updates to formatting
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- renamed from fcn_GridMapGen_dilateOccupancyStats (W009)
 
 % TO DO
 % -- none

@@ -1,6 +1,6 @@
 function [dilatedMatrix, dilationIndicesNearby] = ...
-    fcn_GridMapGen_dilateOccupancyByN(occupancyMatrix, dilationLevel, varargin)
-% fcn_GridMapGen_dilateOccupancyByN  dilates a matrix by N cells
+    fcn_MapGen_gridDilateOccupancyByN(occupancyMatrix, dilationLevel, varargin)
+% fcn_MapGen_gridDilateOccupancyByN  dilates a matrix by N cells
 %
 % given an N-by-M occupancyMatrix, returns an N-by-M dilatedMatrix which is
 % occupancyMatrix dialated by n pixels.
@@ -17,7 +17,7 @@ function [dilatedMatrix, dilationIndicesNearby] = ...
 % FORMAT:
 %
 %     [dilatedMatrix, dilationIndexShift] = ...
-%        fcn_GridMapGen_dilateOccupancyByN(occupancyMatrix, dilationLevel, ...
+%        fcn_MapGen_gridDilateOccupancyByN(occupancyMatrix, dilationLevel, ...
 %        (dilationIndexShift), (fig_num));
 %
 % INPUTS:
@@ -55,13 +55,13 @@ function [dilatedMatrix, dilationIndicesNearby] = ...
 % EXAMPLES:
 %
 %     occupancyMatrix = rand(100,100)<0.1; % about 10 percent occupied
-%     percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix*1.0, (28282));
+%     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix*1.0, (28282));
 %     dilationLevel = 1;
 %
 %     % Call the function
-%     dilatedMatrix = fcn_GridMapGen_dilateOccupancyByN(occupancyMatrix, dilationLevel, (fig_num));
+%     dilatedMatrix = fcn_MapGen_gridDilateOccupancyByN(occupancyMatrix, dilationLevel, (fig_num));
 %
-% See the script: script_test_fcn_GridMapGen_dilateOccupancyByN
+% See the script: script_test_fcn_MapGen_gridDilateOccupancyByN
 % for a full test suite.
 %
 % This function was written on 2008_10_18 by Sean Brennan
@@ -74,6 +74,8 @@ function [dilatedMatrix, dilationIndicesNearby] = ...
 % -- first write of function
 % 2025_07_17 by Sean Brennan
 % -- imported into MapGen library with updates to formatting
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- renamed from fcn_GridMapGen_dilateOccupancyByN (W009)
 
 % TO DO
 % -- none

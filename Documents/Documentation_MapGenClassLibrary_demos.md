@@ -2,14 +2,11 @@
 
 *What each demo shows, all its panels in one picture, what happened to the older demos, and what Claude found on the way. Written 2026-12-25 for Sean's review (W008; decisions D015, D016, D017).*
 
-**Status:** BUILT and tested hidden (section 5). Sean gave feedback on 2026-12-25 at 2:31 AM (change log).
+**Status:** DONE. Built, tested hidden (section 5), reviewed by Sean (T002 passed), and released in MapGenClass_v2026_12_25.
 
 ## Review now
 
-**(Claude to user)**
-- **T002, the stories and wording** (about 15 minutes): the pictures in section 2, or the demos themselves. Steps: "Tests for the user", below. Start with demo 1: the others are written the same way.
-- **Demo 11 has changed** (B017, section 4.2): panels 4 to 6 have new lines, and panel 5 a new text.
-- **Demo 6 has changed** (B015, section 4.2): way 1 is now worked out in the demo, and way 2 is `fcn_MapGen_polytopesExpandEvenly`.
+(nothing open)
 
 ## 1. What it is for
 
@@ -158,24 +155,13 @@ Not checked: how the demos look and feel on screen, with buttons, at normal spee
 
 ## Plan
 
-1. Sean reviews (T002). Claude changes what Sean asks for.
+1. Sean's review (T002): done, passed (D023).
 2. B012 to B015: done (D018). B016 and B017: done (D020). B018 to B020: done (D021).
-3. Demos of the grid maps (`GridMapGen/`), once their functions have their new names (W009).
+3. Demos of the grid maps (`GridMapGen/`): possible now that their functions have their new names (W009); not planned yet.
 
 ## Tests for the user
 
-### T002: the stories and wording of the demos
-
-Code has checked that everything opens and plays. This is about how it reads.
-1. In MATLAB, open the repo's folder and run:
-   ```
-   script_demo_MapGen
-   ```
-2. Click demo 1 and let it play. Is the story clear to a student who has never seen a Voronoi diagram? Too fast, too slow?
-3. Play demos 4 and 6 (an animation, and a safety lesson). Same questions.
-4. Look at the menu: the 13 titles and their order.
-
-Answer in the chat, for example "T002: demo 1 fine; demo 4 too fast; swap 7 and 8".
+(none open)
 
 ## Open questions
 
@@ -189,3 +175,4 @@ Answer in the chat, for example "T002: demo 1 fine; demo 4 too fast; swap 7 and 
 - 2026-12-25, Sean Brennan (D018; answer to Q017): fix B012 to B015. Section 4.2 and demo 6 changed.
 - 2026-12-25, Sean Brennan (T002, D019): "Many of the demos use dotted lines. These should be avoided": demos 7, 10 and 13 now have solid lines. Demo 6 needs clearer pictures of the vehicle and the obstacle, before and after: later (W015).
 - 2026-12-25 12:08 PM, Sean Brennan (T002, D020): "demo 11 seems to have a bug where, in panel 5, it looks like there's a branch that goes through an obstacle that was kept. This is an error." Fixed: B017, section 4.2.
+- 2026-12-25 2:30 PM, Sean Brennan (T002, D023): "T002 is pass. Looks good overall." T002 asked whether the stories, wording, pace and menu of the demos read well to a student (play demos 1, 4 and 6 from `script_demo_MapGen`, and look at the 13 titles and their order).

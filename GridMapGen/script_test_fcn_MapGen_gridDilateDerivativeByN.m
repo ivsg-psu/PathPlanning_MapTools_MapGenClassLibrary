@@ -1,11 +1,13 @@
-% script_test_fcn_GridMapGen_dilateDerivativeByN
-% Tests: fcn_GridMapGen_dilateDerivativeByN
+% script_test_fcn_MapGen_gridDilateDerivativeByN
+% Tests: fcn_MapGen_gridDilateDerivativeByN
 
 %
 % REVISION HISTORY:
 %
 % 2025_07_21 by Sean Brennan
 % -- first write of function
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- renamed, with the function it tests (W009)
 
 %% Set up the workspace
 close all
@@ -36,7 +38,7 @@ figure(fig_num); clf;
 
 
 % Produce a smooth, random map
-[~, inputMatrix]  = fcn_GridMapGen_generateRandomOccupancyMap(...
+[~, inputMatrix]  = fcn_MapGen_gridGenerateRandomOccupancyMap(...
     'dilationLevel',60,.... % [1x1] strictly positive int
     'figNum',-1);
 
@@ -44,7 +46,7 @@ derivativeOrder = 1;
 
 % Call the function
 [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMultiplier] = ...
-    fcn_GridMapGen_dilateDerivativeByN(inputMatrix, derivativeOrder, ...
+    fcn_MapGen_gridDilateDerivativeByN(inputMatrix, derivativeOrder, ...
     ([]), ([]), (fig_num));
 
 sgtitle(titleString, 'Interpreter','none','FontSize',12)
@@ -105,7 +107,7 @@ derivativeOrder = 1;
 
 % Call the function
 [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMultiplier] = ...
-    fcn_GridMapGen_dilateDerivativeByN(inputMatrix, derivativeOrder, ...
+    fcn_MapGen_gridDilateDerivativeByN(inputMatrix, derivativeOrder, ...
     ([]), ([]), (fig_num));
 
 sgtitle(titleString, 'Interpreter','none','FontSize',12)
@@ -146,7 +148,7 @@ derivativeOrder = 1;
 
 % Call the function
 [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMultiplier] = ...
-    fcn_GridMapGen_dilateDerivativeByN(inputMatrix, derivativeOrder, ...
+    fcn_MapGen_gridDilateDerivativeByN(inputMatrix, derivativeOrder, ...
     ([]), ([]), (fig_num));
 
 sgtitle(titleString, 'Interpreter','none','FontSize',12)
@@ -187,7 +189,7 @@ derivativeOrder = 1;
 
 % Call the function
 [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMultiplier] = ...
-    fcn_GridMapGen_dilateDerivativeByN(inputMatrix, derivativeOrder, ...
+    fcn_MapGen_gridDilateDerivativeByN(inputMatrix, derivativeOrder, ...
     ([]), ([]), (fig_num));
 
 sgtitle(titleString, 'Interpreter','none','FontSize',12)
@@ -228,7 +230,7 @@ derivativeOrder = 1;
 
 % Call the function
 [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMultiplier] = ...
-    fcn_GridMapGen_dilateDerivativeByN(inputMatrix, derivativeOrder, ...
+    fcn_MapGen_gridDilateDerivativeByN(inputMatrix, derivativeOrder, ...
     ([]), ([]), (fig_num));
 
 sgtitle(titleString, 'Interpreter','none','FontSize',12)
@@ -280,7 +282,7 @@ fprintf(1,'Figure: %.0f: FAST mode, empty fig_num\n',fig_num);
 figure(fig_num); close(fig_num);
 
 % Produce a smooth, random map
-[~, inputMatrix]  = fcn_GridMapGen_generateRandomOccupancyMap(...
+[~, inputMatrix]  = fcn_MapGen_gridGenerateRandomOccupancyMap(...
     'dilationLevel',60,.... % [1x1] strictly positive int
     'figNum',-1);
 
@@ -288,7 +290,7 @@ derivativeOrder = 1;
 
 % Call the function
 [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMultiplier] = ...
-    fcn_GridMapGen_dilateDerivativeByN(inputMatrix, derivativeOrder, ...
+    fcn_MapGen_gridDilateDerivativeByN(inputMatrix, derivativeOrder, ...
     ([]), ([]), ([]));
 
 % Check variable types
@@ -321,7 +323,7 @@ fprintf(1,'Figure: %.0f: FAST mode, fig_num=-1\n',fig_num);
 figure(fig_num); close(fig_num);
 
 % Produce a smooth, random map
-[~, inputMatrix]  = fcn_GridMapGen_generateRandomOccupancyMap(...
+[~, inputMatrix]  = fcn_MapGen_gridGenerateRandomOccupancyMap(...
     'dilationLevel',60,.... % [1x1] strictly positive int
     'figNum',-1);
 
@@ -329,7 +331,7 @@ derivativeOrder = 1;
 
 % Call the function
 [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMultiplier] = ...
-    fcn_GridMapGen_dilateDerivativeByN(inputMatrix, derivativeOrder, ...
+    fcn_MapGen_gridDilateDerivativeByN(inputMatrix, derivativeOrder, ...
     ([]), ([]), (-1));
 
 % Check variable types
@@ -364,7 +366,7 @@ figure(fig_num);
 close(fig_num);
 
 % Produce a smooth, random map
-[~, inputMatrix]  = fcn_GridMapGen_generateRandomOccupancyMap(...
+[~, inputMatrix]  = fcn_MapGen_gridGenerateRandomOccupancyMap(...
     'dilationLevel',60,.... % [1x1] strictly positive int
     'figNum',-1);
 
@@ -377,7 +379,7 @@ tic;
 for ith_test = 1:Niterations
     % Call the function
     [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMultiplier] = ...
-        fcn_GridMapGen_dilateDerivativeByN(inputMatrix, derivativeOrder, ...
+        fcn_MapGen_gridDilateDerivativeByN(inputMatrix, derivativeOrder, ...
         ([]), ([]), ([]));
 end
 slow_method = toc;
@@ -387,7 +389,7 @@ tic;
 for ith_test = 1:Niterations
     % Call the function
     [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMultiplier] = ...
-        fcn_GridMapGen_dilateDerivativeByN(inputMatrix, derivativeOrder, ...
+        fcn_MapGen_gridDilateDerivativeByN(inputMatrix, derivativeOrder, ...
         ([]), ([]), (-1));
 end
 fast_method = toc;

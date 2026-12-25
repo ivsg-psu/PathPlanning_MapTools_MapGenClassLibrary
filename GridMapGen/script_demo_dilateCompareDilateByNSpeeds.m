@@ -7,6 +7,10 @@
 % -- first draft for ScriptTest_TimeCompareDialationFunctions
 % 2025_07_20 - By S. Brennan
 % -- Modified for new GridMapGen functions
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- calls the functions by their new names, fcn_MapGen_grid... (W009)
+% -- gives the random map function its inputs as names and values, as it has
+%    % needed since 2025_07_20; the script stopped with an error (B021)
 
 %clear;
 clc;
@@ -18,23 +22,22 @@ mColumns=300;
 occupancyRatio = 0.15;
 dilationLevel = 60;
 seedMap = 999;
-map = fcn_GridMapGen_generateRandomOccupancyMap(...
-    (nRows), ...
-    (mColumns), ...
-    (occupancyRatio), ...
-    (dilationLevel), ...
-    (seedMap), ...
-    (3737));
+map = fcn_MapGen_gridGenerateRandomOccupancyMap(...
+    'mapSize', [nRows mColumns], ...
+    'occupancyRatio', (occupancyRatio), ...
+    'dilationLevel', (dilationLevel), ...
+    'seedMap', (seedMap), ...
+    'figNum', (3737));
 
 
 % Call the function
 fig_num = 1000;
 figure(fig_num); clf;
-fcn_GridMapGen_dilateByN(map, dilationLevel, [], [], (fig_num));
+fcn_MapGen_gridDilateByN(map, dilationLevel, [], [], (fig_num));
 
 fig_num = 2000;
 figure(fig_num); clf;
-fcn_GridMapGen_dilateOccupancyByN(map, dilationLevel, ([]), (fig_num));
+fcn_MapGen_gridDilateOccupancyByN(map, dilationLevel, ([]), (fig_num));
 
 %% FAST mode comparisons with regular vs precalculated modes
 fig_num = 80001;
@@ -43,7 +46,7 @@ figure(fig_num);
 close(fig_num);
 
 occupancyMatrix = rand(100,80)<0.1; % about 10 percent occupied
-% percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix, (28282));
+% percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, (28282));
 dilationLevel = 1;
      
 Niterations = 100;
@@ -53,7 +56,7 @@ tic;
 for ith_test = 1:Niterations
     % Call the function
     [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = ...
-    fcn_GridMapGen_dilateByN(occupancyMatrix, dilationLevel, ...
+    fcn_MapGen_gridDilateByN(occupancyMatrix, dilationLevel, ...
     ([]), ([]), ([]));
 end
 slow_method = toc;
@@ -63,7 +66,7 @@ tic;
 for ith_test = 1:Niterations
     % Call the function
     [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = ...
-        fcn_GridMapGen_dilateByN(occupancyMatrix, dilationLevel, ...
+        fcn_MapGen_gridDilateByN(occupancyMatrix, dilationLevel, ...
         ([]), ([]), (-1));
 end
 fast_method = toc;
@@ -73,7 +76,7 @@ tic;
 for ith_test = 1:Niterations
     % Call the function
     [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = ...
-        fcn_GridMapGen_dilateByN(occupancyMatrix, dilationLevel, ...
+        fcn_MapGen_gridDilateByN(occupancyMatrix, dilationLevel, ...
         (leftDilationMultiplier), (rightDilationMultiplier), (-1));
 end
 very_fast_method = toc;
@@ -83,7 +86,7 @@ tic;
 for ith_test = 1:Niterations
     % Call the function
     [dilatedMatrix, dilationIndexShift] = ...
-        fcn_GridMapGen_dilateOccupancyByN(occupancyMatrix, dilationLevel, ...
+        fcn_MapGen_gridDilateOccupancyByN(occupancyMatrix, dilationLevel, ...
         ([]), (-1));
 end
 fast_method_Occupancy = toc;
@@ -93,7 +96,7 @@ tic;
 for ith_test = 1:Niterations
     % Call the function
     [dilatedMatrix, dilationIndexShift] = ...
-        fcn_GridMapGen_dilateOccupancyByN(occupancyMatrix, dilationLevel, ...
+        fcn_MapGen_gridDilateOccupancyByN(occupancyMatrix, dilationLevel, ...
         (dilationIndexShift), (-1));
 end
 very_fast_method_Occupancy = toc;

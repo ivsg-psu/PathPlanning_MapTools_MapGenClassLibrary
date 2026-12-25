@@ -123,3 +123,13 @@ Affects: W018, B018, B019, B020.
 "Yes, prepare it": Claude prepares the release request for MapGenClass_v2026_12_25, without waiting for T002 to finish.
 Why: (no reason given)
 Affects: W019, W008.
+
+## D023 · 2026-12-25 14:30 ET · Sean Brennan
+"T002 is pass. Looks good overall." and "W015 is a someday item, not urgent and not even appropriate for a card. Very minor.": the review of the 13 demos is finished; demo 6's refinement stays one line under Someday.
+Why: (no reason given)
+Affects: W008, T002, W015.
+
+## D024 · 2026-12-25 14:35 ET · Sean Brennan
+"(A), and keep the old names as wrappers that warn about the rename and then pass through inputs to the correctly named functions. As well, send a note to RepoCensus to answer this ... RepoCensus is the right agent for this work.": the five grid map functions are renamed now, without waiting for the list of callers, and RepoCensus is asked for that list.  ← Q023
+Why: (A) breaks nothing in other repos.
+Affects: W009, W020, GridMapGen/.

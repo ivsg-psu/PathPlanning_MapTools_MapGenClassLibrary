@@ -30,7 +30,7 @@ MATLAB library (IVSG) that builds polytope obstacle maps for testing path planne
 
 ## Layout (only what differs from the profile's standard)
 - `Functions/`: `fcn_MapGen_*` and their `script_test_*`; `Functions/DEPRECATED/` (replaced functions), `Functions/SCRIPTS_comeBackLater/` (unfinished).
-- `GridMapGen/`: grid (occupancy) maps; `GridMapGen/PathPlannersToAdd/` holds planners not yet integrated.
+- `GridMapGen/`: grid (occupancy) maps, `fcn_MapGen_grid*`; `GridMapGen/DEPRECATED/` holds their old names, `fcn_GridMapGen_*`, which warn and call the new ones (W009); `GridMapGen/PathPlannersToAdd/` holds planners not yet integrated.
 - `GUIs/`: `script_ui_manuallyDefineMapLayers.m`.
 - `Data/`: `DATA_fcn_MapGen_loadTestMap_*.mat`, read by `fcn_MapGen_loadTestMap`.
 - `testFixtures/`: `.mat` inputs for test scripts.
@@ -52,4 +52,5 @@ MATLAB library (IVSG) that builds polytope obstacle maps for testing path planne
 - <term>: <meaning in this project>
 
 ## Gotchas
+- Never rename or remove the folder `GridMapGen/` on its own: BoundedAStar, Greedy and VGraph list it in their `dependencies.json`, and the installer stops when a listed folder is not in the release (RepoCensus, 2026-12-25; W020).
 - <one line each, with its L- or D-ID>

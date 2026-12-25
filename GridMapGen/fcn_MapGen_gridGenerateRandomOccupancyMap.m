@@ -1,6 +1,6 @@
 function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilationMultiplier, rightDilationMultiplier]  = ...
-    fcn_GridMapGen_generateRandomOccupancyMap(varargin)
-% fcn_GridMapGen_generateRandomOccupancyMap  generates a random occupancy map
+    fcn_MapGen_gridGenerateRandomOccupancyMap(varargin)
+% fcn_MapGen_gridGenerateRandomOccupancyMap  generates a random occupancy map
 % 
 % an occupancy map is generated that consists of 0's where there is open
 % space, 1 otherwise. The method to generate the random map is to dilate a
@@ -12,7 +12,7 @@ function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilation
 % FORMAT:
 % 
 %     [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilationMultiplier, rightDilationMultiplier]  = ...
-%       fcn_GridMapGen_generateRandomOccupancyMap(...
+%       fcn_MapGen_gridGenerateRandomOccupancyMap(...
 %       'mapSize', (mapSize),... % [nRows mCols])
 %       'occupancyRatio',(occupancyRatio),... % [1x1] value between 0 and 1
 %       'dilationLevel',(dilationLevel),.... % [1x1] strictly positive int
@@ -47,8 +47,8 @@ function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilation
 %     given as a matrix, the size of the seed map overwrites the values of
 %     N and M in the first two arguments.
 %
-%    'leftDilationMultiplier',  [nRows nRows]; See fcn_GridMapGen_dilateByN
-%    'rightDilationMultiplier', [mCols mCols]; See fcn_GridMapGen_dilateByN
+%    'leftDilationMultiplier',  [nRows nRows]; See fcn_MapGen_gridDilateByN
+%    'rightDilationMultiplier', [mCols mCols]; See fcn_MapGen_gridDilateByN
 %
 %    'thresholdForced', (1x1 scalar): allows user to give a user-defined
 %    threshold for occupancy calculation, instead of using the optimized
@@ -83,20 +83,20 @@ function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilation
 %     greater than the threshold
 % 
 %     leftDilationMultiplier, the outputs from the
-%     dilation function (see fcn_GridMapGen_dilateByN)
+%     dilation function (see fcn_MapGen_gridDilateByN)
 % 
 %     rightDilationMultiplier: the outputs from the
-%     dilation function (see fcn_GridMapGen_dilateByN)
+%     dilation function (see fcn_MapGen_gridDilateByN)
 % 
 % DEPENDENCIES:
 % 
 %     fcn_DebugTools_checkInputsToFunctions
-%     fcn_GridMapGen_dilateOccupancyStats
-%     fcn_GridMapGen_dilateByN
+%     fcn_MapGen_gridDilateOccupancyStats
+%     fcn_MapGen_gridDilateByN
 % 
 % EXAMPLES:
 %
-% See the script: script_test_fcn_GridMapGen_generateRandomOccupancyMap
+% See the script: script_test_fcn_MapGen_gridGenerateRandomOccupancyMap
 % for a full test suite.
 % 
 % This function was written on 2008_10_18 by Sean Brennan
@@ -118,6 +118,8 @@ function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilation
 %    % checks the column count (2 or more) and refuses NaN. Before, the
 %    % lower-case m matched no column pattern. A one-column seedMap is now
 %    % refused (MapGen D003, from DebugTools' request W046)
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- renamed from fcn_GridMapGen_generateRandomOccupancyMap (W009)
 
 % TO DO
 % -- none
@@ -289,14 +291,14 @@ if flag_do_debug
     set(h_fig,'Name','Original Random','NumberTitle','off', 'Position',[88 326 592 317])
     image(initialOccupancyMap+1);
     colormap([1 1 1;0 0 0])
-    percentOccupied = fcn_GridMapGen_dilateOccupancyStats(initialOccupancyMap, -1);
+    percentOccupied = fcn_MapGen_gridDilateOccupancyStats(initialOccupancyMap, -1);
     title(sprintf('Percent occupied at dialation %d, r of %.2f: %.4f\n',dilationLevel, occupancyRatio,percentOccupied));
 end
 
 % Dilate on original random image with dialation function
-% randomMatrixDilated = fcn_GridMapGen_dilateByN(seedMap, dilationLevel, [], [], -1);
+% randomMatrixDilated = fcn_MapGen_gridDilateByN(seedMap, dilationLevel, [], [], -1);
 [randomMatrixDilated, leftDilationMultiplier, rightDilationMultiplier] = ...
-    fcn_GridMapGen_dilateByN(seedMap, dilationLevel, ...
+    fcn_MapGen_gridDilateByN(seedMap, dilationLevel, ...
     (leftDilationMultiplierInput), (rightDilationMultiplierInput), (-1));
 
 % Display randomMatrixDilated (for debugging)?
@@ -312,7 +314,7 @@ if flag_do_debug
     image(colorizedImage);
     colormap(cmap);
 
-    percentOccupied = fcn_GridMapGen_dilateOccupancyStats(randomMatrixDilated, -1);
+    percentOccupied = fcn_MapGen_gridDilateOccupancyStats(randomMatrixDilated, -1);
     title(sprintf('Percent occupied at dialation %d, r of %.2f: %.4f\n',dilationLevel, occupancyRatio,percentOccupied));
 end
 
@@ -331,7 +333,7 @@ else
     percentages = zeros(length(levels),1);
     for i=1:length(levels)
         temp_occupancy = randomMatrixDilated>levels(i);
-        percentages(i) = fcn_GridMapGen_dilateOccupancyStats(temp_occupancy,-1);
+        percentages(i) = fcn_MapGen_gridDilateOccupancyStats(temp_occupancy,-1);
     end
 
     % Find the index that matches the desired occupancy ratio
@@ -363,7 +365,7 @@ if flag_do_debug
     image(colorValues); % Will call color map's 1st row, 2nd row, and 3rd row respectively
     colormap([1 1 1;0 0 0; 1 0 0])
 
-    percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix, -1);
+    percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, -1);
     title(sprintf('Percent occupied at dialation %d, r of %.2f: %.4f\n',dilationLevel, occupancyRatio,percentOccupied));
 end
 
@@ -391,14 +393,14 @@ if flag_do_plots
     image(colorizedImage);
     colormap(gca, cmap);
 
-    %percentOccupied = fcn_GridMapGen_dilateOccupancyStats(randomMatrixDilated, -1);
+    %percentOccupied = fcn_MapGen_gridDilateOccupancyStats(randomMatrixDilated, -1);
     title('randomMatrixDilated','FontSize',10);
 
     subplot(1,2,2);
     image(occupancyMatrix+1);
     colormap(gca, [1 1 1;0 0 0])
     
-    percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix, -1);
+    percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, -1);
     text(20,80,sprintf([...
         'Percent occupied: %.1f %%\n' ...
         '\t dialation: %.0d,\n' ...

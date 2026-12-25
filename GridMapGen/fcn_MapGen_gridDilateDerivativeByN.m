@@ -1,6 +1,6 @@
 function [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMultiplier] = ...
-    fcn_GridMapGen_dilateDerivativeByN(inputMatrix, derivativeOrder, varargin)
-% fcn_GridMapGen_dilateDerivativeByN  dilates a matrix by N cells
+    fcn_MapGen_gridDilateDerivativeByN(inputMatrix, derivativeOrder, varargin)
+% fcn_MapGen_gridDilateDerivativeByN  dilates a matrix by N cells
 % 
 % given an N-by-M inputMatrix, returns the m-th derivatives by dilating
 % a 2nd order derivative appxoiamtion by n pixels.
@@ -12,7 +12,7 @@ function [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMul
 % FORMAT:
 % 
 %     [rowDerivative, colDerivative, fullDerivative, leftDilationMultiplier, rightDilationMultiplier] = ...
-%        fcn_GridMapGen_dilateDerivativeByN(inputMatrix, derivativeOrder, ...
+%        fcn_MapGen_gridDilateDerivativeByN(inputMatrix, derivativeOrder, ...
 %        (leftDilationMultiplier), (rightDilationMultiplier), (fig_num));
 % 
 % INPUTS:
@@ -66,13 +66,13 @@ function [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMul
 % EXAMPLES:
 %
 %     inputMatrix = rand(100,100)<0.1; % about 10 percent occupied
-%     percentOccupied = fcn_GridMapGen_dilateOccupancyStats(inputMatrix*1.0, (28282));
+%     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(inputMatrix*1.0, (28282));
 %     derivativeOrder = 1;
 %     
 %     % Call the function
-%     fullDerivative = fcn_GridMapGen_dilateDerivativeByN(inputMatrix, derivativeOrder, (fig_num));
+%     fullDerivative = fcn_MapGen_gridDilateDerivativeByN(inputMatrix, derivativeOrder, (fig_num));
 %
-% See the script: script_test_fcn_GridMapGen_dilateDerivativeByN
+% See the script: script_test_fcn_MapGen_gridDilateDerivativeByN
 % for a full test suite.
 % 
 % This function was written on 2008_10_18 by Sean Brennan
@@ -85,6 +85,8 @@ function [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMul
 % -- first write of function
 % 2025_07_17 by Sean Brennan
 % -- imported into MapGen library with updates to formatting
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- renamed from fcn_GridMapGen_dilateDerivativeByN (W009)
 
 % TO DO
 % -- none

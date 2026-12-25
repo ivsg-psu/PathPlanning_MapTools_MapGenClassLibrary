@@ -1,5 +1,5 @@
-% script_test_fcn_GridMapGen_dilateOccupancyStats
-% Tests: fcn_GridMapGen_dilateOccupancyStats
+% script_test_fcn_MapGen_gridDilateOccupancyStats
+% Tests: fcn_MapGen_gridDilateOccupancyStats
 
 %
 % REVISION HISTORY:
@@ -8,6 +8,8 @@
 % -- first write of function
 % 2025_07_17 by Sean Brennan
 % -- imported into MapGen library with updates to formatting
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- renamed, with the function it tests (W009)
 
 %% Set up the workspace
 close all
@@ -39,7 +41,7 @@ figure(fig_num); clf;
 occupancyMatrix = rand(100,100)*2;
      
 % Call the function
-percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix,(fig_num));
+percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix,(fig_num));
 
 sgtitle(titleString, 'Interpreter','none');
 
@@ -83,7 +85,7 @@ figure(fig_num); clf;
 occupancyMatrix = [zeros(10,5) ones(10,5)];
 
 % Call the function
-percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix,(fig_num));
+percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix,(fig_num));
 
 sgtitle(titleString, 'Interpreter','none');
 
@@ -108,7 +110,7 @@ figure(fig_num); clf;
 occupancyMatrix = [zeros(10,18) ones(10,2)];
 
 % Call the function
-percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix,(fig_num));
+percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix,(fig_num));
 
 sgtitle(titleString, 'Interpreter','none');
 
@@ -151,7 +153,7 @@ figure(fig_num); close(fig_num);
 occupancyMatrix = rand(100,100)*2;
      
 % Call the function
-percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix,([]));
+percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix,([]));
 
 % Check variable types
 assert(isnumeric(percentOccupied));
@@ -175,7 +177,7 @@ figure(fig_num); close(fig_num);
 occupancyMatrix = rand(100,100)*2;
      
 % Call the function
-percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix,(-1));
+percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix,(-1));
 
 % Check variable types
 assert(isnumeric(percentOccupied));
@@ -205,7 +207,7 @@ Niterations = 100;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix,([]));
+    percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix,([]));
 end
 slow_method = toc;
 
@@ -213,7 +215,7 @@ slow_method = toc;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    percentOccupied = fcn_GridMapGen_dilateOccupancyStats(occupancyMatrix,(-1));
+    percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix,(-1));
 end
 fast_method = toc;
 
