@@ -133,3 +133,33 @@ Affects: W008, T002, W015.
 "(A), and keep the old names as wrappers that warn about the rename and then pass through inputs to the correctly named functions. As well, send a note to RepoCensus to answer this ... RepoCensus is the right agent for this work.": the five grid map functions are renamed now, without waiting for the list of callers, and RepoCensus is asked for that list.  ← Q023
 Why: (A) breaks nothing in other repos.
 Affects: W009, W020, GridMapGen/.
+
+## D025 · 2026-12-25 14:52 ET · Sean Brennan
+"(A) with a note that, after we fix the input checking, we might not have any dependency on DebugTools anyway, so we should probably hold a full suite run until our function work is done.": no full test suite until the work on the functions (W013, W021, W010) is done; each changed function's own test script still runs.  ← Q024
+Why: the libraries that the suite needs may change with that work.
+Affects: W010, W013, W021.
+
+## D026 · 2026-12-25 15:23 ET · Sean Brennan
+"A: Half the diagonal (Recommended)": demo 6 grows obstacles by half the vehicle's diagonal.  ← Q030. Before it, at 15:14, on the demo's look (T003): "what is good about that demo is that it clearly shows the vehicle separate from the obstacle, and both changing together. This clarity is missing on the demo item here in MapGen" (that demo: VDClass demo 24, panel 2, steps 1 and 2).
+Why: "our vehicles (robots) can sometimes spin in place. So our dilation here will be slightly conservative, which is OK."
+Affects: W015, T003b.
+
+## D027 · 2026-12-25 15:23 ET · Sean Brennan
+"Both A and B, with an input option that allows user to specify. Default should be A": MapGen's shrinking offers both methods of VertexSkeleton, the convex-only one (A, the default, today's results) and the newer one (B).  ← Q031. On `fcn_MapGen_polytopeShrinkEvenly_FAST`: "Can Claude confirm that same functionality is not in VertexSkeleton? If so, then let's wrap this function around VertexSkeleton and throw warning to use that instead."  ← Q032. Claude read the "not" as a slip: the functionality is there (`fcn_VSkel_polytopeShrinkFromEdges_fast`), so the function becomes a wrapper that warns.
+Why: (no reason given)
+Affects: W013.
+
+## D030 · 2026-12-25, between 16:20 and 16:35 ET · Sean Brennan
+"B: Remove it": the Geometry library comes out of `dependencies.json`, since no MapGen function calls it; a repo that got it only through MapGen must list it itself.  ← Q036. "A: Yes, run it (Recommended)": the install is tested before the merge, with downloads.  ← Q035
+Why: (no reason given)
+Affects: W022, dependencies.json.
+
+## D029 · 2026-12-25 15:50 ET · Sean Brennan
+"A: All nine (Recommended)": the older faults B022 to B030, found during the conversions, are fixed now, in the same merge.  ← Q033. "A: Make them work (Recommended)": `axis_limits` and `axis_style` of `fcn_MapGen_generatePolysFromName` start working, as its header describes them.  ← Q034
+Why: (no reason given)
+Affects: B022 to B030, W010.
+
+## D028 · 2026-12-25 15:14 ET · Sean Brennan
+"A: Yes, in parallel (Recommended)": the other 48 functions are converted like `fcn_MapGen_AABBConvertToWalls`, in parallel groups; those the pattern does not fit get their own plan first.  ← Q028. "A: Yes, the 6 files (Recommended)": the old grid map names are removed.  ← Q029, Q027. The work runs in parallel, not one item after another (14:56).  ← Q026. VertexSkeleton is read from Sean's own copy on this computer.  ← Q025
+Why: "so that progress can continue quickly in parallel, rather than in serial."
+Affects: W010, W021, W009, W013.

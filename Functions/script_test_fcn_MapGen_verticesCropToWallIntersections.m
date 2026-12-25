@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_verticesCropToWallIntersections
 % Tests: fcn_MapGen_verticesCropToWallIntersections
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 
 % REVISION HISTORY:
@@ -14,6 +16,12 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demo shows the new form of the call, with FigNum=
+% - Added TEST cases 20101 to 20103: the older form, both forms at once,
+%   % and inputs that are not allowed
+% - Checks each case's own figure, not the current one
 
 % TO-DO:
 % 
@@ -46,15 +54,15 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: basic example with 2 intersections');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 walls = [0 0; 2 0; 1 3; 0 0];
 inputVertices = [1 -1; 1 1; 2 2; 2 2.5; -1 2.5; -1 -1; 1 -1];
 
 % Call the function
-[croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, (figNum));
+[croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -78,7 +86,7 @@ assert(isequal(round(croppedVertices,4),round(...
 assert(isequal(NwallsHit,3));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -103,7 +111,7 @@ fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 figNum = 20001;
 titleString = sprintf('TEST case: Going from out to in');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 walls = [0 0; 1 0; 1 1; 0 1; 0 0];
 inputVertices = [-0.3 0.2; 0.3 0.2];
@@ -111,7 +119,7 @@ inputVertices = [-0.3 0.2; 0.3 0.2];
 % Call the function
 [croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -127,13 +135,13 @@ assert(all(([0 0.2; 0.3 0.2]-eps*[1 1; 1 1])<croppedVertices,'all') && all([0 0.
 assert(isequal(NwallsHit,1))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Going from in to out
 figNum = 20002;
 titleString = sprintf('TEST case: Going from in to out');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 walls = [0 0; 1 0; 1 1; 0 1; 0 0];
 inputVertices = [0.3 0.2; 1.3 0.2];
@@ -141,7 +149,7 @@ inputVertices = [0.3 0.2; 1.3 0.2];
 % Call the function
 [croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -157,13 +165,13 @@ assert(all(([0.3 0.2; 1 0.2]-eps*[1 1; 1 1])<croppedVertices,'all') && all([0.3 
 assert(isequal(NwallsHit,1))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: all inside, nothing to crop
 figNum = 20003;
 titleString = sprintf('TEST case: all inside, nothing to crop');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 walls = [0 0; 1 0; 1 1; 0 1; 0 0];
 inputVertices = [0.3 0.2; 0.4 0.2];
@@ -171,7 +179,7 @@ inputVertices = [0.3 0.2; 0.4 0.2];
 % Call the function
 [croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -187,13 +195,13 @@ assert(all(([0.3 0.2; 0.4 0.2]-eps*[1 1; 1 1])<croppedVertices,'all') && all([0.
 assert(isequal(NwallsHit,0))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: all outside, returns empty
 figNum = 20004;
 titleString = sprintf('TEST case: all outside, returns empty');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 walls = [0 0; 1 0; 1 1; 0 1; 0 0];
 inputVertices = [-0.3 0.2; -0.4 0.2];
@@ -201,7 +209,7 @@ inputVertices = [-0.3 0.2; -0.4 0.2];
 % Call the function
 [croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -216,13 +224,13 @@ assert(isequal([],croppedVertices));
 assert(isequal(NwallsHit,0))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: crossing over, crops both sides keeping inside
 figNum = 20005;
 titleString = sprintf('TEST case: crossing over, crops both sides keeping inside');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 walls = [0 0; 1 0; 1 1; 0 1; 0 0];
 inputVertices = [-0.3 0.2; 1.4 0.2];
@@ -230,7 +238,7 @@ inputVertices = [-0.3 0.2; 1.4 0.2];
 % Call the function
 [croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -247,13 +255,13 @@ assert(all((true_answer-eps*[1 1; 1 1])<croppedVertices,'all') && all(true_answe
 assert(isequal(NwallsHit,2))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: aligned with edge, across, crops both sides keeping inside
 figNum = 20006;
 titleString = sprintf('TEST case: aligned with edge, across, crops both sides keeping inside');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 walls = [0 0; 1 0; 1 1; 0 1; 0 0];
 inputVertices = [-0.3 0; 1.4 0];
@@ -261,7 +269,7 @@ inputVertices = [-0.3 0; 1.4 0];
 % Call the function
 [croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -278,13 +286,13 @@ assert(all((true_answer-eps*[1 1; 1 1])<croppedVertices,'all') && all(true_answe
 assert(isequal(NwallsHit,3))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: aligned with edge, inside to outside, crops outside but keeps edge
 figNum = 20007;
 titleString = sprintf('TEST case: aligned with edge, inside to outside, crops outside but keeps edge');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 walls = [0 0; 1 0; 1 1; 0 1; 0 0];
 inputVertices = [0.5 0; 1.4 0];
@@ -292,7 +300,7 @@ inputVertices = [0.5 0; 1.4 0];
 % Call the function
 [croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -309,13 +317,13 @@ assert(all((true_answer-eps*[1 1; 1 1])<croppedVertices,'all') && all(true_answe
 assert(isequal(NwallsHit,2))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: aligned with edge, on corner to outside, keeps only corner
 figNum = 20008;
 titleString = sprintf('TEST case: aligned with edge, on corner to outside, keeps only corner');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 walls = [0 0; 1 0; 1 1; 0 1; 0 0];
 inputVertices = [1 0; 1.4 0];
@@ -323,7 +331,7 @@ inputVertices = [1 0; 1.4 0];
 % Call the function
 [croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -340,8 +348,72 @@ assert(all((true_answer-eps*[1 1; 1 1])<croppedVertices,'all') && all(true_answe
 assert(isequal(NwallsHit,2))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
+
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20101;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+% A line from inside the unit square, out through its right side
+inputVertices = [0.5 0.5; 2 0.5];
+walls = [0 0; 1 0; 1 1; 0 1; 0 0];
+expectedVertices = [0.5 0.5; 1 0.5];
+
+[croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, FigNum=figNum);
+assert(max(abs(croppedVertices-expectedVertices),[],'all')<1E-12 && isequal(NwallsHit,1));
+assert(isequal(numel(findobj(figHandle,'Type','line')),3));
+
+sameCalls = {{figNum}, {}, {[]}, {-1}, {'FigNum',-1}, {'FigNum',[]}};
+for ith_case = 1:numel(sameCalls)
+    [sameVertices, sameN] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, sameCalls{ith_case}{:});
+    assert(isequal(sameVertices,croppedVertices) && isequal(sameN,NwallsHit), 'case %.0f', ith_case);
+end
+assert(isequal(numel(findobj(figHandle,'Type','line')),3));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20102;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+errorID = '';
+try
+    fcn_MapGen_verticesCropToWallIntersections([0.5 0.5; 2 0.5], [0 0; 1 0; 1 1; 0 1; 0 0], -1, FigNum=figNum);
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:verticesCropToWallIntersections:bothForms'));
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: inputs that are not allowed
+figNum = 20103;
+titleString = sprintf('TEST case: inputs that are not allowed');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+goodVertices = [0.5 0.5; 2 0.5];
+goodWalls = [0 0; 1 0; 1 1; 0 1; 0 0];
+badInputs = {
+    [0.5 0.5],         goodWalls,    'badInputVertices'; % one row
+    [1 2 3; 4 5 6],    goodWalls,    'badInputVertices'; % three columns
+    [0 0; NaN 1],      goodWalls,    'badInputVertices'; % a NaN
+    [],                goodWalls,    'badInputVertices'; % nothing
+    goodVertices,      [0 0],        'badWalls';         % one row
+    goodVertices,      [0 0; 1 NaN], 'badWalls'};        % a NaN
+for ith_case = 1:size(badInputs,1)
+    errorID = '';
+    try
+        fcn_MapGen_verticesCropToWallIntersections(badInputs{ith_case,1:2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:verticesCropToWallIntersections:' badInputs{ith_case,3}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
 
 
 %% Fast Mode Tests

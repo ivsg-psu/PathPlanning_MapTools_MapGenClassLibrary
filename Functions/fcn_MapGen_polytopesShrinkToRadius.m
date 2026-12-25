@@ -4,7 +4,7 @@ function [shrunkPolytopes,muFinal,sigmaFinal] = ...
     desiredRadius,...
     sigmaRadius,...
     minRadius,...
-    varargin)
+    figNum, options)
 % fcn_MapGen_polytopesShrinkToRadius shrinks the polytopes to achieve the
 % desired mean radius and specified variance
 %
@@ -16,7 +16,10 @@ function [shrunkPolytopes,muFinal,sigmaFinal] = ...
 %     desiredRadius,...
 %     sigmaRadius,...
 %     minRadius,...
-%     (figNum))
+%     (FigNum=figNum))
+%
+% The older form, with the figure number by position, (figNum), still
+% works. It is kept for existing code, and will be removed some day.
 %
 % INPUTS:
 %
@@ -28,13 +31,11 @@ function [shrunkPolytopes,muFinal,sigmaFinal] = ...
 %
 %     minRadius: minimum acceptable radius
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -44,12 +45,14 @@ function [shrunkPolytopes,muFinal,sigmaFinal] = ...
 %
 %     sigmaFinal: final variance achieved
 %   
+%
 % DEPENDENCIES:
-% 
-%     fcn_DebugTools_checkInputsToFunctions
+%
+%     fcn_MapGen_checkPolytopes
 %     fcn_MapGen_polytopeShrinkToRadius
 %     fcn_MapGen_plotPolytopes
-% 
+%     normrnd (Statistics and Machine Learning Toolbox)
+%
 % EXAMPLES:
 %
 % For additional examples, see: script_test_fcn_MapGen_polytopesShrinkToRadius
@@ -57,6 +60,7 @@ function [shrunkPolytopes,muFinal,sigmaFinal] = ...
 % This function was written on 2019_08_29 by Seth Tau
 % Questions or comments? sat5340@psu.edu 
 %
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 % 
@@ -91,6 +95,17 @@ function [shrunkPolytopes,muFinal,sigmaFinal] = ...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs without DebugTools: with MATLAB's own functions, and
+%   % fcn_MapGen_checkPolytopes
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
+% - Debug mode plots into debug_figNum; it named fig_for_debug, which was
+%   % never set
+% - The loop that adjusts the mean radius always ends (B027). If the mean
+%   % cannot be reached, for example because minRadius is larger than
+%   % desiredRadius, the function stops with an error
 
 % TO-DO:
 % 
@@ -100,20 +115,38 @@ function [shrunkPolytopes,muFinal,sigmaFinal] = ...
 %    % "positive number" check
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    polytopes
+    desiredRadius
+    sigmaRadius
+    minRadius
+    figNum = []            % OLD positional last input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:polytopesShrinkToRadius:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 5; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -128,7 +161,7 @@ end
 if flag_do_debug
     st = dbstack; %#ok<*UNRCH>
     fprintf(1,'STARTING function: %s, in file: %s\n',st(1).name,st(1).file);
-    debug_figNum = 999978; %#ok<NASGU>
+    debug_figNum = 999978;
 end
 
 
@@ -148,35 +181,40 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(4,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
         % Check the polytopes input
-        fcn_DebugTools_checkInputsToFunctions(polytopes, 'polytopes');
+        fcn_MapGen_checkPolytopes(polytopes, 'polytopesShrinkToRadius');
 
-        % Check the desiredRadius input
-        fcn_DebugTools_checkInputsToFunctions(desiredRadius, 'positive_1column_of_numbers',1);
+        % Check the desiredRadius input: one number, zero or more
+        if ~isnumeric(desiredRadius) || ~isscalar(desiredRadius) || isnan(desiredRadius) || desiredRadius<0
+            error('MapGen:polytopesShrinkToRadius:badDesiredRadius', ...
+                'desiredRadius must be one number, zero or more.');
+        end
 
-        % Check the sigmaRadius input
-        fcn_DebugTools_checkInputsToFunctions(sigmaRadius, '1column_of_numbers',1);
+        % Check the sigmaRadius input: one number
+        if ~isnumeric(sigmaRadius) || ~isscalar(sigmaRadius) || isnan(sigmaRadius)
+            error('MapGen:polytopesShrinkToRadius:badSigmaRadius', ...
+                'sigmaRadius must be one number, and not NaN.');
+        end
 
-        % Check the minRadius input
-        fcn_DebugTools_checkInputsToFunctions(minRadius, 'positive_1column_of_numbers',1);
+        % Check the minRadius input: one number, zero or more
+        if ~isnumeric(minRadius) || ~isscalar(minRadius) || isnan(minRadius) || minRadius<0
+            error('MapGen:polytopesShrinkToRadius:badMinRadius', ...
+                'minRadius must be one number, zero or more.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
+%% Start of main code
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %   __  __       _
 %  |  \/  |     (_)
@@ -209,11 +247,11 @@ if flag_do_debug
     plotFormat.LineStyle = '-';
     plotFormat.Color = [0 0 1];
     fillFormat = [];
-    h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat), (fillFormat), (fig_for_debug)); %#ok<NASGU>
+    h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat), (fillFormat), (debug_figNum)); %#ok<NASGU>
     
-    figure(fig_for_debug+1);
-    histogram(old_max_radii,20)
-    title(sprintf('Histogram of input radii. Mean: %.4f, Std-dev: %.4f. Targets are: %.4f and %.4f',...
+    axesHandle = axes('Parent',clf(figure(debug_figNum+1)));
+    histogram(axesHandle,old_max_radii,20)
+    title(axesHandle,sprintf('Histogram of input radii. Mean: %.4f, Std-dev: %.4f. Targets are: %.4f and %.4f',...
         old_r_mu,old_r_sigma,...
         desiredRadius,...
         sigmaRadius));
@@ -238,9 +276,9 @@ if flag_do_debug
     fprintf(1,'\tMean: %.4f\n',new_r_mu);
     fprintf(1,'\tStd dev: %.4f\n',new_r_sigma);
     
-    figure(fig_for_debug+2);
-    histogram(new_r_dist,20)
-    title(sprintf('Histogram of target radii. Mean: %.4f, Std-dev: %.4f. Targets are: %.4f and %.4f',...
+    targetAxes = axes('Parent',clf(figure(debug_figNum+2)));
+    histogram(targetAxes,new_r_dist,20)
+    title(targetAxes,sprintf('Histogram of target radii. Mean: %.4f, Std-dev: %.4f. Targets are: %.4f and %.4f',...
         new_r_mu,new_r_sigma,...
         desiredRadius,...
         sigmaRadius));
@@ -286,10 +324,20 @@ end
 
 new_r_dist(new_r_dist>max_r_dist) = max_r_dist(new_r_dist>max_r_dist); % truncate any values that are too large
 new_r_dist(new_r_dist<min_r_dist) = min_r_dist; % truncate any values that are too small
-while abs(mean(new_r_dist) - desiredRadius) > 1e-10
-    new_r_dist = new_r_dist + (desiredRadius-mean(new_r_dist));
-    new_r_dist(new_r_dist>max_r_dist) = max_r_dist(new_r_dist>max_r_dist);
-    new_r_dist(new_r_dist<min_r_dist) = min_r_dist;
+[new_r_dist, thisError] = fcn_INTERNAL_adjustMean(new_r_dist, desiredRadius, max_r_dist, min_r_dist);
+if thisError > 1e-10 && ~isa(new_r_dist,'double')
+    % Numbers of class single are too coarse to get this close: go on with
+    % class double
+    [new_r_dist, thisError] = fcn_INTERNAL_adjustMean(...
+        double(new_r_dist), double(desiredRadius), double(max_r_dist), double(min_r_dist));
+end
+
+% What is left is allowed only if it is as small as rounding makes it
+roundingError = 1000*max(eps(full(abs(new_r_dist))));
+if thisError > max(1e-10, roundingError)
+    error('MapGen:polytopesShrinkToRadius:radiusNotReachable', ...
+        ['cannot achieve the desired radius: the average radius cannot get closer to %g than %g. ' ...
+        'The smallest radius allowed, minRadius, is %g.'], desiredRadius, mean(new_r_dist), minRadius);
 end
 
 if flag_do_debug
@@ -299,10 +347,9 @@ if flag_do_debug
     fprintf(1,'\tMean: %.4f\n',muFinal);
     fprintf(1,'\tStd dev: %.4f\n',sigmaFinal);
 
-   figure(fig_for_debug+2);  
-   hold on;
-   histogram(new_r_dist,20)
-   title(sprintf('Histogram of bounded target radii. Mean: %.4f, Std-dev: %.4f. Targets are: %.4f and %.4f',...
+   hold(targetAxes,'on');
+   histogram(targetAxes,new_r_dist,20)
+   title(targetAxes,sprintf('Histogram of bounded target radii. Mean: %.4f, Std-dev: %.4f. Targets are: %.4f and %.4f',...
        muFinal,sigmaFinal,...
        desiredRadius,...
        sigmaRadius));
@@ -378,8 +425,12 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if flag_do_plots
-    figure(figNum);
-    hold on
+    figHandle = figure(figNum);
+    axesHandle = figHandle.CurrentAxes; % uses the axes already there, if any
+    if isempty(axesHandle)
+        axesHandle = axes('Parent',figHandle);
+    end
+    hold(axesHandle,'on');
     
     % Plot the input polytopes in red
     % fcn_MapGen_OLD_plotPolytopes(polytopes,figNum,'r',2);
@@ -417,6 +468,31 @@ end % Ends function
 %  | |  | |_| | | | | (__| |_| | (_) | | | \__ \
 %  |_|   \__,_|_| |_|\___|\__|_|\___/|_| |_|___/
 %                                               
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%                                               
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+%% fcn_INTERNAL_adjustMean
+function [new_r_dist, thisError] = fcn_INTERNAL_adjustMean(new_r_dist, desiredRadius, max_r_dist, min_r_dist)
+% Shifts the radii until their mean is the desired one, keeping each radius
+% between min_r_dist and its own max_r_dist. The loop ends when the mean is
+% right, or when it has stopped getting closer. The second happens when no
+% set of allowed radii has this mean, or when rounding keeps the mean from
+% getting within 1e-10 (radii of class single, or very large ones).
+% thisError is how far the mean still is from the desired one.
+smallestError = inf;     % the closest that the mean has been
+NroundsWithoutGain = 0;  % rounds since then
+maxRoundsWithoutGain = 1000;
+thisError = abs(mean(new_r_dist) - desiredRadius);
+while thisError > 1e-10 && NroundsWithoutGain < maxRoundsWithoutGain
+    if thisError < smallestError
+        smallestError = thisError;
+        NroundsWithoutGain = 0;
+    else
+        NroundsWithoutGain = NroundsWithoutGain + 1;
+    end
+    new_r_dist = new_r_dist + (desiredRadius-mean(new_r_dist));
+    new_r_dist(new_r_dist>max_r_dist) = max_r_dist(new_r_dist>max_r_dist);
+    new_r_dist(new_r_dist<min_r_dist) = min_r_dist;
+    thisError = abs(mean(new_r_dist) - desiredRadius);
+end
+end % Ends fcn_INTERNAL_adjustMean
 

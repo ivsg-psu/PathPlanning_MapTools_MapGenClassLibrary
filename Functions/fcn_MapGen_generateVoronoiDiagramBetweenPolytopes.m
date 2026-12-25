@@ -1,4 +1,4 @@
-function [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes,is_nonconvex, varargin)
+function [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes,is_nonconvex, figNum, options)
 % fcn_MapGen_generateVoronoiDiagramBetweenPolytopes
 % Wraps the matlab voronoi() function to find the voronoi diagram using
 % the vertices of polytopes as the seed points, in the case of convex obstacles
@@ -12,20 +12,21 @@ function [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes
 %
 %
 % FORMAT:
-% [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes,is_nonconvex)
+% [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes,is_nonconvex, (FigNum=figNum))
+%
+% The older form, with the figure number by position, still works. It is kept
+% for existing code, and will be removed some day.
 %
 % INPUTS:
 %     polytopes - the initial polytope field
 %
 %     is_nonconvex - boolean flag indicating if there are or are not non-convex polytopes
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
+%      FigNum: a figure number to plot results. Default is [] (no figure).
+%      If set to -1, skips any input checking or debugging, no figures will
+%      be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -39,6 +40,7 @@ function [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes
 % DEPENDENCIES:
 %     Matlab's voronoi function
 %     fcn_MapGen_polytopesIncreaseVertexCount
+%     fcn_MapGen_plotPolytopes
 %
 % EXAMPLES:
 %
@@ -46,6 +48,8 @@ function [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes
 % for a full test suite.
 %
 % Questions or comments? contact sjh6473@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 % 
@@ -75,6 +79,11 @@ function [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes
 %   % drawing (B007)
 % - Without a figure number, nothing is drawn unless h is asked for; in
 %   % fast mode (figNum = -1), never, and h is then empty
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Every plotting command names its figure or axes
 
 % TO-DO:
 % 
@@ -83,14 +92,30 @@ function [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes
 
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    polytopes
+    is_nonconvex
+    figNum = []            % OLD positional 3rd input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:generateVoronoiDiagramBetweenPolytopes:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 3; % The largest Number of argument inputs to the function
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
 flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
+if isequal(figNum,-1)
     flag_do_debug = 0; % % % % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
@@ -131,21 +156,28 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(2,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
+
+        % Check the polytopes input. Only the corners are used here, so not
+        % all the fields of a polytope are asked for
+        if ~isstruct(polytopes) || ~all(isfield(polytopes,{'xv','yv'}))
+            error('MapGen:generateVoronoiDiagramBetweenPolytopes:badPolytopes', 'polytopes must be a structure array with the fields xv and yv.');
+        end
+
+        % Check the is_nonconvex input
+        if ~isnumeric(is_nonconvex) && ~islogical(is_nonconvex)
+            error('MapGen:generateVoronoiDiagramBetweenPolytopes:badIsNonconvex', 'is_nonconvex must be 0 or 1.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    figure(figNum);
+    flag_do_plots = 1;
 end
 
 %% Start of main code

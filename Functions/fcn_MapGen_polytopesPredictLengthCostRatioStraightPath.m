@@ -1,5 +1,5 @@
 function r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(...
-    pre_shrink_polytopes,polytopes,des_gap_size,start_x,start_y,finish_x,finish_y, varargin)
+    pre_shrink_polytopes,polytopes,des_gap_size,start_x,start_y,finish_x,finish_y, figNum, options)
 % fcn_MapGen_polytopesPredictLengthCostRatioStraightPath
 % Given an polytope field, predict the length cost ratio of driving through
 % the entire field in a straight line
@@ -8,7 +8,10 @@ function r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStrai
 %
 % FORMAT:
 % r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(...
-%   pre_shrink_polytopes,polytopes,des_gap_size,start_x,start_y,finish_x,finish_y, (figNum))
+%   pre_shrink_polytopes,polytopes,des_gap_size,start_x,start_y,finish_x,finish_y, (FigNum=figNum))
+%
+% The older form, with the figure number by position, still works. It is kept
+% for existing code, and will be removed some day.
 %
 % INPUTS:
 %
@@ -17,13 +20,11 @@ function r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStrai
 % des_gap_size - the gap size applied to go from pre_shrink_polytopes to polytopes
 % start_x, start_y, finish_x, finish_y - the (x,y) coordinates of the start and finish points
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
+%      FigNum: a figure number to plot results. Default is [] (no figure).
+%      If set to -1, skips any input checking or debugging, no figures will
+%      be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -31,6 +32,8 @@ function r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStrai
 %
 % DEPENDENCIES:
 %
+%     fcn_MapGen_checkPolytopes
+%     fcn_MapGen_statsPolytopes
 %     fcn_MapGen_polytopesPredictUnoccupancyRatio
 %
 % EXAMPLES:
@@ -40,6 +43,8 @@ function r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStrai
 % for a comparison of predicted costs from this function to costs from a straight path planner
 %
 % Questions or comments? contact sjh6473@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 % 
@@ -58,6 +63,11 @@ function r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStrai
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Every plotting command names its figure or axes
 
 % TO-DO:
 % 
@@ -65,14 +75,35 @@ function r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStrai
 % - add better input checking
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    pre_shrink_polytopes
+    polytopes
+    des_gap_size
+    start_x
+    start_y
+    finish_x
+    finish_y
+    figNum = []            % OLD positional 8th input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:polytopesPredictLengthCostRatioStraightPath:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 8; % The largest Number of argument inputs to the function
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
 flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
+if isequal(figNum,-1)
     flag_do_debug = 0; % % % % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
@@ -113,21 +144,35 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(7,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
+
+        % Check the pre_shrink_polytopes input
+        if ~isstruct(pre_shrink_polytopes)
+            error('MapGen:polytopesPredictLengthCostRatioStraightPath:badPreShrinkPolytopes', 'pre_shrink_polytopes must be a structure array.');
+        end
+
+        % Check the polytopes input
+        fcn_MapGen_checkPolytopes(polytopes, 'polytopesPredictLengthCostRatioStraightPath');
+
+        % Check the des_gap_size input: one number
+        if ~isnumeric(des_gap_size) || ~isscalar(des_gap_size)
+            error('MapGen:polytopesPredictLengthCostRatioStraightPath:badGapSize', 'des_gap_size must be one number.');
+        end
+
+        % Check the start and finish: four numbers
+        if ~all(cellfun(@(x) isnumeric(x) && isscalar(x), {start_x, start_y, finish_x, finish_y}))
+            error('MapGen:polytopesPredictLengthCostRatioStraightPath:badStartOrFinish', 'start_x, start_y, finish_x and finish_y must each be one number.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    figure(figNum);
+    flag_do_plots = 1;
 end
 
 %% Start of main code
@@ -175,8 +220,8 @@ r_lc_straight_through = total_cost/a_b;
 
 
 if flag_do_plots
-    figure(figNum)
-    clf;
+    figHandle = figure(figNum);
+    clf(figHandle);
 
 
 end % Ends the flag_do_plot if statement

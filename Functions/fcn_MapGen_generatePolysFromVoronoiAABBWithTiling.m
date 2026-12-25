@@ -1,4 +1,4 @@
-function [polytopes, allVertices] = fcn_MapGen_generatePolysFromVoronoiAABBWithTiling(seedPoints, AABB, stretch, varargin)
+function [polytopes, allVertices] = fcn_MapGen_generatePolysFromVoronoiAABBWithTiling(seedPoints, AABB, stretch, figNum, options)
 % fcn_MapGen_generatePolysFromVoronoiAABBWithTiling
 % creates polytopes given seed points, V and C matrices from Voronoi
 % tiling, and stretch matrix. This function is very similar to:
@@ -9,15 +9,12 @@ function [polytopes, allVertices] = fcn_MapGen_generatePolysFromVoronoiAABBWithT
 %
 % FORMAT:
 %
-%    [ ...
-%    polytopes ...
-%    ] = ...
-%    fcn_MapGen_generatePolysFromVoronoiAABBWithTiling( ...
-%    seedPoints, ...
-%    AABB, ...
-%    stretch, ...
-%    (figNum) ...
-%    )
+%    [polytopes, allVertices] = ...
+%        fcn_MapGen_generatePolysFromVoronoiAABBWithTiling(...
+%        seedPoints, AABB, stretch, (FigNum=figNum))
+%
+%    The older form, with the figure number by position, still works. It is
+%    kept for existing code, and will be removed some day.
 %
 % INPUTS:
 %
@@ -31,13 +28,11 @@ function [polytopes, allVertices] = fcn_MapGen_generatePolysFromVoronoiAABBWithT
 %     stretch: the factor to stretch the polytopes after they are
 %     calculated, in format of [xmagnification ymagnification]
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -49,12 +44,10 @@ function [polytopes, allVertices] = fcn_MapGen_generatePolysFromVoronoiAABBWithT
 %
 % DEPENDENCIES:
 %
-%     fcn_DebugTools_checkInputsToFunctions
 %     fcn_MapGen_verticesTiling
 %     fcn_MapGen_polytopeFillEmptyPoly
-%     fcn_MapGen_plotPolytopes
 %     fcn_MapGen_polytopesFillFieldsFromVertices
-%     fcn_MapGen_polytopesShrinkFromEdges
+%     fcn_MapGen_plotPolytopes
 %
 % EXAMPLES:
 %
@@ -63,6 +56,8 @@ function [polytopes, allVertices] = fcn_MapGen_generatePolysFromVoronoiAABBWithT
 %
 % This function was written on 2021_07_02 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 
 % REVISION HISTORY:
@@ -90,6 +85,14 @@ function [polytopes, allVertices] = fcn_MapGen_generatePolysFromVoronoiAABBWithT
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, such as FigNum=3; the older form, by
+%   % position, still works
+% - Checks its inputs with MATLAB's own functions, not with DebugTools
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
+% - In debug mode, all polytopes are drawn in the debug figure (two of the
+%   % plot calls named the other figure)
 
 % TO-DO:
 % 
@@ -97,21 +100,37 @@ function [polytopes, allVertices] = fcn_MapGen_generatePolysFromVoronoiAABBWithT
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    seedPoints
+    AABB
+    stretch
+    figNum = []            % OLD positional 4th input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant. An empty one counts as not given.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:generatePolysFromVoronoiAABBWithTiling:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 4; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -146,30 +165,34 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(3,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
         % Check the seedPoints input, make sure it is 2 columns
-        fcn_DebugTools_checkInputsToFunctions(seedPoints, '2column_of_numbers');
+        if ~isnumeric(seedPoints) || ~ismatrix(seedPoints) || isempty(seedPoints) || size(seedPoints,2)~=2 || any(isnan(seedPoints),'all')
+            error('MapGen:generatePolysFromVoronoiAABBWithTiling:badSeedPoints', ...
+                'seedPoints must be 1 or more rows of 2 numbers, [x y], with no NaN.');
+        end
 
         % Check the AABB input, make sure it is 4 columns, 1 row
-        fcn_DebugTools_checkInputsToFunctions(AABB, '4column_of_numbers',1);
+        if ~isnumeric(AABB) || ~isequal(size(AABB),[1 4]) || any(isnan(AABB))
+            error('MapGen:generatePolysFromVoronoiAABBWithTiling:badAABB', ...
+                'AABB must be 1 row of 4 numbers, [xmin ymin xmax ymax], with no NaN.');
+        end
 
         % Check the stretch input, make sure it is 2 columns, 1 row
-        fcn_DebugTools_checkInputsToFunctions(stretch, '2column_of_numbers',1);
+        if ~isnumeric(stretch) || ~isequal(size(stretch),[1 2]) || any(isnan(stretch))
+            error('MapGen:generatePolysFromVoronoiAABBWithTiling:badStretch', ...
+                'stretch must be 1 row of 2 numbers, [xmagnification ymagnification], with no NaN.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 
@@ -216,13 +239,14 @@ allVertices = nan(Nvertices_per_map,3);
 % Prep a plot?
 if flag_do_debug
     fig_debug = 12345;
-    figure(fig_debug);
-    clf;
-    hold on;
+    figDebugHandle = figure(fig_debug);
+    clf(figDebugHandle);
+    axesDebugHandle = axes('Parent',figDebugHandle);
+    hold(axesDebugHandle,'on');
 
     scale = max(3*AABB,[],'all') - min(3*AABB,[],'all');
     new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
-    axis(new_axis);
+    axis(axesDebugHandle,new_axis);
 end
 
 % Start the loop
@@ -282,8 +306,8 @@ for ith_poly = 1:length(seedPoints)
         plotFormat.LineStyle = '-';
         plotFormat.Color = [1 0 0];
         fillFormat = [];
-        h_plot = fcn_MapGen_plotPolytopes(polytopes(ith_poly), (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-        title(sprintf('Polytope: %.0d',ith_poly));
+        h_plot = fcn_MapGen_plotPolytopes(polytopes(ith_poly), (plotFormat),(fillFormat),(fig_debug)); %#ok<NASGU>
+        title(axesDebugHandle,sprintf('Polytope: %.0d',ith_poly));
 
         % Is it the last poly? Plot it in blue
         if ith_poly==Npolys
@@ -293,12 +317,12 @@ for ith_poly = 1:length(seedPoints)
             plotFormat.LineStyle = '-';
             plotFormat.Color = [0 0 1];
             fillFormat = [];
-            h_plot = fcn_MapGen_plotPolytopes(polytopes(ith_poly), (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
+            h_plot = fcn_MapGen_plotPolytopes(polytopes(ith_poly), (plotFormat),(fillFormat),(fig_debug)); %#ok<NASGU>
 
         end
 
         % Plot this one's seed point:
-        plot(seedPoints_to_use(ith_poly,1),seedPoints_to_use(ith_poly,2),'r.');
+        plot(axesDebugHandle,seedPoints_to_use(ith_poly,1),seedPoints_to_use(ith_poly,2),'r.');
 
     end
 
@@ -344,12 +368,13 @@ polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
 
 if flag_do_plots
 
-    figure(figNum);
-    clf;
-    hold on
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes('Parent',figHandle);
+    hold(axesHandle,'on');
     scale = max(AABB,[],'all') - min(AABB,[],'all');
     new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
-    axis(new_axis);
+    axis(axesHandle,new_axis);
 
     % plot the polytopes    
     % fcn_MapGen_OLD_plotPolytopes(polytopes,figNum,'b',2);
@@ -361,25 +386,25 @@ if flag_do_plots
     h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
 
     % plot all vertices
-    plot(allVertices(:,2),allVertices(:,3),'-', 'Color',0.8*[1 1 1],'Linewidth',1, 'MarkerSize',20, 'DisplayName','vertices');
+    plot(axesHandle,allVertices(:,2),allVertices(:,3),'-', 'Color',0.8*[1 1 1],'Linewidth',1, 'MarkerSize',20, 'DisplayName','vertices');
 
     % plot the seed points in red
-    plot(seedPoints(:,1),seedPoints(:,2),'r.','Markersize',10, 'DisplayName', 'seedPoints');
+    plot(axesHandle,seedPoints(:,1),seedPoints(:,2),'r.','Markersize',10, 'DisplayName', 'seedPoints');
 
     % plot the means in black
     temp = zeros(length(polytopes),2);
     for ith_poly = 1:length(polytopes)
         temp(ith_poly,:) = polytopes(ith_poly).mean;
     end
-    plot(temp(:,1),temp(:,2),'ko','Markersize',3,'DisplayName', 'polytope means');
+    plot(axesHandle,temp(:,1),temp(:,2),'ko','Markersize',3,'DisplayName', 'polytope means');
 
-    legend('Interpreter','none','location','best');
+    legend(axesHandle,'Interpreter','none','location','best');
 
     % number the polytopes at seed points?
     if 1== flag_do_plots
         for ith_poly = 1:length(polytopes)
             text_location = seedPoints(ith_poly,:);
-            text(text_location(1,1),text_location(1,2),sprintf('%.0d',ith_poly));
+            text(axesHandle,text_location(1,1),text_location(1,2),sprintf('%.0d',ith_poly));
         end
     end
 
@@ -412,7 +437,7 @@ if flag_do_plots
                 data(neigh_offset+1:neigh_offset+3,:) = [seedPoints(neighbors(1),:); seedPoints(neighbors(jth_neighbor),:); nan nan];
             end
         end
-        plot(data(:,1),data(:,2),'-','Linewidth',0.5);
+        plot(axesHandle,data(:,1),data(:,2),'-','Linewidth',0.5);
     end
 
 

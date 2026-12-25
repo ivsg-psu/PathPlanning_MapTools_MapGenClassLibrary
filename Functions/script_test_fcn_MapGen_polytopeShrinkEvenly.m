@@ -1,6 +1,7 @@
 % script_test_fcn_MapGen_polytopeShrinkEvenly
 % Tests: fcn_MapGen_polytopeShrinkEvenly
-
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -11,6 +12,13 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The cases show the new form of the call, with FigNum=
+% - Added DEMO case 10004: a polytope that splits, SkeletonMethod='nonconvex'
+% - Added TEST cases 20006 to 20015: the older form, both forms at once, both
+%   % skeleton methods and their skeletons, and refused inputs
+% - Checks each case's own figure, not the current one
 
 % TO-DO:
 % 
@@ -64,7 +72,7 @@ edgeCut = 0.02;
     fcn_MapGen_polytopeShrinkEvenly(...
     unshrunkPolytope,...
     edgeCut,...
-    (figNum));
+    FigNum=figNum);
 
 sgtitle(titleString, 'Interpreter','none');
 
@@ -98,7 +106,7 @@ assert(all(shrunkPolytope.max_radius<unshrunkPolytope.max_radius));
 assert(all(shrunkPolytope.mean_radius<unshrunkPolytope.mean_radius)); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','line')));
 
 %% DEMO case: repeated cutting
 figNum = 10002;
@@ -119,7 +127,7 @@ for edgeCut = step:step:1
         fcn_MapGen_polytopeShrinkEvenly(...
         unshrunkPolytope,...
         edgeCut,...
-        (figNum));
+        FigNum=figNum);
     legend('off');
 end
 
@@ -155,7 +163,7 @@ assert(all(shrunkPolytope.max_radius<unshrunkPolytope.max_radius));
 assert(all(shrunkPolytope.mean_radius<unshrunkPolytope.mean_radius)); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','line')));
 
 %% DEMO case: repeated cutting of random poly
 figNum = 10003;
@@ -192,7 +200,7 @@ for edgeCut = edge_cut_step:edge_cut_step:(unshrunkPolytope.max_radius/1.5+edge_
         fcn_MapGen_polytopeShrinkEvenly(...
         unshrunkPolytope,...
         edgeCut,...
-        (figNum));
+        FigNum=figNum);
     legend('off')
 
 end
@@ -227,7 +235,42 @@ assert(Ncuts==length(newProjectionVectors));
 assert(all(isnan(shrunkPolytope.vertices),'all')); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','line')));
+
+%% DEMO case: a polytope that splits in two
+figNum = 10004;
+titleString = sprintf('DEMO case: a polytope that splits in two');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+% Two blocks, 2 by 2, joined by a bar that is 0.4 wide. The 1 says that
+% inward corners are allowed
+unshrunkPolytope = fcn_MapGen_polytopeFillEmptyPoly(-1);
+unshrunkPolytope.vertices = [0 0; 2 0; 2 0.8; 3 0.8; 3 0; 5 0; 5 2; 3 2; 3 1.2; 2 1.2; 2 2; 0 2; 0 0];
+unshrunkPolytope = fcn_MapGen_polytopesFillFieldsFromVertices(unshrunkPolytope, 1, -1);
+
+% How far to pull each edge in: more than half the width of the bar
+edgeCut = 0.3;
+
+% The call, exactly as you would type it:
+%   unshrunkPolytope - the polytope to shrink, made above
+%   edgeCut          - the distance to cut in from every edge
+%   SkeletonMethod   - 'nonconvex' allows inward corners; the result can
+%                      be several polytopes, or none
+%   FigNum           - the figure to plot into (omit it for no plot)
+pieces = fcn_MapGen_polytopeShrinkEvenly(unshrunkPolytope, edgeCut, SkeletonMethod='nonconvex', FigNum=figNum);
+
+sgtitle(figHandle, titleString, 'Interpreter','none');
+
+% For automatic testing only: check the results. Each block is left as a
+% square of 2 - 2*0.3 = 1.4 on a side, with its center where it was
+assert(isequal(size(pieces),[1 2]));
+assert(all(abs([pieces.area]-1.4^2)<1e-9));
+centers = sortrows(vertcat(pieces.mean));
+assert(max(abs(centers-[1 1; 4 1]),[],'all')<1e-9);
+
+% Make sure plot opened up
+assert(~isempty(findobj(figHandle,'Type','line')));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -267,7 +310,7 @@ edgeCut = 0.1;
     fcn_MapGen_polytopeShrinkEvenly(...
     unshrunkPolytope,...
     edgeCut,...
-    (figNum));
+    FigNum=figNum);
 
 sgtitle(titleString, 'Interpreter','none');
 
@@ -312,7 +355,7 @@ assert(vertical_error <= error_tolerance,['Wall should be vertical but x positio
     new_vertices(1,1),new_vertices(4,1),vertical_error,error_tolerance);
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','line')));
 
 %% TEST case: make sure not to create concave polytope
 figNum = 20002;
@@ -333,7 +376,7 @@ edgeCut = 3.6;
     fcn_MapGen_polytopeShrinkEvenly(...
     unshrunkPolytope,...
     edgeCut,...
-    (figNum));
+    FigNum=figNum);
 
 sgtitle(titleString, 'Interpreter','none');
 
@@ -379,7 +422,7 @@ assert(~any(new_interior_angles>180),['All interior angles must be < 180 ',...
     'polytope to be convex']);
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','line')));
 
 %% TEST case: NaN produced if overcut
 figNum = 20003;
@@ -400,7 +443,7 @@ edgeCut = 4;
     fcn_MapGen_polytopeShrinkEvenly(...
     unshrunkPolytope,...
     edgeCut,...
-    (figNum));
+    FigNum=figNum);
 
 sgtitle(titleString, 'Interpreter','none');
 
@@ -432,7 +475,7 @@ assert(Ncuts==length(newProjectionVectors));
 assert(all(isnan(shrunkPolytope.vertices),'all')); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','line')));
 
 %% TEST case: a square
 figNum = 20004;
@@ -453,7 +496,7 @@ edgeCut = 1;
     fcn_MapGen_polytopeShrinkEvenly(...
     unshrunkPolytope,...
     edgeCut,...
-    (figNum));
+    FigNum=figNum);
 
 sgtitle(titleString, 'Interpreter','none');
 
@@ -499,7 +542,7 @@ assert(~any(new_interior_angles>180),['All interior angles must be < 180 ',...
     'polytope to be convex']);
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','line')));
 
 %% TEST case: a triangle
 figNum = 20005;
@@ -520,7 +563,7 @@ edgeCut = 1;
     fcn_MapGen_polytopeShrinkEvenly(...
     unshrunkPolytope,...
     edgeCut,...
-    (figNum));
+    FigNum=figNum);
 
 sgtitle(titleString, 'Interpreter','none');
 
@@ -566,7 +609,232 @@ assert(~any(new_interior_angles>180),['All interior angles must be < 180 ',...
     'polytope to be convex']);
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','line')));
+
+%% TEST case: the older forms, with the options by position, give the same
+figNum = 20006;
+titleString = sprintf('TEST case: the older forms, with the options by position, give the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+polytope = fcn_INTERNAL_makePolytope([0 0; 2 0; 1 2; 0 1; 0 0]*5);
+edgeCut = 2;
+[expected, v, d, c] = fcn_MapGen_polytopeShrinkEvenly(polytope, edgeCut);
+expected = rmfield(expected,'cost'); % a new random number at each call
+
+byPosition = {
+    {[]}; {-1}; {figNum};              % figure number 3rd
+    {v, d, c};                         % skeleton, no figure number
+    {v, d, c, []}; {v, d, c, -1}; {v, d, c, figNum}; % figure number 6th
+    {[], [], [], -1}};                 % no skeleton, figure number 6th
+for ith_case = 1:numel(byPosition)
+    clf(figHandle);
+    [result, v2, d2, c2] = fcn_MapGen_polytopeShrinkEvenly(polytope, edgeCut, byPosition{ith_case}{:});
+    assert(isequal(rmfield(result,'cost'),expected), 'case %.0f', ith_case);
+    assert(isequal({v2,d2,c2},{v,d,c}), 'case %.0f', ith_case);
+    flagShouldPlot = isequal(byPosition{ith_case}{end},figNum);
+    assert(flagShouldPlot==~isempty(findobj(figHandle,'Type','line')), 'case %.0f', ith_case);
+end
+
+% The skeleton by name
+result = fcn_MapGen_polytopeShrinkEvenly(polytope, edgeCut, PrecalcVertices=v, PrecalcProjectionVectors=d, PrecalcCutDistance=c, FigNum=-1);
+assert(isequal(rmfield(result,'cost'),expected));
+
+%% TEST case: an option given both ways is an error
+figNum = 20007;
+titleString = sprintf('TEST case: an option given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytope = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]);
+[~, v, d, c] = fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1);
+bothWays = {
+    {-1, 'FigNum', -1};
+    {v, d, c, -1, 'FigNum', -1};
+    {v, d, c, 'PrecalcVertices', v};
+    {v, d, c, 'PrecalcProjectionVectors', d};
+    {v, d, c, 'PrecalcCutDistance', c}};
+for ith_case = 1:numel(bothWays)
+    errorID = fcn_INTERNAL_errorOf(polytope, 0.1, bothWays{ith_case}{:});
+    assert(strcmp(errorID,'MapGen:polytopeShrinkEvenly:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% An empty one counts as not given
+fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1, [], FigNum=-1);
+
+%% TEST case: both methods give the same shape for a convex polytope
+figNum = 20008;
+titleString = sprintf('TEST case: both methods give the same shape for a convex polytope');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytope = fcn_INTERNAL_makePolytope([0 0; 2 0; 3 1; 2.5 2; 1 2.2; -0.5 1; 0 0]);
+for edgeCut = [0 0.1 0.5 0.9]
+    convexResult    = fcn_MapGen_polytopeShrinkEvenly(polytope, edgeCut, SkeletonMethod='convex', FigNum=-1);
+    nonconvexResult = fcn_MapGen_polytopeShrinkEvenly(polytope, edgeCut, SkeletonMethod='nonconvex', FigNum=-1);
+    assert(isscalar(nonconvexResult));
+    assert(isequal(sort(fieldnames(convexResult)),sort(fieldnames(nonconvexResult))));
+    assert(abs(convexResult.area-nonconvexResult.area)<1e-9);
+    assert(max(abs(convexResult.mean-nonconvexResult.mean))<1e-9);
+
+    % MATLAB's own function agrees, within its rounding: about 1e-6 of the
+    % original area
+    expectedArea = area(polybuffer(polyshape(polytope.vertices(1:end-1,:)),-edgeCut,'JointType','miter'));
+    assert(abs(nonconvexResult.area-expectedArea)<2e-6*polytope.area);
+end
+
+%% TEST case: shapes that only the nonconvex method can shrink
+figNum = 20009;
+titleString = sprintf('TEST case: shapes that only the nonconvex method can shrink');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% An L of three unit squares, and a cut of 0.1. Both arms are 1 wide. By
+% hand: a 1.8 by 1.8 square, less a 1 by 1 square
+template = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]);
+corners = {
+    [0 0; 2 0; 2 1; 1 1; 1 2; 0 2; 0 0], 1.8^2-1;  % an inward corner
+    [0 0; 1 0; 1 0; 1 1; 0 1; 0 0],      0.8^2;    % a repeated corner
+    [0 0; 0.5 0; 1 0; 1 1; 0 1; 0 0],    0.8^2};   % an extra corner on a side
+for ith_case = 1:size(corners,1)
+    polytope = template;
+    polytope.vertices = corners{ith_case,1};
+    result = fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1, SkeletonMethod='nonconvex', FigNum=-1);
+    assert(isscalar(result), 'case %.0f', ith_case);
+    assert(abs(result.area-corners{ith_case,2})<1e-9, 'case %.0f: area %.6f', ith_case, result.area);
+end
+
+%% TEST case: a polytope that vanishes
+figNum = 20010;
+titleString = sprintf('TEST case: a polytope that vanishes');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+% The nonconvex method gives an empty result, with the usual fields, and can
+% plot it. The convex method gives one polytope of NaN corners
+unitSquare = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]);
+result = fcn_MapGen_polytopeShrinkEvenly(unitSquare, 0.6, SkeletonMethod='nonconvex', FigNum=figNum);
+assert(isempty(result) && isstruct(result));
+assert(isequal(size(result),[1 0]));
+assert(isequal(sort(fieldnames(result)),sort(fieldnames(unitSquare))));
+
+result = fcn_MapGen_polytopeShrinkEvenly(unitSquare, 0.6, FigNum=-1);
+assert(isscalar(result));
+assert(all(isnan(result.vertices),'all'));
+
+%% TEST case: a cut that ends just as corners meet gives real corners
+figNum = 20011;
+titleString = sprintf('TEST case: a cut that ends just as corners meet gives real corners');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% At each depth of the skeleton, corners meet. Repeated corners in the
+% result would make all its corners NaN
+polytope = fcn_INTERNAL_makePolytope([0 0; 2 0; 3 1; 2.5 2; 1 2.2; -0.5 1; 0 0]);
+[~, ~, ~, depths] = fcn_MapGen_polytopeShrinkEvenly(polytope, 0, SkeletonMethod='nonconvex', FigNum=-1);
+shape = polyshape(polytope.vertices(1:end-1,:));
+for edgeCut = [depths(2:end-1)' depths(2:end-1)'-1e-12 depths(2:end-1)'+1e-12]
+    result = fcn_MapGen_polytopeShrinkEvenly(polytope, edgeCut, SkeletonMethod='nonconvex', FigNum=-1);
+    assert(isscalar(result));
+    assert(all(isfinite(result.vertices),'all'));
+    assert(all(result.distances>1e-9));
+    % polybuffer rounds, by about 1e-6 of the original area
+    assert(abs(result.area-area(polybuffer(shape,-edgeCut,'JointType','miter')))<2e-6*polytope.area);
+end
+
+%% TEST case: the skeleton of each method can be given back in
+figNum = 20012;
+titleString = sprintf('TEST case: the skeleton of each method can be given back in');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytope = fcn_INTERNAL_makePolytope([0 0; 2 0; 1 2; 0 1; 0 0]*5);
+for thisMethod = {'convex','nonconvex'}
+    [~, v, d, c] = fcn_MapGen_polytopeShrinkEvenly(polytope, 0, SkeletonMethod=thisMethod{1}, FigNum=-1);
+    if strcmp(thisMethod{1},'convex')
+        assert(iscell(v) && iscell(d) && isnumeric(c));
+    else
+        assert(isstruct(v) && isempty(d) && isnumeric(c));
+    end
+    for edgeCut = [0.1 2 3.5]
+        expected = fcn_MapGen_polytopeShrinkEvenly(polytope, edgeCut, SkeletonMethod=thisMethod{1}, FigNum=-1);
+        byName = fcn_MapGen_polytopeShrinkEvenly(polytope, edgeCut, SkeletonMethod=thisMethod{1}, ...
+            PrecalcVertices=v, PrecalcProjectionVectors=d, PrecalcCutDistance=c, FigNum=-1);
+        [byPosition, v2, d2, c2] = fcn_MapGen_polytopeShrinkEvenly(polytope, edgeCut, v, d, c, -1, SkeletonMethod=thisMethod{1});
+        assert(isequaln(rmfield(byName,'cost'),rmfield(expected,'cost')));
+        assert(isequaln(rmfield(byPosition,'cost'),rmfield(expected,'cost')));
+        assert(isequaln({v2,d2,c2},{v,d,c}));
+    end
+end
+
+%% TEST case: a skeleton of the other method, or a part of one, is an error
+figNum = 20013;
+titleString = sprintf('TEST case: a skeleton of the other method, or a part of one, is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytope = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]);
+[~, v, d, c]    = fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1, FigNum=-1);
+[~, vn, dn, cn] = fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1, SkeletonMethod='nonconvex', FigNum=-1);
+badSkeletons = {
+    {vn, dn, cn, -1},                                 'wrongSkeleton';
+    {v, d, c, -1, 'SkeletonMethod','nonconvex'},      'wrongSkeleton';
+    {5, d, c, -1},                                    'badSkeleton';  % not a skeleton
+    {'PrecalcVertices',v},                            'badSkeleton';  % the rest is missing
+    {'PrecalcVertices',vn,'SkeletonMethod','nonconvex'}, 'badSkeleton';
+    {'PrecalcCutDistance',c},                         'badSkeleton';  % the vertices are missing
+    {v, d},                                           'badNumberOfInputs'};
+for ith_case = 1:size(badSkeletons,1)
+    errorID = fcn_INTERNAL_errorOf(polytope, 0.1, badSkeletons{ith_case,1}{:});
+    assert(strcmp(errorID,['MapGen:polytopeShrinkEvenly:' badSkeletons{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+%% TEST case: a hole is never lost silently
+figNum = 20014;
+titleString = sprintf('TEST case: a hole is never lost silently');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A 10 by 5 rectangle with a hole from 4 to 6 in x and 1 to 4 in y. The hole
+% runs clockwise
+polytope = fcn_INTERNAL_makePolytope([0 0; 10 0; 10 5; 0 5; 0 0]);
+polytope.holes = {[4 1; 4 4; 6 4; 6 1; 4 1]};
+
+% After a small cut the hole is still there: an error
+errorID = fcn_INTERNAL_errorOf(polytope, 0.2, 'SkeletonMethod','nonconvex');
+assert(strcmp(errorID,'MapGen:polytopeShrinkEvenly:pieceHasHoles'), 'error ID "%s"', errorID);
+
+% After 0.5 it has reached both long sides. By hand, at 0.6 two rectangles
+% are left, from 0.6 to 3.4 and from 6.6 to 9.4 in x, and 0.6 to 4.4 in y
+result = fcn_MapGen_polytopeShrinkEvenly(polytope, 0.6, SkeletonMethod='nonconvex', FigNum=-1);
+assert(numel(result)==2);
+assert(all(abs([result.area]-2.8*3.8)<1e-9));
+assert(isempty(result(1).holes) && isempty(result(2).holes));
+
+%% TEST case: inputs that are not allowed, and fields that are kept
+figNum = 20015;
+titleString = sprintf('TEST case: inputs that are not allowed, and fields that are kept');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytope = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]);
+badInputs = {
+    5,                        0.1,       {}, 'badPolytopes';
+    rmfield(polytope,'area'), 0.1,       {}, 'badPolytopes';
+    [polytope polytope],      0.1,       {}, 'badUnshrunkPolytope';
+    polytope([]),             0.1,       {}, 'badUnshrunkPolytope';
+    [polytope polytope],      0.1,       {-1}, 'badUnshrunkPolytope'; % also in fast mode
+    polytope,                 -0.1,      {}, 'badEdgeCut';
+    polytope,                 NaN,       {}, 'badEdgeCut';
+    polytope,                 [0.1 0.2], {}, 'badEdgeCut';
+    polytope,                 [],        {}, 'badEdgeCut';
+    polytope,                 'a',       {}, 'badEdgeCut';
+    polytope,                 true,      {}, 'badEdgeCut';
+    polytope,                 0.1,       {'SkeletonMethod','other'}, 'badSkeletonMethod';
+    polytope,                 0.1,       {'SkeletonMethod',2}, 'badSkeletonMethod'};
+for ith_case = 1:size(badInputs,1)
+    errorID = fcn_INTERNAL_errorOf(badInputs{ith_case,1}, badInputs{ith_case,2}, badInputs{ith_case,3}{:});
+    assert(strcmp(errorID,['MapGen:polytopeShrinkEvenly:' badInputs{ith_case,4}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% A field that MapGen does not know is kept, by both methods
+polytope.myOwnField = 'kept';
+for thisMethod = {'convex','nonconvex'}
+    result = fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1, SkeletonMethod=thisMethod{1}, FigNum=-1);
+    assert(strcmp(result.myOwnField,'kept'));
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -773,6 +1041,7 @@ fast_fast_method = toc;
 precalcVertices = newVertices;
 precalcProjectionVectors = newProjectionVectors;
 precalcCutDistance = cutDistance;
+warning('off','MapGen:polytopeShrinkEvenly_FAST:useVertexSkeleton'); % kept only for existing code
 tic;
 for ith_test = 1:Niterations
     % Call the function
@@ -784,6 +1053,7 @@ for ith_test = 1:Niterations
         (-1));
 end
 fast_fast_fast_method = toc;
+warning('on','MapGen:polytopeShrinkEvenly_FAST:useVertexSkeleton');
 
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
@@ -844,6 +1114,27 @@ end
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
+
+% fcn_INTERNAL_makePolytope
+function polytope = fcn_INTERNAL_makePolytope(vertices)
+% Makes one convex polytope from its corners (the first one repeated at the
+% end), with all fields filled in
+polytope = fcn_MapGen_polytopeFillEmptyPoly(-1);
+polytope.vertices = vertices;
+polytope = fcn_MapGen_polytopesFillFieldsFromVertices(polytope, [], -1);
+end % Ends fcn_INTERNAL_makePolytope
+
+% fcn_INTERNAL_errorOf
+function errorID = fcn_INTERNAL_errorOf(varargin)
+% Calls the function, and gives back the identifier of its error, or '' if
+% there was none
+errorID = '';
+try
+    fcn_MapGen_polytopeShrinkEvenly(varargin{:});
+catch ME
+    errorID = ME.identifier;
+end
+end % Ends fcn_INTERNAL_errorOf
 
 % %% fcn_INTERNAL_loadExampleData
 % function [seed_points, V, C] = fcn_INTERNAL_loadExampleData

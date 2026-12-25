@@ -1,7 +1,7 @@
 % script_test_fcn_MapGen_polytopesShrinkToGapSize.m
 % tests fcn_MapGen_polytopesShrinkToGapSize.m
 %
-% IVSG template: test script v1.1 (2026-12-10)
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -9,6 +9,13 @@
 % - first write of the test script (W006)
 % - B005 fixed: the DEMO calls pass figNum; BUG case 90001 became TEST case
 %   % 20003
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases: the older form, both forms at once, and inputs
+%   % that are not allowed
+% - Checks each case's own figure, not the current one
+% - Added TEST cases 20007 to 20010, for the option SkeletonMethod
 
 % TO-DO:
 %
@@ -47,7 +54,7 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: Shrink a Halton field to leave gaps between polytopes');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % A field of polytopes from Halton points 1 to 100 in the unit square,
 % keeping only those inside the square
@@ -67,13 +74,12 @@ trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, [0 0 1 1], -1);
 des_gap_size = 0.02;
 
 % The call, exactly as you would type it:
-%   trimmedPolytopes - the polytope field, made above
-%   des_gap_size     - the gap to add between neighbors (added to any gap
-%                      that is already there)
-%   figNum           - the figure to draw in: input in red, shrunk in blue
-shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(trimmedPolytopes, des_gap_size, figNum);
+%   polytopes    - the polytopes to shrink
+%   des_gap_size - the gap to add between them
+%   FigNum       - the figure to plot into (omit it for no plot)
+shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(trimmedPolytopes, des_gap_size, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % For automatic testing only: check the results
 % Check variable types
@@ -98,7 +104,7 @@ assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','l
 figNum = 10002;
 titleString = sprintf('DEMO case: Two touching squares end up exactly des_gap_size apart');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % Two unit squares side by side, touching along x = 1
 polytopes = fcn_MapGen_polytopeFillEmptyPoly(-1);
@@ -111,12 +117,12 @@ polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
 des_gap_size = 0.2;
 
 % The call, exactly as you would type it:
-%   polytopes    - the two squares, made above
-%   des_gap_size - the gap to open up between them
-%   figNum       - the figure to draw in: input in red, shrunk in blue
-shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(polytopes, des_gap_size, figNum);
+%   polytopes    - the polytopes to shrink
+%   des_gap_size - the gap to add between them
+%   FigNum       - the figure to plot into (omit it for no plot)
+shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(polytopes, des_gap_size, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % For automatic testing only: check the results
 % Check variable types
@@ -188,12 +194,12 @@ assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 figNum = 20003;
 titleString = sprintf('TEST case: A figure number draws the input and shrunk polytopes');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 squares = fcn_INTERNAL_makeSquares([0 0; 1 0], 1);
 shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(squares, 0.2, figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable values: the same answer as without a figure
 assert(max(abs(shrunkPolytopes(1).vertices - [0.1 0.1; 0.9 0.1; 0.9 0.9; 0.1 0.9; 0.1 0.1]),[],'all') < 1e-10);
@@ -204,6 +210,177 @@ assert(length(plottedLines)==2);
 assert(any(arrayfun(@(h) isequal(h.Color,[1 0 0]), plottedLines)));
 assert(any(arrayfun(@(h) isequal(h.Color,[0 0 1]), plottedLines)));
 
+
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20004;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+polytopes = struct('vertices',{[0 0; 4 0; 4 2; 0 2; 0 0], [5 0; 8 0; 8 3; 5 3; 5 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+
+% The random numbers start the same before each call: some functions use them
+rng(1);
+[outByName{1:1}] = fcn_MapGen_polytopesShrinkToGapSize(polytopes, 0.2, FigNum=figNum);
+NdrawnByName = numel(findobj(figHandle,'Type','line'));
+
+clf(figHandle);
+rng(1);
+[outByPosition{1:1}] = fcn_MapGen_polytopesShrinkToGapSize(polytopes, 0.2, figNum);
+NdrawnByPosition = numel(findobj(figHandle,'Type','line'));
+
+assert(isequaln(outByPosition,outByName));
+assert(isequal(NdrawnByPosition,NdrawnByName));
+assert(NdrawnByName>0);
+
+% Without a plot, and in fast mode, the results are the same too
+for noPlot = {[], -1}
+    rng(1);
+    [outNoPlotByName{1:1}] = fcn_MapGen_polytopesShrinkToGapSize(polytopes, 0.2, FigNum=noPlot{1});
+    rng(1);
+    [outNoPlotByPosition{1:1}] = fcn_MapGen_polytopesShrinkToGapSize(polytopes, 0.2, noPlot{1});
+    assert(isequaln(outNoPlotByName,outByName));
+    assert(isequaln(outNoPlotByPosition,outByName));
+end
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20005;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+polytopes = struct('vertices',{[0 0; 4 0; 4 2; 0 2; 0 0], [5 0; 8 0; 8 3; 5 3; 5 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopesShrinkToGapSize(polytopes, 0.2, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopesShrinkToGapSize:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20006;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+polytopes = struct('vertices',{[0 0; 4 0; 4 2; 0 2; 0 0], [5 0; 8 0; 8 3; 5 3; 5 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+goodInputs = {polytopes, 0.2};
+
+% Which input is wrong, the wrong values to try, and the end of the error ID
+wrongInputs = {
+    1, {[], 5, 'text', struct()}, 'badPolytopes';
+    2, {[], [1 1], [1; 1], NaN, -1, 'a', true, {1}, struct()}, 'badDesGapSize'};
+for ith_row = 1:size(wrongInputs,1)
+    wrongValues = wrongInputs{ith_row,2};
+    for ith_value = 1:numel(wrongValues)
+        theseInputs = goodInputs;
+        theseInputs{wrongInputs{ith_row,1}} = wrongValues{ith_value};
+        errorID = '';
+        try
+            fcn_MapGen_polytopesShrinkToGapSize(theseInputs{:});
+        catch ME
+            errorID = ME.identifier;
+        end
+        assert(strcmp(errorID,['MapGen:polytopesShrinkToGapSize:' wrongInputs{ith_row,3}]), ...
+            'input %.0f, value %.0f: error ID "%s"', wrongInputs{ith_row,1}, ith_value, errorID);
+    end
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: both methods agree on convex polytopes, and one with an inward corner splits
+figNum = 20007;
+titleString = sprintf('TEST case: both methods agree on convex polytopes, and one with an inward corner splits');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 60], [0 0 1 1], [1 1], -1);
+convexResult    = fcn_MapGen_polytopesShrinkToGapSize(polytopes, 0.01);
+nonconvexResult = fcn_MapGen_polytopesShrinkToGapSize(polytopes, 0.01, SkeletonMethod='nonconvex');
+assert(isequal([nonconvexResult.parent_poly_id],1:numel(polytopes)));
+assert(max(abs([nonconvexResult.area]-[convexResult.area]))<1e-10);
+
+% A bar with a narrow middle, 0.4 high, and a square: a gap of 0.6 cuts 0.3
+% from each side
+polytopes = struct('vertices',{...
+    [0 0; 2 0; 2 0.8; 3 0.8; 3 0; 5 0; 5 2; 3 2; 3 1.2; 2 1.2; 2 2; 0 2; 0 0], ...
+    [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 1, -1);
+shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(polytopes, 0.6, SkeletonMethod='nonconvex', FigNum=figNum);
+assert(isequal([shrunkPolytopes.parent_poly_id],[1 1 2]));
+assert(max(abs([shrunkPolytopes.area]-1.96))<1e-10);
+assert(~isempty(findobj(figHandle,'Type','line')));
+
+%% TEST case: nothing left, also in debug mode
+figNum = 20008;
+titleString = sprintf('TEST case: nothing left, also in debug mode');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+squares = fcn_INTERNAL_makeSquares([0 0; 1 0; 0 1; 1 1], 1);
+
+% For automatic testing only: turn debug mode on, which also calculates
+% statistics, and turn it back afterwards
+oldFlags = {getenv('MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS'), getenv('MATLABFLAG_MAPGEN_FLAG_DO_DEBUG')};
+setenv('MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS','1');
+setenv('MATLABFLAG_MAPGEN_FLAG_DO_DEBUG','1');
+caughtError = [];
+try
+    printedText = evalc('shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(squares, 4, SkeletonMethod=''nonconvex'', FigNum=figNum);');
+catch caughtError
+end
+setenv('MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS',oldFlags{1});
+setenv('MATLABFLAG_MAPGEN_FLAG_DO_DEBUG',oldFlags{2});
+if ~isempty(caughtError), rethrow(caughtError); end
+
+assert(contains(printedText,'no polytopes are left'));
+assert(isequal(size(shrunkPolytopes),[1 0]));
+assert(isequal(fieldnames(shrunkPolytopes),fieldnames(squares)));
+assert(isscalar(findobj(figHandle,'Type','line'))); % only the input is drawn
+
+%% TEST case: a polytope of NaN corners is kept by both methods
+figNum = 20009;
+titleString = sprintf('TEST case: a polytope of NaN corners is kept by both methods');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+squares = fcn_INTERNAL_makeSquares([0 0; 1 0], 1);
+squares(2).vertices = nan(5,2);
+for thisMethod = {'convex','nonconvex'}
+    shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(squares, 0.2, SkeletonMethod=thisMethod{1});
+    assert(numel(shrunkPolytopes)==2);
+    assert(abs(shrunkPolytopes(1).area-0.64)<1e-10);
+    assert(isequaln(rmfield(shrunkPolytopes(2),'parent_poly_id'),rmfield(squares(2),'parent_poly_id')));
+end
+
+%% TEST case: a method that does not exist is refused, also in fast mode
+figNum = 20010;
+titleString = sprintf('TEST case: a method that does not exist is refused, also in fast mode');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+squares = fcn_INTERNAL_makeSquares([0 0; 1 0], 1);
+for thisFigNum = {[], -1}
+    errorID = '';
+    try
+        fcn_MapGen_polytopesShrinkToGapSize(squares, 0.2, SkeletonMethod='concave', FigNum=thisFigNum{1});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopesShrinkToGapSize:badSkeletonMethod'), 'error ID "%s"', errorID);
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

@@ -1,23 +1,24 @@
-function percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, varargin)
+function percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, figNum, options)
 % fcn_MapGen_gridDilateOccupancyStats  calculates percentage occupancy,
 % namely the percentage of pixels greater than or equal to 1 (occupied). 
 % 
 % FORMAT:
-% 
-%     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix), (fig_num))
-% 
+%
+%     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, (FigNum=figNum))
+%
+%     The older form, with the figure number by position, still works. It is
+%     kept for existing code, and will be removed some day.
+%
 % INPUTS:
 % 
 %     occupancyMatrix: N-by-M matrix
 % 
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     fig_num: a figure number to plot results. If set to -1, skips any
-%     input checking or debugging, no figures will be generated, and sets
-%     up code to maximize speed. As well, if given, this forces the
-%     variable types to be displayed as output and as well makes the input
-%     check process verbose.
-% 
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
+%
 % OUTPUTS:
 % 
 %     percentOccupied: a 1x1 scalar between 0 and 1 representing percentage
@@ -26,7 +27,7 @@ function percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, 
 % 
 % DEPENDENCIES:
 % 
-%     fcn_DebugTools_checkInputsToFunctions
+%     (none outside base MATLAB)
 % 
 % EXAMPLES:
 %
@@ -39,6 +40,8 @@ function percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, 
 % 
 % This function was written on 2008_10_18 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % 
 % REVISION HISTORY:
@@ -49,24 +52,46 @@ function percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, 
 % -- imported into MapGen library with updates to formatting
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % -- renamed from fcn_GridMapGen_dilateOccupancyStats (W009)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, such as FigNum=3; the older form, by
+%   % position, still works
+% - Checks its inputs with MATLAB's own functions, not with DebugTools
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
 
 % TO DO
 % -- none
 
+
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    occupancyMatrix
+    figNum = []            % OLD positional 2nd input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant. An empty one counts as not given.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:gridDilateOccupancyStats:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the fig_num variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 2; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -81,7 +106,7 @@ end
 if flag_do_debug
     st = dbstack; %#ok<*UNRCH>
     fprintf(1,'STARTING function: %s, in file: %s\n',st(1).name,st(1).file);
-    debug_fig_num = 999978; %#ok<NASGU>
+    debug_figNum = 999978; %#ok<NASGU>
 end
 
 
@@ -101,25 +126,26 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(1,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
-        % Check the occupancyMatrix input, must be [2+ 2+] in size
-        fcn_DebugTools_checkInputsToFunctions(occupancyMatrix*1.0, 'positive_2orMorecolumn_of_numbers',[2 3]);
+        % Check the occupancyMatrix input: 2 or more rows and columns of
+        % numbers (or true and false), 0 or larger
+        if ~(isnumeric(occupancyMatrix) || islogical(occupancyMatrix)) || ~ismatrix(occupancyMatrix) || any(size(occupancyMatrix)<2) ...
+                || any(isnan(occupancyMatrix),'all') || any(occupancyMatrix<0,'all')
+            error('MapGen:gridDilateOccupancyStats:badOccupancyMatrix', ...
+                'occupancyMatrix must have 2 or more rows and 2 or more columns of numbers, 0 or larger, with no NaN.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        fig_num = temp;
-        figure(fig_num);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
+
 
 %% Start of main code
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -165,14 +191,18 @@ end
 if flag_do_plots
     fprintf(1,'Percent occupancy: %.2f %%\n',percentOccupied*100);
 
-    figure(fig_num);
+    figHandle = figure(figNum);
+    axesHandle = figHandle.CurrentAxes;
+    if isempty(axesHandle)
+        axesHandle = axes('Parent',figHandle);
+    end
 
     % Display dialated on top of original by making testOccupancy
     % pixels have value of 3, dilated have values of 2, 1 otherwise
     % Then use a colormap to map 3 values to white, 2 to grey, 1 to
     % white
-    image((occupancyMatrix>0) + 1);
-    colormap([1 1 1; 0 0 0])
+    image(axesHandle,(occupancyMatrix>0) + 1);
+    colormap(figHandle,[1 1 1; 0 0 0])
 end % Ends the flag_do_plot if statement
 
 if flag_do_debug

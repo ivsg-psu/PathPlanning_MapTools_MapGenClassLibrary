@@ -1,16 +1,20 @@
-function emptyPolytope = fcn_MapGen_polytopeFillEmptyPoly(varargin)
+function emptyPolytope = fcn_MapGen_polytopeFillEmptyPoly(figNum, options)
 % fcn_MapGen_polytopeFillEmptyPoly
 % creates a polytope structure and fills fields with empty values
 %
 % FORMAT:
-%     emptyPolytope = fcn_MapGen_polytopeFillEmptyPoly((figNum))
+%     emptyPolytope = fcn_MapGen_polytopeFillEmptyPoly((FigNum=figNum))
+%
+%     The older form, with figNum as the last input by position, still works.
+%     It is kept for existing code, and will be removed some day.
 %
 % INPUTS:
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     figNum: any number that acts as a figure number output, causing a
-%     figure to be drawn showing results.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -32,8 +36,7 @@ function emptyPolytope = fcn_MapGen_polytopeFillEmptyPoly(varargin)
 %
 % DEPENDENCIES:
 %
-%     (none)
-%
+%     (none outside base MATLAB)
 %
 % EXAMPLES:
 %
@@ -42,7 +45,8 @@ function emptyPolytope = fcn_MapGen_polytopeFillEmptyPoly(varargin)
 %
 % This function was written on 2025_07_11 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
-
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 %
@@ -57,6 +61,11 @@ function emptyPolytope = fcn_MapGen_polytopeFillEmptyPoly(varargin)
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The figure number can be given by name, FigNum=3; the older form still
+%   % works
+% - Layout follows the IVSG function template v1.2
 
 % TO-DO:
 % 
@@ -64,21 +73,33 @@ function emptyPolytope = fcn_MapGen_polytopeFillEmptyPoly(varargin)
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block names the inputs and sets the defaults.
+arguments
+    figNum = []            % OLD positional 1st input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:polytopeFillEmptyPoly:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 1; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -113,21 +134,16 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(0,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above. Nothing else is checked
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 %% Start of main code
@@ -172,7 +188,8 @@ emptyPolytope = struct(...
 
 if flag_do_plots
 
-    % Nothing to do here
+    % There is nothing to plot: the figure is only opened
+    figure(figNum);
 
 end % Ends the flag_do_plot if statement
 

@@ -7,14 +7,18 @@
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - first write of the test script (W006)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20004 and 20005: the warning to use the VertexSkeleton
+%   % library instead, and refused inputs
 
 % TO-DO:
 %
-% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
-% - The function depends on fcn_MapGen_polytopeFindVertexSkeleton, which
-%   % now lives only in Functions\DEPRECATED (still on the path through
-%   % the Functions subfolders)
+% (none)
 
+% The function warns that it is kept only for existing code. That warning is
+% tested in TEST case 20004, and is off in all other cases
+warning('off','MapGen:polytopeShrinkEvenly_FAST:useVertexSkeleton');
 
 %% Set up the workspace
 close all
@@ -212,6 +216,58 @@ assert(abs(max(shrunkPolytope.vertices(:,2))-3.75)<1e-10);
 % Make sure plot did NOT open up
 assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 
+%% TEST case: the first call warns, and names the function to use instead
+figNum = 20004;
+titleString = sprintf('TEST case: the first call warns, and names the function to use instead');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+unitSquare = fcn_INTERNAL_makeSquare([0 0], 1);
+warningID = 'MapGen:polytopeShrinkEvenly_FAST:useVertexSkeleton';
+clear fcn_MapGen_polytopeShrinkEvenly_FAST % so that the next call is a first call
+warning('on',warningID);
+lastwarn('');
+fcn_MapGen_polytopeShrinkEvenly_FAST(unitSquare, 0.1, -1);
+[warningText, foundID] = lastwarn;
+assert(strcmp(foundID,warningID));
+assert(contains(warningText,'fcn_VSkel_polytopeShrinkFromEdges_fast'));
+assert(contains(warningText,'[shrunk_polytopes, cut_distance, vertexSkeleton]'));
+
+% Only the first call warns
+lastwarn('');
+fcn_MapGen_polytopeShrinkEvenly_FAST(unitSquare, 0.1, -1);
+assert(isempty(lastwarn));
+warning('off',warningID);
+
+% The function it names gives the same shape (its first corner can be another)
+shrunkHere  = fcn_MapGen_polytopeShrinkEvenly_FAST(unitSquare, 0.1, -1);
+shrunkThere = fcn_VSkel_polytopeShrinkFromEdges_fast(unitSquare, 0.1);
+assert(isscalar(shrunkThere));
+assert(max(abs(sortrows(round(shrunkHere.vertices(1:end-1,:),9)) - sortrows(round(shrunkThere.vertices(1:end-1,:),9))),[],'all')<1e-8);
+
+%% TEST case: inputs that are not allowed
+figNum = 20005;
+titleString = sprintf('TEST case: inputs that are not allowed');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+unitSquare = fcn_INTERNAL_makeSquare([0 0], 1);
+badInputs = {
+    5,                         0.1,       'badPolytopes';
+    rmfield(unitSquare,'xv'),  0.1,       'badPolytopes';
+    unitSquare,                -0.1,      'badEdgeCut';
+    unitSquare,                NaN,       'badEdgeCut';
+    unitSquare,                [0.1 0.2], 'badEdgeCut';
+    unitSquare,                [],        'badEdgeCut';
+    unitSquare,                'a',       'badEdgeCut'};
+for ith_case = 1:size(badInputs,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopeShrinkEvenly_FAST(badInputs{ith_case,1}, badInputs{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:polytopeShrinkEvenly_FAST:' badInputs{ith_case,3}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -338,6 +394,9 @@ assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 
 %% BUG
 % (none yet)
+
+%% Turn the warning back on
+warning('on','MapGen:polytopeShrinkEvenly_FAST:useVertexSkeleton');
 
 %% Fail conditions
 if 1==0

@@ -1,7 +1,7 @@
 % script_test_fcn_MapGen_polytopesRadiusDistributions.m
 % tests fcn_MapGen_polytopesRadiusDistributions.m
 %
-% IVSG template: test script v1.1 (2026-12-10)
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -15,6 +15,11 @@
 % - B008 fixed: BUG case 90001 is now TEST case 20002, and the DEMO case
 %   % gives a figure number. TEST case 20003 checks a square against sums
 %   % worked out here
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases: the older form, both forms at once, and inputs that
+%   % are not allowed
 
 % TO-DO:
 %
@@ -68,8 +73,8 @@ mapStretchs = [1 1];
 
 % The call, exactly as you would type it:
 %   polytopes - the polytope field to analyze, made above
-%   figNum    - the figure to plot into (omit it for no plot)
-poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, figNum);
+%   FigNum    - the figure to plot into (omit it for no plot)
+poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, FigNum=figNum);
 % For automatic testing only: check the results
 % Check variable types
 assert(isstruct(poly_size_stats));
@@ -172,6 +177,73 @@ for ith_offset = 1:10:length(offsets)
         thisDepth = chanceOccupied(closest)*0.1;
     end
     assert(abs(thisDepth - poly_size_stats.effective_depths(ith_offset)) < 0.11);
+end
+
+
+%% TEST case: the older form, with the options by position, gives the same
+figNum = 20004;
+titleString = sprintf('TEST case: the older form, with the options by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.02, -1);
+clear byName byNameFast byPosition byPositionFast
+rng(1); % the same random numbers for each call
+[byName{1:1}] = fcn_MapGen_polytopesRadiusDistributions(polytopes, FigNum=figNum);
+assert(isgraphics(figHandle));
+rng(1);
+[byPosition{1:1}] = fcn_MapGen_polytopesRadiusDistributions(polytopes, figNum);
+rng(1);
+[byNameFast{1:1}] = fcn_MapGen_polytopesRadiusDistributions(polytopes, FigNum=-1);
+rng(1);
+[byPositionFast{1:1}] = fcn_MapGen_polytopesRadiusDistributions(polytopes, -1);
+assert(isequaln(byPosition,byName));
+assert(isequaln(byNameFast,byName));
+assert(isequaln(byPositionFast,byName));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20005;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.02, -1);
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopesRadiusDistributions(polytopes, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopesRadiusDistributions:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20006;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.02, -1);
+badCalls = {
+    {5}, 'badPolytopes'; % not a structure
+    {[]}, 'badPolytopes'; % nothing
+    {rmfield(polytopes,'area')}, 'badPolytopes'; % no areas
+    };
+for ith_case = 1:size(badCalls,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopesRadiusDistributions(badCalls{ith_case,1}{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:polytopesRadiusDistributions:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
 
 

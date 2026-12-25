@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_polytopeFindVertexAngles
-% Tests function: fcn_MapGen_polytopeFindVertexAngles
+% Tests: fcn_MapGen_polytopeFindVertexAngles
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -12,6 +14,11 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Calls use the new form, with FigNum=
+% - Added TEST cases 20001 to 20002: the older form, both forms at once
+%   % Checks each case's own figure, not gcf
 
 % TO-DO:
 % 
@@ -44,14 +51,16 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: Basic example of vertex calculation - a square');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 vertices = [0 0; 1 0; 1 1; 0 1; 0 0];
 
-% Call the function
-[angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(vertices, (figNum));
+% The call, exactly as you would type it:
+%   vertices - the corners, defined above, with the first one repeated at the end
+%   FigNum   - the figure to plot into (omit it for no plot)
+[angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(vertices, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(angles));
@@ -68,21 +77,21 @@ assert(isequal(size(unitInVectors),[Nvertices-1 2]));
 assert(1000*eps>abs(360-sum(angles)*180/pi));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes'))); % in this case's own figure, not gcf
 
 
 %% DEMO case: Basic example of vertex calculation - a triange
 figNum = 10002;
 titleString = sprintf('DEMO case: Basic example of vertex calculation - a triangle');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 vertices = [0 0; 1 1; 0 1; 0 0];
 
 % Call the function
-[angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(vertices, (figNum));
+[angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(vertices, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(angles));
@@ -99,13 +108,13 @@ assert(isequal(size(unitInVectors),[Nvertices-1 2]));
 assert(1000*eps>abs(360-sum(angles)*180/pi));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes'))); % in this case's own figure, not gcf
 
 %% DEMO case: Random polytope
 figNum = 10003;
 titleString = sprintf('DEMO case: Random polytope');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % Set up polytopes
 seedGeneratorNames = 'haltonset';
@@ -129,9 +138,9 @@ rand_poly = 1+floor(rand*Npolys);
 shrinker = trim_polytopes(rand_poly);
 
 % Call the function
-[angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(shrinker.vertices, (figNum));
+[angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(shrinker.vertices, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(angles));
@@ -148,7 +157,7 @@ assert(isequal(size(unitInVectors),[Nvertices-1 2]));
 assert(1000*eps>abs(360-sum(angles)*180/pi));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes'))); % in this case's own figure, not gcf
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -176,6 +185,59 @@ fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 % figure(figNum); clf;
 
 
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20001;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+vertices = [0 0; 2 0; 2 1; 0 1; 0 0];
+byName = cell(1,3);     % all outputs
+byPosition = cell(1,3);
+
+% The same random numbers for each call, for functions that use them
+rng(1);
+[byName{:}] = fcn_MapGen_polytopeFindVertexAngles(vertices, FigNum=figNum);
+NobjectsByName = numel(findobj(figHandle));
+
+clf(figHandle);
+rng(1);
+[byPosition{:}] = fcn_MapGen_polytopeFindVertexAngles(vertices, figNum);
+assert(isequaln(byPosition,byName));
+assert(isequal(numel(findobj(figHandle)),NobjectsByName));
+assert(~isempty(findobj(figHandle,'Type','axes'))); % in this case's own figure, not gcf
+
+% The same without a figure, and in fast mode
+for thisFigNum = {[],-1}
+    rng(1);
+    [byName{:}] = fcn_MapGen_polytopeFindVertexAngles(vertices, FigNum=thisFigNum{1});
+    rng(1);
+    [byPosition{:}] = fcn_MapGen_polytopeFindVertexAngles(vertices, thisFigNum{1});
+    assert(isequaln(byPosition,byName));
+end
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20002;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+vertices = [0 0; 2 0; 2 1; 0 1; 0 0];
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopeFindVertexAngles(vertices, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopeFindVertexAngles:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
@@ -202,7 +264,7 @@ figure(figNum); close(figNum);
 vertices = [0 0; 1 0; 1 1; 0 1; 0 0];
 
 % Call the function
-[angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(vertices, ([]));
+[angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(vertices, FigNum=[]);
 
 % Check variable types
 assert(isnumeric(angles));
@@ -231,7 +293,7 @@ figure(figNum); close(figNum);
 vertices = [0 0; 1 0; 1 1; 0 1; 0 0];
 
 % Call the function
-[angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(vertices, (-1));
+[angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(vertices, FigNum=-1);
 
 % Check variable types
 assert(isnumeric(angles));
@@ -266,7 +328,7 @@ Niterations = 100;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    [angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(vertices, ([]));
+    [angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(vertices, FigNum=[]);
 end
 slow_method = toc;
 
@@ -274,7 +336,7 @@ slow_method = toc;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    [angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(vertices, (-1));
+    [angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertexAngles(vertices, FigNum=-1);
 end
 fast_method = toc;
 

@@ -1,7 +1,5 @@
-function [tiledPoints] = ...
-   fcn_MapGen_verticesTiling(...
-   inputPoints, tileDepth, AABB, varargin)
-
+function tiledPoints = fcn_MapGen_verticesTiling(...
+    inputPoints, tileDepth, AABB, figNum, options)
 % fcn_MapGen_verticesTiling - creates a tiling of points. 
 %
 % Given an input set of Nx2 vector of points that specify a points in an
@@ -43,7 +41,10 @@ function [tiledPoints] = ...
 %
 %    [tiledPoints] = ...
 %    fcn_MapGen_verticesTiling(...
-%    inputPoints, tileDepth, AABB, (figNum))
+%    inputPoints, tileDepth, AABB, (FigNum=figNum))
+%
+%    The older form, with (figNum) by position, still works. It is kept for
+%    existing code, and will be removed some day.
 %
 % INPUTS:
 %
@@ -58,13 +59,11 @@ function [tiledPoints] = ...
 %     [xmin ymin xmax ymax], specifying the boundaries of the repeating
 %     pattern.
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     figNum: a figure number to plot results. If set to -1, skips any
-%     input checking or debugging, no figures will be generated, and sets
-%     up code to maximize speed. As well, if given, this forces the
-%     variable types to be displayed as output and as well makes the input
-%     check process verbose.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -75,7 +74,7 @@ function [tiledPoints] = ...
 %
 % DEPENDENCIES:
 %
-%     fcn_DebugTools_checkInputsToFunctions
+%     (none outside base MATLAB)
 %
 % EXAMPLES:
 %
@@ -84,6 +83,8 @@ function [tiledPoints] = ...
 %
 % This function was written on 2021_07_17 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 
 % REVISION HISTORY:
@@ -109,6 +110,15 @@ function [tiledPoints] = ...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs with MATLAB's own functions, so no library is needed
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Tiles a single point too. It stopped with a size error, or, for a
+%   % tileDepth of 0, returned the point twice (B025)
 
 
 % TO-DO:
@@ -117,21 +127,37 @@ function [tiledPoints] = ...
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    inputPoints
+    tileDepth
+    AABB
+    figNum = []            % OLD positional 4th input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:verticesTiling:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 4; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -166,30 +192,34 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(3,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
         % Check the inputPoints input, make sure it is Nx2
-        fcn_DebugTools_checkInputsToFunctions(inputPoints, '2column_of_numbers');
+        if ~isnumeric(inputPoints) || ~ismatrix(inputPoints) || size(inputPoints,2)~=2 || isempty(inputPoints) || any(isnan(inputPoints),'all')
+            error('MapGen:verticesTiling:badInputPoints', ...
+                'inputPoints must be 1 or more rows of 2 numbers, [x y], with no NaN.');
+        end
 
         % Check the tileDepth input, make sure it is 1x1 integer
-        fcn_DebugTools_checkInputsToFunctions(tileDepth, 'positive_1column_of_integers',1);
+        if ~isnumeric(tileDepth) || ~isscalar(tileDepth) || ~(tileDepth>=0) || round(tileDepth)~=tileDepth
+            error('MapGen:verticesTiling:badTileDepth', ...
+                'tileDepth must be one whole number, 0 or more.');
+        end
 
         % Check the AABB input, make sure it is 1x4
-        fcn_DebugTools_checkInputsToFunctions(AABB, '4column_of_numbers',1);
+        if ~isnumeric(AABB) || ~isequal(size(AABB),[1 4]) || any(isnan(AABB))
+            error('MapGen:verticesTiling:badAABB', ...
+                'AABB must be 1 row of 4 numbers, [xmin ymin xmax ymax], with no NaN.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 %% Start of main code
@@ -210,7 +240,7 @@ end
 % supermatrix in one step.
 
 % Calculate the number of tiles to create, e.g. the K value
-Npoints = length(inputPoints);
+Npoints = size(inputPoints,1); % The rows. (length gives 2 for a single point)
 superMatrix_height = (2*tileDepth+1);
 NumTiles = superMatrix_height^2;
 
@@ -289,19 +319,20 @@ tiledPoints = (BIG_shifted_points+BIG_offsets)+origin_point;
 
 
 if flag_do_plots
-    figure(figNum);
-    clf;
-    hold on;
-    grid on;
-    grid minor;
-    
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes('Parent',figHandle);
+    hold(axesHandle,'on');
+    grid(axesHandle,'on');
+    grid(axesHandle,'minor');
+
     % Plot the inputPoints
-    plot(inputPoints(:,1),inputPoints(:,2),'bo','Markersize',5);
-    
+    plot(axesHandle,inputPoints(:,1),inputPoints(:,2),'bo','Markersize',5);
+
     % Label the center
     center_of_label = origin_point + range_xy_points/2;
     label_location = center_of_label;
-    text(label_location(1,1), label_location(1,2),sprintf('Original\nPoints'),'Fontsize',14,'Color',[0 0 1],'HorizontalAlignment','Center');
+    text(axesHandle,label_location(1,1), label_location(1,2),sprintf('Original\nPoints'),'Fontsize',14,'Color',[0 0 1],'HorizontalAlignment','Center');
 
     % Calculate the AABB, but shifted in by some eps factor so that they don't
     % lie on top of each other when tiled
@@ -315,23 +346,23 @@ if flag_do_plots
         ];
 
     % Plot the AABB
-    plot(AABB_coordinates(:,1),AABB_coordinates(:,2),'b-','Linewidth',3);
+    plot(axesHandle,AABB_coordinates(:,1),AABB_coordinates(:,2),'b-','Linewidth',3);
 
     centerTile = ceil(NumTiles/2);
     % Plot the shifted points and AABBs, each in a different color
     AABB_offsets = [offset_superMatrix_J offset_superMatrix_I].*range_xy_points;
     for ith_tile = 1:NumTiles
         range = (ith_tile-1)*Npoints + (1:Npoints)';
-        fig_handle = plot(tiledPoints(range,1),tiledPoints(range,2),'.','Markersize',10);
+        lineHandle = plot(axesHandle,tiledPoints(range,1),tiledPoints(range,2),'.','Markersize',10);
         
         if ith_tile~=centerTile
             % Plot the AABB in the same color
             offset_AABB = AABB_coordinates + AABB_offsets(ith_tile,:);
-            plot(offset_AABB(:,1),offset_AABB(:,2),'-','Linewidth',2,'Color',get(fig_handle,'Color'));
+            plot(axesHandle,offset_AABB(:,1),offset_AABB(:,2),'-','Linewidth',2,'Color',get(lineHandle,'Color'));
             
             % Label the tile
             label_location = center_of_label + AABB_offsets(ith_tile,:);
-            text(label_location(1,1), label_location(1,2),sprintf('%.0d',ith_tile),'Fontsize',14,'Color',get(fig_handle,'Color'),'HorizontalAlignment','Center');
+            text(axesHandle,label_location(1,1), label_location(1,2),sprintf('%.0d',ith_tile),'Fontsize',14,'Color',get(lineHandle,'Color'),'HorizontalAlignment','Center');
         end
     
     end

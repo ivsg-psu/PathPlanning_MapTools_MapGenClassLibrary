@@ -1,4 +1,4 @@
-function poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, varargin)
+function poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, figNum, options)
 % fcn_MapGen_polytopesRadiusDistributions uses statistics and calculus to get
 % estimates of polytope radius distribution, expected radius, and expected
 % width, independent of traversal location and direction
@@ -13,19 +13,20 @@ function poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, va
 % http://gvsets.ndia-mich.org/documents/AAIR/2023/2%2010PM%20Determining%20a%20Direction%20and%20Position%20Agnostic%20Occupancy%20Probability%20and%20Occupancy%20Ration%20from%20Maps.pdf
 %
 % FORMAT:
-% poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, (figNum))
+% poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, (FigNum=figNum))
+%
+% The older form, with the figure number by position, still works. It is kept
+% for existing code, and will be removed some day.
 %
 % INPUTS:
 %
 %     POLYTOPES: polytopes to analyze
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
+%      FigNum: a figure number to plot results. Default is [] (no figure).
+%      If set to -1, skips any input checking or debugging, no figures will
+%      be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -34,6 +35,7 @@ function poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, va
 %
 % DEPENDENCIES:
 %
+%     fcn_MapGen_checkPolytopes
 %     fcn_MapGen_statsPolytopes
 %
 % EXAMPLES:
@@ -42,6 +44,8 @@ function poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, va
 %
 % This function was written in 07_2022 by Steve Harnett
 % Questions or comments? sjharnett@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 % 
@@ -69,6 +73,11 @@ function poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, va
 % - No longer prints a histogram's properties, or writes d_eff_*.fig files
 %   % into the current folder
 % - Much faster: the inner loop over depths is one step. Same answers
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Every plotting command names its figure or axes
 
 % TO-DO:
 % 
@@ -77,14 +86,29 @@ function poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, va
 
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    polytopes
+    figNum = []            % OLD positional 2nd input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:polytopesRadiusDistributions:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 2; % The largest Number of argument inputs to the function
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
 flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
+if isequal(figNum,-1)
     flag_do_debug = 0; % % % % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
@@ -125,21 +149,20 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(1,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
+
+        % Check the polytopes input
+        fcn_MapGen_checkPolytopes(polytopes, 'polytopesRadiusDistributions');
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    figure(figNum);
+    flag_do_plots = 1;
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -197,20 +220,18 @@ for ith_poly = 1:length(polytopes)
     vertices_recentered = [poly.vertices(:,1)-centroid(1),poly.vertices(:,2)-centroid(2)];
     if flag_do_plots
         % plot original polytope
-        figure(12345321)
-        clf;
-        plot(1000*poly.vertices(:,1),1000*poly.vertices(:,2))
-        box on
-        hold on
-        plot(centroid(1),centroid(2),'kd')
-        figure(12345322)
-        clf;
+        axesHandle = fcn_INTERNAL_getAxes(12345321, true);
+        plot(axesHandle, 1000*poly.vertices(:,1),1000*poly.vertices(:,2));
+        box(axesHandle,'on');
+        hold(axesHandle,'on');
+        plot(axesHandle, centroid(1),centroid(2),'kd');
+        axesHandle = fcn_INTERNAL_getAxes(12345322, true);
         % plot recentered sides
-        plot(1000*vertices_recentered(:,1),1000*vertices_recentered(:,2))
-        hold on
-        box on
+        plot(axesHandle, 1000*vertices_recentered(:,1),1000*vertices_recentered(:,2));
+        hold(axesHandle,'on');
+        box(axesHandle,'on');
         % plot recentered centroid
-        plot(0,0,'kd')
+        plot(axesHandle, 0,0,'kd');
     end
     % initialize array for storing r(theta) function for polytope sides
     r_of_theta_all_sides = [];
@@ -249,28 +270,27 @@ for ith_poly = 1:length(polytopes)
         r_of_theta_all_sides = [r_of_theta_all_sides, r_of_theta];
         theta_range_ordered = [theta_range_ordered, theta_range];
         if flag_do_plots
-            figure(12345322)
+            axesHandle = fcn_INTERNAL_getAxes(12345322, false);
             % plot vertices of interest
-            plot(1000*x1,1000*y1,'ro')
-            plot(1000*x2,1000*y2,'ro')
+            plot(axesHandle, 1000*x1,1000*y1,'ro');
+            plot(axesHandle, 1000*x2,1000*y2,'ro');
             % plot polytope to check that polar form of line forming side matches rectangular
-            plot(1000*r_of_theta.*cosd(theta_range),1000*r_of_theta.*sind(theta_range),'kx')
-            box on
-            xlabel('x [m]')
-            ylabel('y [m]')
-            title('polytope, plotted from Cartesian and Polar coordinates')
-            legend('Cartesian','centroid','','','polar')
+            plot(axesHandle, 1000*r_of_theta.*cosd(theta_range),1000*r_of_theta.*sind(theta_range),'kx');
+            box(axesHandle,'on');
+            xlabel(axesHandle, 'x [m]');
+            ylabel(axesHandle, 'y [m]');
+            title(axesHandle, 'polytope, plotted from Cartesian and Polar coordinates');
+            legend(axesHandle, 'Cartesian','centroid','','','polar');
         end
     end
     if flag_do_plots
-        figure(12345323)
-        clf;
+        axesHandle = fcn_INTERNAL_getAxes(12345323, true);
         % plot r(theta) for whole polytope on rectangular axes
-        box on
-        plot(theta_range_ordered,1000*r_of_theta_all_sides,'kx')
-        xlabel('\theta [deg]')
-        ylabel('R (\theta) [m]')
-        title('Radius, R, as a function of angle from centroid to wall, \theta, for one polytope')
+        box(axesHandle,'on');
+        plot(axesHandle, theta_range_ordered,1000*r_of_theta_all_sides,'kx');
+        xlabel(axesHandle, '\theta [deg]');
+        ylabel(axesHandle, 'R (\theta) [m]');
+        title(axesHandle, 'Radius, R, as a function of angle from centroid to wall, \theta, for one polytope');
     end
     % the average distance from centroid to sides is the average value of r(theta) from 0 to 360
     % order the r array by theta
@@ -281,35 +301,32 @@ for ith_poly = 1:length(polytopes)
     % from 0 degrees to 359 with 1 degree increments
 %     poly_size_stats.r_of_theta_all_polys = [poly_size_stats.r_of_theta_all_polys; r_and_theta_all_sides(2,:)];
     if flag_do_plots
-        figure(12345324)
-        clf;
+        axesHandle = fcn_INTERNAL_getAxes(12345324, true);
         % plot histogram of single polytope
-        h = histogram(1000*r_of_theta_all_sides);
-        box on
-        xlabel('radius value, R [m]')
-        ylabel('count')
-        title(sprintf('Histogram of Polytope Radius Values,\n measured from a single polytope'))
+        h = histogram(axesHandle, 1000*r_of_theta_all_sides);
+        box(axesHandle,'on');
+        xlabel(axesHandle, 'radius value, R [m]');
+        ylabel(axesHandle, 'count');
+        title(axesHandle, sprintf('Histogram of Polytope Radius Values,\n measured from a single polytope'));
         h.BinWidth = 0.2;
 
         % plot PDF of single polytope
-        figure(12345325)
-        clf;
-        h2 = histogram(1000*r_of_theta_all_sides,'Normalization','pdf');
+        axesHandle = fcn_INTERNAL_getAxes(12345325, true);
+        h2 = histogram(axesHandle, 1000*r_of_theta_all_sides,'Normalization','pdf');
         h2.BinWidth = 0.2;
-        box on
-        title(sprintf('Empirical PDF of Polytope Radius Values,\n measured from a single polytope'))
-        xlabel('radius value, R [m]')
-        ylabel('P(R_0 = R)')
+        box(axesHandle,'on');
+        title(axesHandle, sprintf('Empirical PDF of Polytope Radius Values,\n measured from a single polytope'));
+        xlabel(axesHandle, 'radius value, R [m]');
+        ylabel(axesHandle, 'P(R_0 = R)');
 
         % plot CDF of single polytope
-        figure(123453255)
-        clf;
-        h3 = histogram(1000*r_of_theta_all_sides,'Normalization','cdf');
+        axesHandle = fcn_INTERNAL_getAxes(123453255, true);
+        h3 = histogram(axesHandle, 1000*r_of_theta_all_sides,'Normalization','cdf');
         h3.BinWidth = 0.2;
-        box on
-        title(sprintf('Empirical CDF of Polytope Radius Values,\n measured from a single polytope'))
-        xlabel('radius value, R [m]')
-        ylabel('P(R_0 \geq R)')
+        box(axesHandle,'on');
+        title(axesHandle, sprintf('Empirical CDF of Polytope Radius Values,\n measured from a single polytope'));
+        xlabel(axesHandle, 'radius value, R [m]');
+        ylabel(axesHandle, 'P(R_0 \geq R)');
     end
     % instead of probability of radius having that value or less
     % max bin should be factor of safety of 1.2 over max_radius in m
@@ -325,13 +342,12 @@ for ith_poly = 1:length(polytopes)
     poly_size_stats.bin_edges_all_polys = [poly_size_stats.bin_edges_all_polys; bin_center];
     if flag_do_plots
         % plot 1-CDF of a single polytope - this is probability of occupation
-        figure(123453256)
-        clf;
-        plot(bin_center,1-N)
-        box on
-        title(sprintf('Probability of occupation at a given radius\n measured from a single polytope'))
-        xlabel('radius value, R [m]')
-        ylabel('P that space is occupied by obstacle at R')
+        axesHandle = fcn_INTERNAL_getAxes(123453256, true);
+        plot(axesHandle, bin_center,1-N);
+        box(axesHandle,'on');
+        title(axesHandle, sprintf('Probability of occupation at a given radius\n measured from a single polytope'));
+        xlabel(axesHandle, 'radius value, R [m]');
+        ylabel(axesHandle, 'P that space is occupied by obstacle at R');
     end
     % find average depth from integrating P(occupied)
     expected_radius = 0;
@@ -348,14 +364,14 @@ for ith_poly = 1:length(polytopes)
     poly_size_stats.expected_radii = [poly_size_stats.expected_radii, expected_radius];
     if flag_do_plots
         % show expected radius on probability of occupation plot
-        figure(123453256)
-        hold on;
-        box on
-        plot([expected_radius, expected_radius],[-0.1,1.1],'-k')
+        axesHandle = fcn_INTERNAL_getAxes(123453256, false);
+        hold(axesHandle,'on');
+        box(axesHandle,'on');
+        plot(axesHandle, [expected_radius, expected_radius],[-0.1,1.1],'-k');
         leg2 = sprintf('expected value of R = %.2f',expected_radius);
-        legend('probability of occupation',leg2)
-        xlim([0,1000*max_radius_field*1.1])
-        ylim([-0.05,1.05])
+        legend(axesHandle, 'probability of occupation',leg2);
+        xlim(axesHandle, [0,1000*max_radius_field*1.1]);
+        ylim(axesHandle, [-0.05,1.05]);
     end
     o_this_poly = max(r_of_theta_all_sides)*1000-D_L_i_avg;
     if o_this_poly < 0
@@ -401,13 +417,13 @@ for ith_poly = 1:length(polytopes)
     poly_size_stats.effective_depths = [poly_size_stats.effective_depths;effective_depths];
     poly_size_stats.effective_depth_scalars = [poly_size_stats.effective_depth_scalars,mean(effective_depths(effective_depths>0.0001))];
     if flag_do_plots
-        figure(12345327)
-        hold on
-        box on
-        plot(o,effective_depths)
-        xlabel('offset from centroid, o [m]')
-        ylabel('effective depth, d_{eff} [m]')
-        title('Effective depth of a polytope as a function of offset, d_{eff}(o)')
+        axesHandle = fcn_INTERNAL_getAxes(12345327, false);
+        hold(axesHandle,'on');
+        box(axesHandle,'on');
+        plot(axesHandle, o,effective_depths);
+        xlabel(axesHandle, 'offset from centroid, o [m]');
+        ylabel(axesHandle, 'effective depth, d_{eff} [m]');
+        title(axesHandle, 'Effective depth of a polytope as a function of offset, d_{eff}(o)');
     end
 % end loop through all polys
 end
@@ -420,21 +436,21 @@ d_eff_avg_eval_at_o_avg = mean_d_eff(closest_index);
 poly_size_stats.d_eff_avg_eval_at_o_avg = d_eff_avg_eval_at_o_avg;
 
 if flag_do_plots
-    plot(o,mean_d_eff,'LineWidth',3,'Color','k')
+    axesHandle = fcn_INTERNAL_getAxes(12345327, false);
+    plot(axesHandle, o,mean_d_eff,'LineWidth',3,'Color','k');
     % Averages over the first few curves, up to as many as there are
     num_curves = [1,5,20,50,100,500];
     num_curves = num_curves(num_curves<=size(poly_size_stats.effective_depths,1));
     for i = 1:1:length(num_curves)
-        figure(12345329)
-        clf
-        hold on
-        box on
+        axesHandle = fcn_INTERNAL_getAxes(12345329, true);
+        hold(axesHandle,'on');
+        box(axesHandle,'on');
         avg_curve = mean(poly_size_stats.effective_depths(1:num_curves(i),:),1);
         if flag_do_plots
-            plot(o,avg_curve,'LineWidth',3,'Color','k')
-            xlabel('offset from centroid, o [m]')
-            ylabel('effective depth, d_{eff} [m]')
-            title(sprintf('Effective depth of a polytope as a function of offset, d_{eff}(o) from %.0d curves',num_curves(i)))
+            plot(axesHandle, o,avg_curve,'LineWidth',3,'Color','k');
+            xlabel(axesHandle, 'offset from centroid, o [m]');
+            ylabel(axesHandle, 'effective depth, d_{eff} [m]');
+            title(axesHandle, sprintf('Effective depth of a polytope as a function of offset, d_{eff}(o) from %.0d curves',num_curves(i)));
         end
     end
 end
@@ -444,9 +460,9 @@ poly_size_stats.mean_d_eff_scalar = mean(mean_d_eff(mean_d_eff>0.0001));
 % [~,closest_index] = min(abs(o-middle_o_avg_curve));
 % poly_size_stats.mean_d_eff_at_middle_o = mean_d_eff(closest_index);
 if flag_do_plots
-    figure(12345327)
-    hold on
-    plot([0,max(o)],[poly_size_stats.mean_d_eff_scalar,poly_size_stats.mean_d_eff_scalar],'k-')
+    axesHandle = fcn_INTERNAL_getAxes(12345327, false);
+    hold(axesHandle,'on');
+    plot(axesHandle, [0,max(o)],[poly_size_stats.mean_d_eff_scalar,poly_size_stats.mean_d_eff_scalar],'k-');
 end
 
 %% Plot the results (for debugging)?
@@ -497,6 +513,20 @@ end % Ends main function
 %
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
+
+%% fcn_INTERNAL_getAxes
+function axesHandle = fcn_INTERNAL_getAxes(figNumber, flagClear)
+% The axes of the figure with this number. Both are made if they are not
+% there. If flagClear is true, the figure is cleared first.
+figHandle = figure(figNumber);
+if flagClear
+    clf(figHandle);
+end
+axesHandle = get(figHandle,'CurrentAxes');
+if isempty(axesHandle)
+    axesHandle = axes('Parent',figHandle);
+end
+end % Ends fcn_INTERNAL_getAxes
 
 %% fcn_INTERNAL_findClosestBins
 function closestIndices = fcn_INTERNAL_findClosestBins(binCenters, values)

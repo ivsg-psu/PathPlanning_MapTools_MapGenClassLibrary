@@ -1,4 +1,4 @@
-function expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytopes, expansionDistance, varargin)
+function expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytopes, expansionDistance, figNum, options)
 
 % fcn_MapGen_polytopesExpandEvenlyForConcave
 % Expands an obstacle out by expansionDistance on all sides using matlab's polyshape object
@@ -8,7 +8,10 @@ function expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytope
 %
 % FORMAT:
 %
-%    expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytopes, expansionDistance,(figNum))
+%    expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytopes, expansionDistance,(FigNum=figNum))
+%
+% The older form, with the figure number by position, (figNum), still
+% works. It is kept for existing code, and will be removed some day.
 %
 % INPUTS:
 %
@@ -17,13 +20,11 @@ function expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytope
 %
 %     expansionDistance: distance to expand the obstacle
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -31,7 +32,7 @@ function expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytope
 %
 % DEPENDENCIES:
 %
-%     fcn_DebugTools_checkInputsToFunctions
+%     fcn_MapGen_checkPolytopes
 %     fcn_MapGen_polytopesFillFieldsFromVertices
 %     fcn_MapGen_plotPolytopes
 %     MATLAB's polyshape object and polybuffer object function (method)
@@ -43,8 +44,9 @@ function expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytope
 %
 % This function was written 5 Feb. 2024 by Steve Harnett
 % Questions or comments? contact sjharnett@psu.edu
-
 %
+% IVSG template: function v1.2 (2026-12-16)
+
 % REVISION HISTORY:
 %
 % 2024_02_05, Steve Harnett
@@ -68,6 +70,12 @@ function expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytope
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs without DebugTools: with MATLAB's own functions, and
+%   % fcn_MapGen_checkPolytopes
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
 
 % TO-DO:
 % 
@@ -76,20 +84,36 @@ function expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytope
 
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    polytopes
+    expansionDistance
+    figNum = []            % OLD positional last input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:polytopesExpandEvenlyForConcave:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 3; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -124,27 +148,25 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(2,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
-        % Check the polytopes input, make sure it is 'polytopes' type
-        fcn_DebugTools_checkInputsToFunctions(polytopes, 'polytopes');
+        % Check the polytopes input
+        fcn_MapGen_checkPolytopes(polytopes, 'polytopesExpandEvenlyForConcave');
 
-        % Check the expansionDistance input, make sure it is 'positive_column_of_numbers' type
-        fcn_DebugTools_checkInputsToFunctions(expansionDistance, 'positive_1column_of_numbers',1);
+        % Check the expansionDistance input: one number, zero or more
+        if ~isnumeric(expansionDistance) || ~isscalar(expansionDistance) || isnan(expansionDistance) || expansionDistance<0
+            error('MapGen:polytopesExpandEvenlyForConcave:badExpansionDistance', ...
+                'expansionDistance must be one number, zero or more.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 %% Start of main code
@@ -185,7 +207,11 @@ expandedPolytopes= fcn_MapGen_polytopesFillFieldsFromVertices(expandedPolytopes,
 
 
 if flag_do_plots
-    figure(figNum)
+    figHandle = figure(figNum);
+    axesHandle = figHandle.CurrentAxes; % uses the axes already there, if any
+    if isempty(axesHandle)
+        axesHandle = axes('Parent',figHandle);
+    end
 
     % LineWidth = 2;
     % fcn_MapGen_OLD_plotPolytopes(polytopes,figNum,'r-',LineWidth);
@@ -203,10 +229,10 @@ if flag_do_plots
     plotFormat.Color = [0 0 1];
     fillFormat = [];
     h_plot = fcn_MapGen_plotPolytopes(expandedPolytopes, (plotFormat), (fillFormat), (figNum)); %#ok<NASGU>
-    legend('Original','Expanded')
-    box on
-    xlabel('X Position')
-    ylabel('Y Position')
+    legend(axesHandle,'Original','Expanded')
+    box(axesHandle,'on')
+    xlabel(axesHandle,'X Position')
+    ylabel(axesHandle,'Y Position')
 
 end % Ends the flag_do_plot if statement
 

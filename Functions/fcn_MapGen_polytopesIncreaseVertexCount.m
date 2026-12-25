@@ -1,4 +1,4 @@
-function interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytopes, resolution, varargin)
+function interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytopes, resolution, figNum, options)
 % fcn_MapGen_polytopesIncreaseVertexCount
 % Given polytope field and a desired resolution distance, n, returns an equivalent
 % polytope field with colinear vertices added to each polytope side such that
@@ -10,20 +10,21 @@ function interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytop
 % rather than on just the vertices.
 %
 % FORMAT:
-%     interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytopes,resolution, (figNum))
+%     interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytopes,resolution, (FigNum=figNum))
+%
+% The older form, with the figure number by position, (figNum), still
+% works. It is kept for existing code, and will be removed some day.
 %
 % INPUTS:
 %
 %     polytopes - the initial polytope field
 %     resolution - the desired linear spacing between vertices along each polytope side
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     figNum: a figure number to plot results. If set to -1, skips any
-%     input checking or debugging, no figures will be generated, and sets
-%     up code to maximize speed. As well, if given, this forces the
-%     variable types to be displayed as output and as well makes the input
-%     check process verbose.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -36,6 +37,7 @@ function interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytop
 %
 % DEPENDENCIES:
 %
+%     fcn_MapGen_checkPolytopes
 %     fcn_MapGen_polytopesFillFieldsFromVertices
 %
 % EXAMPLES:
@@ -45,6 +47,8 @@ function interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytop
 %
 % Questions or comments? contact sjh6473@psu.edu or Sean Brennan,
 % sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 % 
@@ -74,6 +78,12 @@ function interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytop
 %   % out, which changed the shape (B019)
 % - All fields are calculated from the new vertices. Before, only xv and yv
 %   % were. The cost and parent_poly_id are kept (B019)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs without DebugTools: with MATLAB's own functions, and
+%   % fcn_MapGen_checkPolytopes
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
 
 % TO-DO:
 % 
@@ -81,20 +91,36 @@ function interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytop
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    polytopes
+    resolution
+    figNum = []            % OLD positional last input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:polytopesIncreaseVertexCount:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 3; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -129,29 +155,26 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(2,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
         % Check the polytopes input
-        fcn_DebugTools_checkInputsToFunctions(polytopes, 'polytopes');
+        fcn_MapGen_checkPolytopes(polytopes, 'polytopesIncreaseVertexCount');
 
-        % Check the resolution input, make sure it is [1 1]
-        fcn_DebugTools_checkInputsToFunctions(resolution, '1column_of_numbers',[1 1]);
+        % Check the resolution input: one number
+        if ~isnumeric(resolution) || ~isscalar(resolution) || isnan(resolution)
+            error('MapGen:polytopesIncreaseVertexCount:badResolution', ...
+                'resolution must be one number, and not NaN.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
-
 
 %% Start of main code
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -244,18 +267,19 @@ end
 
 
 if flag_do_plots
-    figure(figNum);
-    clf;
-    hold on;
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes('Parent',figHandle);
+    hold(axesHandle,'on');
 
     % plot original polytope vertices
-    plot(plotting_vertices(:,1),plotting_vertices(:,2),'k.-','DisplayName','original vertices','MarkerSize',10);
+    plot(axesHandle,plotting_vertices(:,1),plotting_vertices(:,2),'k.-','DisplayName','original vertices','MarkerSize',10);
     %plot(plotting_vertices(:,1),plotting_vertices(:,2),'kx','DisplayName','original vertices');
 
     % Plot updated vertices
-    plot(plotting_updated_vertices(:,1),plotting_updated_vertices(:,2),'r.','DisplayName','dense vertices','MarkerSize',5);
+    plot(axesHandle,plotting_updated_vertices(:,1),plotting_updated_vertices(:,2),'r.','DisplayName','dense vertices','MarkerSize',5);
 
-    legend;
+    legend(axesHandle);
 
 end % Ends the flag_do_plot if statement
 

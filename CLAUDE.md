@@ -30,7 +30,7 @@ MATLAB library (IVSG) that builds polytope obstacle maps for testing path planne
 
 ## Layout (only what differs from the profile's standard)
 - `Functions/`: `fcn_MapGen_*` and their `script_test_*`; `Functions/DEPRECATED/` (replaced functions), `Functions/SCRIPTS_comeBackLater/` (unfinished).
-- `GridMapGen/`: grid (occupancy) maps, `fcn_MapGen_grid*`; `GridMapGen/DEPRECATED/` holds their old names, `fcn_GridMapGen_*`, which warn and call the new ones (W009); `GridMapGen/PathPlannersToAdd/` holds planners not yet integrated.
+- `GridMapGen/`: grid (occupancy) maps, `fcn_MapGen_grid*` (until 2026-12-25 `fcn_GridMapGen_*`; those old names are removed, D028); `GridMapGen/PathPlannersToAdd/` holds planners not yet integrated.
 - `GUIs/`: `script_ui_manuallyDefineMapLayers.m`.
 - `Data/`: `DATA_fcn_MapGen_loadTestMap_*.mat`, read by `fcn_MapGen_loadTestMap`.
 - `testFixtures/`: `.mat` inputs for test scripts.
@@ -38,18 +38,29 @@ MATLAB library (IVSG) that builds polytope obstacle maps for testing path planne
 - `Images/`: figures for `README.md`.
 
 ## Single sources ("one list in one place")
-- <what list>: <the one function or file that holds it, and its EDIT HERE block>   <!-- Other files point to the list instead of copying it (example: "what never goes to the student repo: README.md, 'What stays in this repo'"). -->
+- The demos in the menu: `demoList` in `script_demo_MapGen.m` (EDIT HERE).
+- The folders on the path: `ProjectFolders` in `script_demo_MapGen.m`, "Settings for this repo (EDIT HERE)".
+- The libraries installed with MapGen: `dependencies.json`.
+- The fields of a polytope: `Functions/fcn_MapGen_polytopeFillEmptyPoly.m` (header and code).   <!-- Other files point to the list instead of copying it (example: "what never goes to the student repo: README.md, 'What stays in this repo'"). -->
 
 ## Conventions for this repo
-- Units and coordinates: <e.g. meters; x forward, y left, z up>
-- <anything else that differs from the global rules>
+- Units and coordinates: 2D maps, points as `[x y]` rows; meters where units matter (plot labels, `fcn_MapGen_ugvSensorErrorBubble`), otherwise unitless, often the unit square. Guess: x to the right, y up, as plotted; no rule in the repo says so.
+- An AABB is `[xmin ymin xmax ymax]`.
+- A polytope's `vertices` repeat the first corner at the end and run counter-clockwise; one with an inward corner keeps the order it was given (B016).
 
 ## Related repos
 - Change requests to any repo go to the shared folder `%USERPROFILE%\Desktop\Claude\Requests\<that repo>\`, never into that repo (skill `change-requests`, KIT-D052).   <!-- kit line: update_repo_kit.ps1 keeps it current -->
-- <repo>: <how this one depends on it>
+- DebugTools (`Errata_Tutorials_DebugTools`): the installer and the two scripts that run all tests; no function needs it (W021); installed.
+- PathClass (`PathPlanning_PathTools_PathClassLibrary`): `fcn_Path_findSensorHitOnWall`, in 6 functions; installed.
+- VertexSkeleton (`ivsg-psu-PathPlanning_MapTools_VertexSkeleton`): the shrinking code that `fcn_MapGen_polytopeShrinkEvenly` calls (W013); installed.
+- BoundedAStar, Greedy, VGraph: install MapGen, with the folder `GridMapGen/` (Gotchas).
 
 ## Glossary
-- <term>: <meaning in this project>
+- polytope: one obstacle, or one Voronoi cell, stored as a structure (fields: Single sources).
+- AABB: axis-aligned bounding box, the rectangle a map is cropped to.
+- seed points: the scattered points whose Voronoi cells become the polytopes.
+- tiling: repeating the seed points around the box, so that a map repeats without seams (`...WithTiling`). In `fcn_MapGen_generatePolysFromTiling` it means only the Voronoi cells.
+- shrink: cut the same distance off every edge (`...ShrinkEvenly`), or scale to a radius (`...ShrinkToRadius`).
 
 ## Gotchas
 - Never rename or remove the folder `GridMapGen/` on its own: BoundedAStar, Greedy and VGraph list it in their `dependencies.json`, and the installer stops when a listed folder is not in the release (RepoCensus, 2026-12-25; W020).

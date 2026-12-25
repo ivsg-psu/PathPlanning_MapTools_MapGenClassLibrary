@@ -8,30 +8,31 @@ After `script_demo_MapGen` has run once (it sets the path), type:
 ```
 script_demo_MapGen_expandObstacles
 ```
-To open it at panel 4:
+To open it at panel 3:
 ```
-demoStartPanel = 4; script_demo_MapGen_expandObstacles
+demoStartPanel = 3; script_demo_MapGen_expandObstacles
 ```
 
 ## Panel by panel
 
 | Panel | What it shows | What to notice |
 |---|---|---|
-| 1 of 7 | Keep a vehicle clear of an obstacle, while planning a path for its center only. | The vehicle is a circle, so its heading does not matter. |
-| 2 of 7 | A bar, and a vehicle of radius 0.4. If the bar is grown by 0.4 on every side, the vehicle's center may go anywhere outside the grown bar. | The black line is the vehicle's radius. |
-| 3 of 7 | Way 1 moves every corner away from the center, which scales the bar. Its ends move by 0.39, but its long sides by only 0.08. | Compare the orange border at the ends with that along the long sides. |
-| 4 of 7 | So a vehicle whose center is just outside the scaled bar hits the real one. | The red vehicle overlaps the bar by most of its radius. |
-| 5 of 7 | Way 2 moves every edge outward by 0.4. Now the vehicle only just touches the bar. | The blue border has the same width on every side. |
-| 6 of 7 | Way 2 also works for an obstacle with a corner that points inward. | The vehicle touches both edges of the inward corner at once. |
-| 7 of 7 | To grow obstacles for a vehicle, move their edges: fcn_MapGen_polytopesExpandEvenly. | Way 1's shape lies inside way 2's. With corners that point inward, use fcn_MapGen_polytopesExpandEvenlyForConcave instead. |
+| 1 of 7 | Plan a path that keeps a whole vehicle clear of an obstacle. A planner has a much simpler job if the vehicle is only a point. | The vehicle has a length and a width, and stands clear of the obstacle. |
+| 2 of 7 (6 steps) | The vehicle can spin in place. Then its corners reach 0.89 m from its center. Growing every obstacle by that same distance is safe at any heading. | The black line, from the center to a corner, keeps its length as the vehicle turns. |
+| 3 of 7 (5 steps) | A simpler problem. Shrink the vehicle to a point, and grow the obstacle, both together. | The left plot stays as it is. In the right plot, the vehicle loses exactly what the obstacle gains. |
+| 4 of 7 (3 steps) | Check it. Move the vehicle toward the obstacle, with one corner in front. | The two plots give the same answer at all three places: clear, just touching, and hitting. |
+| 5 of 7 (2 steps) | The price. The obstacle is grown for the worst heading, so at other headings, and at its corners, some free room is lost. The point is on the edge of the grown obstacle in both steps. | In the left plot there is still room between the vehicle and the obstacle. |
+| 6 of 7 (5 steps) | The same works for an obstacle with a corner that points inward. | The inward corner of the grown obstacle stays sharp, too. |
+| 7 of 7 | Grow the obstacles by the vehicle's size, then plan for a point: fcn_MapGen_polytopesExpandEvenly moves every edge by the same distance. | Left is what really happens; right is all the planner needs. With corners that point inward, use fcn_MapGen_polytopesExpandEvenlyForConcave instead. |
 
 ## The idea
 
-Planning a path for a point is much easier than for a vehicle with a size. If every obstacle is first grown by the vehicle's radius, a path for the vehicle's center that stays outside the grown obstacles keeps the whole vehicle clear. That only holds if every edge moves outward by the full radius. Scaling an obstacle about its center moves far edges a lot and near edges only a little.
+Planning a path for a point is much easier than for a vehicle with a size. If every obstacle is first grown by the size of the vehicle, a path for the vehicle's center that stays outside the grown obstacles keeps the whole vehicle clear. How far to grow depends on how the vehicle can turn. A robot that can spin in place may have any heading, and the parts farthest from its center are its corners, so half its diagonal is the smallest distance that is always safe. Half of its length is not enough: a corner sticks out farther than that. The price is some lost room, since the vehicle is not always turned the worst way, and since the grown obstacle keeps sharp corners where rounded ones would do.
 
 ```matlab
-grown = fcn_MapGen_polytopesExpandEvenly(obstacles, vehicleRadius);            % no inward corners
-grown = fcn_MapGen_polytopesExpandEvenlyForConcave(obstacles, vehicleRadius);  % any shape
+growthDistance = hypot(vehicleLength, vehicleWidth)/2; % center to corner
+grown = fcn_MapGen_polytopesExpandEvenly(obstacles, growthDistance);            % no inward corners
+grown = fcn_MapGen_polytopesExpandEvenlyForConcave(obstacles, growthDistance);  % any shape
 ```
 
 ## The last panel
@@ -40,8 +41,8 @@ grown = fcn_MapGen_polytopesExpandEvenlyForConcave(obstacles, vehicleRadius);  %
 
 ## Try this
 
-- Change `barWidth = 0.8` to `barWidth = 4`: a square: now the two ways are much closer, but way 1 still falls short.
-- Change `vehicleRadius = 0.4` to `vehicleRadius = 0.7`: a larger vehicle, and a larger difference.
+- Change `growthDistance = hypot(vehicleLength, vehicleWidth)/2` to `growthDistance = max(vehicleLength, vehicleWidth)/2`: half the longer side: in panel 4, step 2, the vehicle hits although the point is not inside.
+- Change `vehicleWidth = 0.8` to `vehicleWidth = 1.6`: a square vehicle: its corners reach farther, so the obstacle grows more.
 
 ## Where it is tested
 

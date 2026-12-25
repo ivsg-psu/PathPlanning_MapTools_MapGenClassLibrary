@@ -66,6 +66,9 @@ warning('fcn_MapGen_checkIfPointInsideConvexPolytope is being deprecated. Use in
 % 2025_04_25 by Sean Brennan
 % -- added global debugging options
 % -- switched input checking to fcn_DebugTools_checkInputsToFunctions
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- in the internal function, replaced fcn_geometry_checkInputsToFunctions,
+%    which no library has, by MATLAB's validateattributes
 
 
 % TO DO
@@ -357,19 +360,19 @@ if flag_check_inputs == 1
         error('Incorrect number of input arguments.')
     end
     
-    % Check wall_start input
-    fcn_geometry_checkInputsToFunctions(wall_start, '2column_of_numbers');
-    
+    % Check wall_start input: any number of rows, 2 columns
+    validateattributes(wall_start,{'numeric'},{'2d','ncols',2,'nonnan'},mfilename,'wall_start');
+
     Nwalls = length(wall_start(:,1));
-    
-    % Check wall_end input
-    fcn_geometry_checkInputsToFunctions(wall_end, '2column_of_numbers',Nwalls);
-    
-    % Check sensor_vector_start input
-    fcn_geometry_checkInputsToFunctions(sensor_vector_start, '2column_of_numbers',1);
-    
-    % Check sensor_vector_end input
-    fcn_geometry_checkInputsToFunctions(sensor_vector_end, '2column_of_numbers',1);
+
+    % Check wall_end input: as many rows as wall_start, 2 columns
+    validateattributes(wall_end,{'numeric'},{'size',[Nwalls 2],'nonnan'},mfilename,'wall_end');
+
+    % Check sensor_vector_start input: 1 row, 2 columns
+    validateattributes(sensor_vector_start,{'numeric'},{'size',[1 2],'nonnan'},mfilename,'sensor_vector_start');
+
+    % Check sensor_vector_end input: 1 row, 2 columns
+    validateattributes(sensor_vector_end,{'numeric'},{'size',[1 2],'nonnan'},mfilename,'sensor_vector_end');
 end
 
 % Does user wish to specify search type?

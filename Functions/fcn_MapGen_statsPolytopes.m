@@ -1,22 +1,23 @@
-function polyMapStats = fcn_MapGen_statsPolytopes(polytopes, varargin)
+function polyMapStats = fcn_MapGen_statsPolytopes(polytopes, figNum, options)
 % fcn_MapGen_statsPolytopes calculates key statistics for the
 % polytopes
 %
 % FORMAT:
 %
-%     polyMapStats = fcn_MapGen_statsPolytopes( polytopes, (figNum))
+%     polyMapStats = fcn_MapGen_statsPolytopes( polytopes, (FigNum=figNum))
+%
+% The older form, with the figure number by position, still works. It is kept
+% for existing code, and will be removed some day.
 %
 % INPUTS:
 %
 %     POLYTOPES: polytopes to analyze
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     figNum: a figure number to plot results. If set to -1, skips any
-%     input checking or debugging, no figures will be generated, and sets
-%     up code to maximize speed. As well, if given, this forces the
-%     variable types to be displayed as output and as well makes the input
-%     check process verbose.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -55,7 +56,7 @@ function polyMapStats = fcn_MapGen_statsPolytopes(polytopes, varargin)
 %
 % DEPENDENCIES:
 %
-%     fcn_DebugTools_checkInputsToFunctions
+%     fcn_MapGen_checkPolytopes
 %     fcn_MapGen_polytopeFindVertexAngles
 %     fcn_MapGen_plotPolytopes
 %     fcn_Path_findSensorHitOnWall
@@ -66,6 +67,8 @@ function polyMapStats = fcn_MapGen_statsPolytopes(polytopes, varargin)
 %
 % This function was written on 2021_07_11 by S. Brennan
 % Questions or comments? sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 %
 
 % REVISION HISTORY:
@@ -108,6 +111,15 @@ function polyMapStats = fcn_MapGen_statsPolytopes(polytopes, varargin)
 %   % experimental linear density too high on sparse maps (B010)
 % - Sample lines now stay inside the map when the map is too short to leave
 %   % a margin of 2 radii at its top and bottom
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Every plotting command names its figure or axes
+% - Works for polytopes with more than 20 vertices, and for polytopes
+%   % without the fields radii, min_radius or mean_radius (B029)
+% - Debug mode runs to its end: it used fig_for_debug, which was never set
+%   % (B030)
 
 % TO-DO:
 % 
@@ -115,14 +127,29 @@ function polyMapStats = fcn_MapGen_statsPolytopes(polytopes, varargin)
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    polytopes
+    figNum = []            % OLD positional 2nd input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:statsPolytopes:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 2; % The largest Number of argument inputs to the function
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
 flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
+if isequal(figNum,-1)
     flag_do_debug = 0; % % % % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
@@ -163,24 +190,20 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(1,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
         % Check the polytopes input
-        fcn_DebugTools_checkInputsToFunctions(polytopes, 'polytopes');
+        fcn_MapGen_checkPolytopes(polytopes, 'statsPolytopes');
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    figure(figNum);
+    flag_do_plots = 1;
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -194,9 +217,10 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 if flag_do_debug
     % Prep the figure
-    figure(debug_figNum);
-    clf;
-    hold on;
+    debugFigure = figure(debug_figNum);
+    clf(debugFigure);
+    debugAxes = axes('Parent',debugFigure);
+    hold(debugAxes,'on');
 
     % Plot the input polytopes in black
     plotFormat.LineWidth = 2;
@@ -211,7 +235,7 @@ if flag_do_debug
     h_poly = fcn_MapGen_plotPolytopes(polytopes(1), (plotFormat), (fillFormat), (debug_figNum));
     set(h_poly,'DisplayName','current poly');    
 
-    legend('Interpreter','none','Location','best');
+    legend(debugAxes,'Interpreter','none','Location','best');
 
 end
 
@@ -219,7 +243,9 @@ Npolys = length(polytopes);
 
 % Set up matrices, all_angles and all_lengths, that store in each row, the
 % angles and lengths for each polytope, where each polytope is a column
-Nverticies_per_poly = 20; % Maximum estimate
+% (room for at least 20 vertices per polytope, and more if one has more)
+NverticesOfEach = arrayfun(@(thisPoly) size(thisPoly.vertices,1)-1, polytopes);
+Nverticies_per_poly = max([20; NverticesOfEach(:)]);
 NrealVertices   = 0; % Actual number of vertices
 Ntotal_vertices = Npolys*Nverticies_per_poly;
 all_walls_start = nan(Ntotal_vertices,3);
@@ -227,6 +253,28 @@ all_walls_end   = nan(Ntotal_vertices,3);
 all_angles      = nan(Nverticies_per_poly,Npolys);
 all_lengths     = nan(Nverticies_per_poly,Npolys);
 all_side_count  = zeros(Npolys,1);
+
+% Some older maps do not have all the radius fields: work out the missing
+% ones from the vertices and the mean, as
+% fcn_MapGen_polytopesFillFieldsFromVertices does
+radiusFields = {'radii','min_radius','mean_radius'};
+if ~all(isfield(polytopes,radiusFields))
+    polytopesWithRadii = polytopes;
+    for ith_poly = 1:Npolys
+        cornersFromMean = polytopes(ith_poly).vertices(1:end-1,:) - polytopes(ith_poly).mean;
+        theseRadii = sqrt(sum(cornersFromMean.^2,2));
+        if ~isfield(polytopes,'radii')
+            polytopesWithRadii(ith_poly).radii = theseRadii;
+        end
+        if ~isfield(polytopes,'min_radius')
+            polytopesWithRadii(ith_poly).min_radius = min(theseRadii);
+        end
+        if ~isfield(polytopes,'mean_radius')
+            polytopesWithRadii(ith_poly).mean_radius = mean(theseRadii);
+        end
+    end
+    polytopes = polytopesWithRadii;
+end
 
 % Fill in values that are easily extracted
 all_radii = extractfield(polytopes,'radii');
@@ -399,9 +447,8 @@ ratio_overlaps_ySampling = delta_y_range;
 
 % For debugging
 if 1==0
-    figure(47474);
-    clf;
-    plot(ratio_overlaps_ySampling,ratio_overlaps)
+    overlapAxes = axes('Parent',clf(figure(47474)));
+    plot(overlapAxes,ratio_overlaps_ySampling,ratio_overlaps)
 end
 
 firstIndex = find(ratio_overlaps~=0,1,'first');
@@ -472,12 +519,13 @@ polyMapStats.experimental_linear_density_std = experimental_linear_density_std; 
 polyMapStats.maxSimilarPathWidth = maxSimilarPathWidth; % Maximum width wherein one y-traversal is similar to another.
 
 if flag_do_debug
-    figure(fig_for_debug);
-    clf;
-    hold on
+    debugFigure = figure(debug_figNum+1);
+    clf(debugFigure);
+    debugAxes = axes('Parent',debugFigure);
+    hold(debugAxes,'on');
     scale = max(AABB,[],'all') - min(AABB,[],'all');
     new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
-    axis(new_axis);
+    axis(debugAxes,new_axis);
 
     % plot the polytopes
     plotFormat.LineWidth = 2;
@@ -485,22 +533,22 @@ if flag_do_debug
     plotFormat.LineStyle = '-';
     plotFormat.Color = [0 0 1];
     fillFormat = [];
-    fcn_MapGen_plotPolytopes(polytopes, (plotFormat), (fillFormat), (fig_for_debug));
+    fcn_MapGen_plotPolytopes(polytopes, (plotFormat), (fillFormat), (debug_figNum+1));
 
     % plot all vertices
-    plot(all_walls_start_no_nan(:,1),all_walls_start_no_nan(:,2),'c.','Markersize',10);
+    plot(debugAxes,all_walls_start_no_nan(:,1),all_walls_start_no_nan(:,2),'c.','Markersize',10);
 
     % plot the means in black
     temp = zeros(Npolys,2);
     for ith_poly = 1:Npolys
         temp(ith_poly,:) = polytopes(ith_poly).mean;
     end
-    plot(temp(:,1),temp(:,2),'ko','Markersize',3);
+    plot(debugAxes,temp(:,1),temp(:,2),'ko','Markersize',3);
 
     % number the polytopes at seed points
     for ith_poly = 1:Npolys
         text_location = polytopes(ith_poly).mean;
-        text(text_location(1,1),text_location(1,2),sprintf('%.0d',ith_poly));
+        text(debugAxes,text_location(1,1),text_location(1,2),sprintf('%.0d',ith_poly));
     end
 end
 
@@ -549,136 +597,137 @@ if flag_do_plots
     fprintf(1,'\t Theoretical Linear density: %.2f\n',polyMapStats.linear_density);
     fprintf(1,'\t Experimental_linear_density mean/2sigma: %.4f +/- %.4f\n',experimental_linear_density_mean,2*experimental_linear_density_std);
 
-    figure(figNum)
+    figHandle = figure(figNum);
 
-    subplot(2,3,1);
-    axis equal
-    grid on;
-    grid minor;
+    axesHandle = subplot(2,3,1,'Parent',figHandle);
+    axis(axesHandle,'equal');
+    grid(axesHandle,'on');
+    grid(axesHandle,'minor');
 
     % Plot polytopes
-    plot(allPlottingVertices(:,1),allPlottingVertices(:,2),'-','Linewidth',2)
-    title('Polytopes being analyzed');
+    plot(axesHandle, allPlottingVertices(:,1),allPlottingVertices(:,2),'-','Linewidth',2);
+    title(axesHandle, 'Polytopes being analyzed');
 
-    subplot(2,3,2);
-    histogram(angle_column_no_nan*180/pi,36);
+    axesHandle = subplot(2,3,2,'Parent',figHandle);
+    histogram(axesHandle, angle_column_no_nan*180/pi,36);
     ave_value = average_vertex_angle;
     std_value = std_vertex_angle;
-    xline(ave_value,'g-')
-    xline(ave_value-2*std_value,'r-')
-    xline(ave_value+2*std_value,'r-')
-    text(ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
-    text(ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
-    text(ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
-    xlabel('Angles (deg)');
-    title('Histogram of angles');
+    xline(axesHandle, ave_value,'g-');
+    xline(axesHandle, ave_value-2*std_value,'r-');
+    xline(axesHandle, ave_value+2*std_value,'r-');
+    text(axesHandle, ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
+    text(axesHandle, ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
+    text(axesHandle, ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
+    xlabel(axesHandle, 'Angles (deg)');
+    title(axesHandle, 'Histogram of angles');
 
-    subplot(2,3,3);
-    histogram(all_side_count,10);
+    axesHandle = subplot(2,3,3,'Parent',figHandle);
+    histogram(axesHandle, all_side_count,10);
     ave_value = mean(all_side_count,'omitnan');
     std_value = std(all_side_count,'omitnan');
-    xline(ave_value,'g-')
-    xline(ave_value-2*std_value,'r-')
-    xline(ave_value+2*std_value,'r-')
-    text(ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
-    text(ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
-    text(ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
-    xlabel('N vertices (count)');
-    title('Histogram of side count');
+    xline(axesHandle, ave_value,'g-');
+    xline(axesHandle, ave_value-2*std_value,'r-');
+    xline(axesHandle, ave_value+2*std_value,'r-');
+    text(axesHandle, ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
+    text(axesHandle, ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
+    text(axesHandle, ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
+    xlabel(axesHandle, 'N vertices (count)');
+    title(axesHandle, 'Histogram of side count');
 
-    subplot(2,3,4);
-    histogram(length_column_no_nan,20);
+    axesHandle = subplot(2,3,4,'Parent',figHandle);
+    histogram(axesHandle, length_column_no_nan,20);
     ave_value = average_side_length;
     std_value = std_side_length;
-    xline(ave_value,'g-')
-    xline(ave_value-2*std_value,'r-')
-    xline(ave_value+2*std_value,'r-')
-    text(ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
-    text(ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
-    text(ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
-    xlabel('Side Lengths');
-    title('Histogram of side length');
+    xline(axesHandle, ave_value,'g-');
+    xline(axesHandle, ave_value-2*std_value,'r-');
+    xline(axesHandle, ave_value+2*std_value,'r-');
+    text(axesHandle, ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
+    text(axesHandle, ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
+    text(axesHandle, ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
+    xlabel(axesHandle, 'Side Lengths');
+    title(axesHandle, 'Histogram of side length');
 
-    subplot(2,3,5);
-    histogram(all_max_radius,20);
+    axesHandle = subplot(2,3,5,'Parent',figHandle);
+    histogram(axesHandle, all_max_radius,20);
     ave_value = average_max_radius;
     std_value = std_max_radius;
-    xline(ave_value,'g-')
-    xline(ave_value-2*std_value,'r-')
-    xline(ave_value+2*std_value,'r-')
-    text(ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
-    text(ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
-    text(ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
-    xlabel('Max radius [m]');
-    title('Histogram of max radius'); 
+    xline(axesHandle, ave_value,'g-');
+    xline(axesHandle, ave_value-2*std_value,'r-');
+    xline(axesHandle, ave_value+2*std_value,'r-');
+    text(axesHandle, ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
+    text(axesHandle, ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
+    text(axesHandle, ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
+    xlabel(axesHandle, 'Max radius [m]');
+    title(axesHandle, 'Histogram of max radius');
 
-    subplot(2,3,6);
-    hold on;
-    plot(delta_y_range,ratio_overlaps,'k-');
-    xline(-average_max_radius,'g-')
-    xline(average_max_radius,'g-')
-    xline(-maxSimilarPathWidth/2,'r-')
-    xline(maxSimilarPathWidth/2,'r-')
-    text(-average_max_radius,0,'- Ave. Max radius','Rotation',90,'Color',[0 1 0]);
-    text(average_max_radius,0,'+ Ave. Max radius','Rotation',90,'Color',[0 1 0]);
-    text(-maxSimilarPathWidth/2,0,'-maxSimilarPathWidth/2,','Rotation',90,'Color',[1 0 0]);
-    text(maxSimilarPathWidth/2,0,'maxSimilarPathWidth/2,','Rotation',90,'Color',[1 0 0]);
-    xlabel('Range of deviation [m]');
-    title('% Similarity of polytopes hit versus range of deviation');
+    axesHandle = subplot(2,3,6,'Parent',figHandle);
+    hold(axesHandle,'on');
+    plot(axesHandle, delta_y_range,ratio_overlaps,'k-');
+    xline(axesHandle, -average_max_radius,'g-');
+    xline(axesHandle, average_max_radius,'g-');
+    xline(axesHandle, -maxSimilarPathWidth/2,'r-');
+    xline(axesHandle, maxSimilarPathWidth/2,'r-');
+    text(axesHandle, -average_max_radius,0,'- Ave. Max radius','Rotation',90,'Color',[0 1 0]);
+    text(axesHandle, average_max_radius,0,'+ Ave. Max radius','Rotation',90,'Color',[0 1 0]);
+    text(axesHandle, -maxSimilarPathWidth/2,0,'-maxSimilarPathWidth/2,','Rotation',90,'Color',[1 0 0]);
+    text(axesHandle, maxSimilarPathWidth/2,0,'maxSimilarPathWidth/2,','Rotation',90,'Color',[1 0 0]);
+    xlabel(axesHandle, 'Range of deviation [m]');
+    title(axesHandle, '% Similarity of polytopes hit versus range of deviation');
 
     if flag_do_debug
-        figure;
-        box on;
-        subplot(2,2,1);
-        histogram(all_radii);
+        radiiFigure = figure(debug_figNum+2);
+        clf(radiiFigure);
+        axesHandle = subplot(2,2,1,'Parent',radiiFigure);
+        histogram(axesHandle, all_radii);
+        box(axesHandle,'on');
         ave_value = mean(all_radii);
         std_value = std(all_radii);
-        xline(ave_value,'g-')
-        xline(ave_value-2*std_value,'r-')
-        xline(ave_value+2*std_value,'r-')
-        text(ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
-        text(ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
-        text(ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
-        title('Distribution of All Polytope Radii');
+        xline(axesHandle, ave_value,'g-');
+        xline(axesHandle, ave_value-2*std_value,'r-');
+        xline(axesHandle, ave_value+2*std_value,'r-');
+        text(axesHandle, ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
+        text(axesHandle, ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
+        text(axesHandle, ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
+        title(axesHandle, 'Distribution of All Polytope Radii');
 
-        subplot(2,2,2);
-        box on;
-        histogram(all_min_radius);
+        axesHandle = subplot(2,2,2,'Parent',radiiFigure);
+        histogram(axesHandle, all_min_radius);
+        box(axesHandle,'on');
         ave_value = mean(all_min_radius);
         std_value = std(all_min_radius);
-        xline(ave_value,'g-')
-        xline(ave_value-2*std_value,'r-')
-        xline(ave_value+2*std_value,'r-')
-        text(ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
-        text(ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
-        text(ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
-        title('Distribution of Min Polytope Radii');
+        xline(axesHandle, ave_value,'g-');
+        xline(axesHandle, ave_value-2*std_value,'r-');
+        xline(axesHandle, ave_value+2*std_value,'r-');
+        text(axesHandle, ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
+        text(axesHandle, ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
+        text(axesHandle, ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
+        title(axesHandle, 'Distribution of Min Polytope Radii');
 
-        subplot(2,2,3);
-        box on;
-        histogram(all_max_radius);
+        axesHandle = subplot(2,2,3,'Parent',radiiFigure);
+        histogram(axesHandle, all_max_radius);
+        box(axesHandle,'on');
         ave_value = mean(all_max_radius);
         std_value = std(all_max_radius);
-        xline(ave_value,'g-')
-        xline(ave_value-2*std_value,'r-')
-        xline(ave_value+2*std_value,'r-')
-        text(ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
-        text(ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
-        text(ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
-        title('Distribution of Max Polytope Radii');
+        xline(axesHandle, ave_value,'g-');
+        xline(axesHandle, ave_value-2*std_value,'r-');
+        xline(axesHandle, ave_value+2*std_value,'r-');
+        text(axesHandle, ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
+        text(axesHandle, ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
+        text(axesHandle, ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
+        title(axesHandle, 'Distribution of Max Polytope Radii');
 
-        subplot(2,2,4);
-        box on;
-        histogram(all_mean_radius);
+        axesHandle = subplot(2,2,4,'Parent',radiiFigure);
+        histogram(axesHandle, all_mean_radius);
+        box(axesHandle,'on');
         ave_value = mean(all_mean_radius);
         std_value = std(all_mean_radius);
-        xline(ave_value,'g-')
-        xline(ave_value-2*std_value,'r-')
-        xline(ave_value+2*std_value,'r-')
-        text(ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
-        text(ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
-        text(ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
-        title('Distribution of Mean Radius per Polytope');
+        xline(axesHandle, ave_value,'g-');
+        xline(axesHandle, ave_value-2*std_value,'r-');
+        xline(axesHandle, ave_value+2*std_value,'r-');
+        text(axesHandle, ave_value,0,'Mean','Rotation',90,'Color',[0 1 0]);
+        text(axesHandle, ave_value+2*std_value,0,'+2sigma','Rotation',90,'Color',[1 0 0]);
+        text(axesHandle, ave_value-2*std_value,0,'-2sigma','Rotation',90,'Color',[1 0 0]);
+        title(axesHandle, 'Distribution of Mean Radius per Polytope');
     end
 end
 
@@ -710,10 +759,9 @@ flag_do_debug = 0;
 fig_for_debug = 8456;  %#ok<NASGU>
 
 if flag_do_debug
-    figure(fig_for_debug);
-    clf
-    grid on;
-    hold on;
+    linesAxes = axes('Parent',clf(figure(fig_for_debug)));
+    grid(linesAxes,'on');
+    hold(linesAxes,'on');
 
     % Fill in the x and y data to plot the polytopes
     Nwalls = length(walls_start(:,1));
@@ -726,8 +774,8 @@ if flag_do_debug
     end
 
     % Plot polytopes
-    plot(polytope_plot_data_x,polytope_plot_data_y,'-','Linewidth',2)
-    title('Polytopes being analyzed for linear density statistics');
+    plot(linesAxes,polytope_plot_data_x,polytope_plot_data_y,'-','Linewidth',2)
+    title(linesAxes,'Polytopes being analyzed for linear density statistics');
 
 end
 
@@ -739,9 +787,8 @@ for ith_y = 1:length(y_search_range)
     line_crossing_hits(ith_y,1) = length(polytopes_hit(:,1));
 
     if flag_do_debug
-        figure(fig_for_debug);
-        yline(this_y,'r-');
-        text(AABB(3),this_y,sprintf('%.0d hits',line_crossing_hits(ith_y,1)));
+        yline(linesAxes,this_y,'r-');
+        text(linesAxes,AABB(3),this_y,sprintf('%.0d hits',line_crossing_hits(ith_y,1)));
     end
 end
 
@@ -812,8 +859,8 @@ original_polytopes_hit = fcn_INTERNAL_findPolysCrossedAtY(...
 original_num_hit = length(original_polytopes_hit);
 
 if flag_do_debug
-    figure(fig_for_debug);
-    yline(midpoint_y,...
+    midpointAxes = axes('Parent',figure(fig_for_debug));
+    yline(midpointAxes,midpoint_y,...
         'k-','Linewidth',3);
 end
 

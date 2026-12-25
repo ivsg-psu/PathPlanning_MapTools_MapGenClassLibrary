@@ -1,6 +1,5 @@
 function [verticesIncludingSelfIntersections, flag_wasIntersection] = ...
-    fcn_MapGen_polytopeFindSelfIntersections(vertices,...
-    varargin)
+    fcn_MapGen_polytopeFindSelfIntersections(vertices, figNum, options)
 % fcn_MapGen_polytopeFindSelfIntersections finds the points where the
 % vertices of a polytope create self-intersections, e.g. where the "walls"
 % of the polytope cross each other. The algorithm returns all the points
@@ -11,19 +10,20 @@ function [verticesIncludingSelfIntersections, flag_wasIntersection] = ...
 % FORMAT:
 % 
 %    [verticesIncludingSelfIntersections, flag_wasIntersection] = ...
-%    fcn_MapGen_polytopeFindSelfIntersections(vertices, (figNum))
+%    fcn_MapGen_polytopeFindSelfIntersections(vertices, (FigNum=figNum))
+%
+%     The older form, with figNum as the last input by position, still works.
+%     It is kept for existing code, and will be removed some day.
 %
 % INPUTS:
 %
 %     vertices: an Nx2 matrix of [x y] vertices
 %
-%    (OPTIONAL INPUTS)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%    figNum: a figure number to plot results. If set to -1, skips any
-%    input checking or debugging, no figures will be generated, and sets
-%    up code to maximize speed. As well, if given, this forces the
-%    variable types to be displayed as output and as well makes the input
-%    check process verbose.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -36,7 +36,6 @@ function [verticesIncludingSelfIntersections, flag_wasIntersection] = ...
 %   
 % DEPENDENCIES:
 % 
-%     fcn_DebugTools_checkInputsToFunctions
 %     fcn_Path_findSensorHitOnWall
 % 
 % EXAMPLES:
@@ -47,6 +46,7 @@ function [verticesIncludingSelfIntersections, flag_wasIntersection] = ...
 % This function was written on 2021_08_02 by S. Brennan
 % Questions or comments? sbrennan@psu.edu 
 %
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 % 
@@ -72,6 +72,13 @@ function [verticesIncludingSelfIntersections, flag_wasIntersection] = ...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The figure number can be given by name, FigNum=3; the older form still
+%   % works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Plots by handle; layout follows the IVSG function template v1.2
+% - The debugging plot uses a figure number that exists
 
 % TO-DO:
 % 
@@ -79,21 +86,35 @@ function [verticesIncludingSelfIntersections, flag_wasIntersection] = ...
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    vertices
+    figNum = []            % OLD positional 2nd input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:polytopeFindSelfIntersections:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 2; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -128,24 +149,22 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(1,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
-        % Check the vertices input, should have 2 columns
-        fcn_DebugTools_checkInputsToFunctions(vertices, '2column_of_numbers');
+        % Check the vertices input: at least 1 row and 2 columns of numbers, [x y]
+        if ~isnumeric(vertices) || ~ismatrix(vertices) || isempty(vertices) || size(vertices,2)~=2 || any(isnan(vertices),'all')
+            error('MapGen:polytopeFindSelfIntersections:badVertices', ...
+                'vertices must have at least 1 row and 2 columns of numbers, [x y], with no NaN.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -184,18 +203,19 @@ for ith_point = 1:length(start_vertices(:,1))
     midpoints = (wall_start+wall_end)/2; 
     
     if flag_do_debug
-        figure(fig_for_debug);
-        clf;
-        hold on;
-        grid on;
-        axis equal;
-        grid minor;
+        debugFigHandle = figure(debug_figNum);
+        clf(debugFigHandle);
+        debugAxes = axes('Parent',debugFigHandle);
+        hold(debugAxes,'on');
+        grid(debugAxes,'on');
+        axis(debugAxes,'equal');
+        grid(debugAxes,'minor');
         
         % Plot the vertices
-        plot(vertices(:,1),vertices(:,2),'r-');
+        plot(debugAxes,vertices(:,1),vertices(:,2),'r-');
         
         % Plot the sensor
-        plot(...
+        plot(debugAxes,...
             [sensor_vector_start(1,1) sensor_vector_end(1,1)],...
             [sensor_vector_start(1,2) sensor_vector_end(1,2)],...
             'g-');
@@ -203,12 +223,12 @@ for ith_point = 1:length(start_vertices(:,1))
         % Plot the walls, and number them
         Nwalls = length(wall_start(:,1));
         for ith_wall = 1:Nwalls
-            handle_plot = plot(...
+            handle_plot = plot(debugAxes,...
                 [wall_start(ith_wall,1) wall_end(ith_wall,1)],...
                 [wall_start(ith_wall,2) wall_end(ith_wall,2)],...
                 '.-','Linewidth',5);
             line_color = get(handle_plot,'Color');
-            handle_text = text(midpoints(ith_wall,1),midpoints(ith_wall,2),sprintf('%.0d',ith_wall));
+            handle_text = text(debugAxes,midpoints(ith_wall,1),midpoints(ith_wall,2),sprintf('%.0d',ith_wall));
             set(handle_text,'Color',line_color);
             set(handle_text,'Fontsize',20);
         end
@@ -264,17 +284,21 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if flag_do_plots
-    figure(figNum);
-    grid on
-    grid minor
-    hold on
-    axis equal
+    figHandle = figure(figNum);
+    axesHandle = get(figHandle,'CurrentAxes');
+    if isempty(axesHandle)
+        axesHandle = axes('Parent',figHandle);
+    end
+    grid(axesHandle,'on');
+    grid(axesHandle,'minor');
+    hold(axesHandle,'on');
+    axis(axesHandle,'equal');
     
     % Plot the vertices
-    plot(vertices(:,1),vertices(:,2),'r-');
+    plot(axesHandle,vertices(:,1),vertices(:,2),'r-');
     
     % Plot the verticesIncludingSelfIntersections
-    plot(verticesIncludingSelfIntersections(:,1),verticesIncludingSelfIntersections(:,2),'ko');
+    plot(axesHandle,verticesIncludingSelfIntersections(:,1),verticesIncludingSelfIntersections(:,2),'ko');
 
 end
 

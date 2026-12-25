@@ -1,7 +1,5 @@
-function [bounded_vertices] = ...
-    fcn_MapGen_verticesRemoveInfinite(...
-    all_vertices, seed_points, AABB, Nvertices_per_poly, varargin)
-
+function bounded_vertices = fcn_MapGen_verticesRemoveInfinite(...
+    all_vertices, seed_points, AABB, Nvertices_per_poly, figNum, options)
 % fcn_MapGen_verticesRemoveInfinite
 % removes infinite vertices created by Voronoi tiling steps
 %
@@ -9,7 +7,10 @@ function [bounded_vertices] = ...
 %
 %    [bounded_vertices] = ...
 %    fcn_MapGen_verticesRemoveInfinite(...
-%    all_vertices, seed_points, AABB, Nvertices_per_poly, (figNum))
+%    all_vertices, seed_points, AABB, Nvertices_per_poly, (FigNum=figNum))
+%
+%    The older form, with (figNum) by position, still works. It is kept for
+%    existing code, and will be removed some day.
 %
 % INPUTS:
 %
@@ -28,13 +29,11 @@ function [bounded_vertices] = ...
 %     Nvertices_per_poly: a constant specifying how many polytope
 %     verticies, maximum, are in each polytope.
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     figNum: a figure number to plot results. If set to -1, skips any
-%     input checking or debugging, no figures will be generated, and sets
-%     up code to maximize speed. As well, if given, this forces the
-%     variable types to be displayed as output and as well makes the input
-%     check process verbose.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -43,7 +42,6 @@ function [bounded_vertices] = ...
 %
 % DEPENDENCIES:
 %
-%     fcn_DebugTools_checkInputsToFunctions
 %     fcn_MapGen_AABBConvertToWalls
 %     fcn_MapGen_AABBisWithin
 %     fcn_MapGen_AABBsnapTo
@@ -55,6 +53,8 @@ function [bounded_vertices] = ...
 %
 % This function was written on 2021_07_17 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 %
 % REVISION HISTORY:
@@ -83,6 +83,12 @@ function [bounded_vertices] = ...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
+% - The debugging plot opens its own figure: its number had no value before
 
 % TO-DO:
 % 
@@ -90,21 +96,38 @@ function [bounded_vertices] = ...
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    all_vertices
+    seed_points
+    AABB
+    Nvertices_per_poly
+    figNum = []            % OLD positional 5th input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:verticesRemoveInfinite:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 5; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -119,7 +142,7 @@ end
 if flag_do_debug
     st = dbstack; %#ok<*UNRCH>
     fprintf(1,'STARTING function: %s, in file: %s\n',st(1).name,st(1).file);
-    debug_figNum = 999978; %#ok<NASGU>
+    debug_figNum = 999978;
 end
 
 
@@ -139,36 +162,43 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(4,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
-        % Check the all_vertices input, make sure it has 3 columns, and can be
-        % mixed NaN with numeric values
-        fcn_DebugTools_checkInputsToFunctions(all_vertices, '3column_of_mixed');
+        % Check the all_vertices input, make sure it has 3 columns. NaN is
+        % allowed, since it marks the unused rows
+        if ~isnumeric(all_vertices) || ~ismatrix(all_vertices) || size(all_vertices,2)~=3 || isempty(all_vertices)
+            error('MapGen:verticesRemoveInfinite:badAllVertices', ...
+                'all_vertices must be 1 or more rows of 3 numbers, [ID x y].');
+        end
 
         % Check the Nvertices_per_poly input, make sure it is 1x1
-        fcn_DebugTools_checkInputsToFunctions(Nvertices_per_poly, '1column_of_numbers',1);
+        if ~isnumeric(Nvertices_per_poly) || ~isscalar(Nvertices_per_poly) || isnan(Nvertices_per_poly)
+            error('MapGen:verticesRemoveInfinite:badNverticesPerPoly', ...
+                'Nvertices_per_poly must be one number, and not NaN.');
+        end
 
-        % Check the seed_points input, make sure it is Nx2
-        % type, with correct number of rows
-        fcn_DebugTools_checkInputsToFunctions(seed_points, '2column_of_numbers',...
-            round(length(all_vertices(:,1))/Nvertices_per_poly));
+        % Check the seed_points input, make sure it is Nx2, with one row
+        % for each polytope
+        Npolytopes = round(length(all_vertices(:,1))/Nvertices_per_poly);
+        if ~isnumeric(seed_points) || ~isequal(size(seed_points),[Npolytopes 2]) || any(isnan(seed_points),'all')
+            error('MapGen:verticesRemoveInfinite:badSeedPoints', ...
+                'seed_points must be %.0f rows (one for each polytope) of 2 numbers, [x y], with no NaN.', Npolytopes);
+        end
 
         % Check the AABB input, make sure it is 1x4
-        fcn_DebugTools_checkInputsToFunctions(AABB, '4column_of_numbers',1);
+        if ~isnumeric(AABB) || ~isequal(size(AABB),[1 4]) || any(isnan(AABB))
+            error('MapGen:verticesRemoveInfinite:badAABB', ...
+                'AABB must be 1 row of 4 numbers, [xmin ymin xmax ymax], with no NaN.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 %% Start of main code
@@ -190,20 +220,21 @@ walls = fcn_MapGen_AABBConvertToWalls(AABB, -1);
 
 
 if flag_do_debug
-    figure(fig_for_debug);
-    clf;
-    hold on;
-    
+    debugFigure = figure(debug_figNum);
+    clf(debugFigure);
+    debugAxes = axes('Parent',debugFigure);
+    hold(debugAxes,'on');
+
     scale = max(AABB,[],'all') - min(AABB,[],'all');
     new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
-    axis(new_axis);
+    axis(debugAxes,new_axis);
     
     
     % Plot the vertices
-    plot(all_vertices(:,2),all_vertices(:,3),'r.-');
+    plot(debugAxes,all_vertices(:,2),all_vertices(:,3),'r.-');
     
     % Plot the walls
-    plot(walls(:,1),walls(:,2),'k-');
+    plot(debugAxes,walls(:,1),walls(:,2),'k-');
 end
 
 
@@ -250,7 +281,7 @@ if any(isinf(all_vertices),'all') % Are there any infinite vertices
         % Plot the bad polytope?
         if flag_do_debug           
             % Plot the vertices
-            plot(this_poly(:,2),this_poly(:,3),'b.-');
+            plot(debugAxes,this_poly(:,2),this_poly(:,3),'b.-');
         end
         
         % Grab vertices out of this polytope, removing nan values
@@ -302,7 +333,7 @@ if any(isinf(all_vertices),'all') % Are there any infinite vertices
         
         if flag_do_debug
             % Plot the vertex_string
-            plot(vertex_string(:,1),vertex_string(:,2),'b.-');
+            plot(debugAxes,vertex_string(:,1),vertex_string(:,2),'b.-');
         end
                
         % Find the prior and next points relative to the bad index point
@@ -347,8 +378,8 @@ if any(isinf(all_vertices),'all') % Are there any infinite vertices
         
         if flag_do_debug
             % Plot the resulting_vertices
-            plot(new_prior(:,1),new_prior(:,2),'g.');
-            plot(new_next(1,1),new_next(1,2),'go');
+            plot(debugAxes,new_prior(:,1),new_prior(:,2),'g.');
+            plot(debugAxes,new_next(1,1),new_next(1,2),'go');
         end
         
         % Is the point is in a corner? If so, add an extra point for the
@@ -428,28 +459,29 @@ end
 
 
 if flag_do_plots
-    figure(figNum);
-    clf;
-    hold on;
-    grid on;
-    grid minor;
-    
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes('Parent',figHandle);
+    hold(axesHandle,'on');
+    grid(axesHandle,'on');
+    grid(axesHandle,'minor');
+
     scale = max(AABB,[],'all') - min(AABB,[],'all');
     new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
-    axis(new_axis);
-    
-    
+    axis(axesHandle,new_axis);
+
+
     % Plot the vertices
-    plot(all_vertices(:,2),all_vertices(:,3),'r.-','Linewidth',3);
-    
+    plot(axesHandle,all_vertices(:,2),all_vertices(:,3),'r.-','Linewidth',3);
+
     % Plot the walls
-    plot(walls(:,1),walls(:,2),'k-');
-    
+    plot(axesHandle,walls(:,1),walls(:,2),'k-');
+
     % Plot the seed_points
-    plot(seed_points(:,1),seed_points(:,2),'r.','Markersize',10);
-    
+    plot(axesHandle,seed_points(:,1),seed_points(:,2),'r.','Markersize',10);
+
     % Plot the cropped_vertices locations
-    plot(bounded_vertices(:,2),bounded_vertices(:,3),'g-','Linewidth',2);
+    plot(axesHandle,bounded_vertices(:,2),bounded_vertices(:,3),'g-','Linewidth',2);
     
 end % Ends the flag_do_plot if statement
 
@@ -504,15 +536,16 @@ end
 
 
 if flag_do_debug
-    figure(fig_for_debug);
-    clf;
-    hold on;
+    debugFigure = figure(fig_for_debug);
+    clf(debugFigure);
+    debugAxes = axes('Parent',debugFigure);
+    hold(debugAxes,'on');
     
     % Plot the current_seed
-    plot(current_seed(:,1),current_seed(:,2),'g.','Markersize',20);
-    plot(current_seed(:,1),current_seed(:,2),'b.','Markersize',10);
-    plot(test_point(:,1),test_point(:,2),'bo','Markersize',10);
-    plot(incoming_point(:,1),incoming_point(:,2),'bo','Markersize',5);
+    plot(debugAxes,current_seed(:,1),current_seed(:,2),'g.','Markersize',20);
+    plot(debugAxes,current_seed(:,1),current_seed(:,2),'b.','Markersize',10);
+    plot(debugAxes,test_point(:,1),test_point(:,2),'bo','Markersize',10);
+    plot(debugAxes,incoming_point(:,1),incoming_point(:,2),'bo','Markersize',5);
 
 end 
 
@@ -554,13 +587,12 @@ missing_neighbors_seed = seed_points(missing_neighbor,:);
 midpoint = (current_seed+missing_neighbors_seed)/2;
 
 if flag_do_debug
-    figure(fig_for_debug);
        
     % Plot the neighbors_prior_seeds
-    plot(missing_neighbors_seed(:,1),missing_neighbors_seed(:,2),'g.','Markersize',20);
+    plot(debugAxes,missing_neighbors_seed(:,1),missing_neighbors_seed(:,2),'g.','Markersize',20);
     
     % Plot the midpoint
-    plot(midpoint(:,1),midpoint(:,2),'k.','Markersize',10);
+    plot(debugAxes,midpoint(:,1),midpoint(:,2),'k.','Markersize',10);
 
 end
 
@@ -577,16 +609,15 @@ if length(sorted_points_for_vector(:,1))<2
     error('Insufficient points for a vector!');
 end
 if flag_do_debug
-    figure(fig_for_debug);
     
     % Plot the vote
-    plot(nominal_new_boundary_point(:,1),nominal_new_boundary_point(:,2),'mo','Markersize',10);
+    plot(debugAxes,nominal_new_boundary_point(:,1),nominal_new_boundary_point(:,2),'mo','Markersize',10);
 
     % Plot the tail of the vector small
-    plot(sorted_points_for_vector(1,1),sorted_points_for_vector(1,2),'k.','Markersize',20);
+    plot(debugAxes,sorted_points_for_vector(1,1),sorted_points_for_vector(1,2),'k.','Markersize',20);
     
     % Plot the head of the vector big
-    plot(sorted_points_for_vector(2,1),sorted_points_for_vector(2,2),'k.','Markersize',30);
+    plot(debugAxes,sorted_points_for_vector(2,1),sorted_points_for_vector(2,2),'k.','Markersize',30);
 
 end
 
@@ -598,7 +629,7 @@ new_point = fcn_MapGen_AABBsnapTo(AABB, sorted_points_for_vector, snap_type,-1);
 if flag_do_debug
     
     % Plot the new_point
-    plot(new_point(:,1),new_point(:,2),'k.','Markersize',40);
+    plot(debugAxes,new_point(:,1),new_point(:,2),'k.','Markersize',40);
 
 end
 

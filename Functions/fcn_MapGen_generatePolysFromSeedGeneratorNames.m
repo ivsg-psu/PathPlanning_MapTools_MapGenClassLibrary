@@ -1,4 +1,4 @@
-function [polytopes, eachGeneratorPolytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(seedGeneratorNames, seedGeneratorRanges, varargin)
+function [polytopes, eachGeneratorPolytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(seedGeneratorNames, seedGeneratorRanges, AABBs, mapStretch, figNum, options)
 % fcn_MapGen_generatePolysFromSeedGeneratorNames generates a map fully covered by polytope
 % obstacles that are tiled via Voronoi tilings. The tilings are specified
 % by one or more sets of seed points. Each seed point set can be specified
@@ -7,12 +7,16 @@ function [polytopes, eachGeneratorPolytopes] = fcn_MapGen_generatePolysFromSeedG
 %
 %     FORMAT:
 %
-%     [polytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
-%       seedGeneratorNames,...  % string or cellArrayOf_strings with the name of the seed generator to use
-%       seedGeneratorRanges,... % vector or cellArrayOf_vectors with the range of points from generator to use
-%       (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
-%       (mapStretch),...        % vector or cellArrayOf_vectors to specify how to stretch X and Y axis
-%       (figNum));
+%     [polytopes, eachGeneratorPolytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
+%       seedGeneratorNames,...     % string or cellArrayOf_strings with the name of the seed generator to use
+%       seedGeneratorRanges,...    % vector or cellArrayOf_vectors with the range of points from generator to use
+%       (AABBs=AABBs),...          % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
+%       (MapStretch=mapStretch),...% vector or cellArrayOf_vectors to specify how to stretch X and Y axis
+%       (FigNum=figNum));
+%
+%     The older form, with the optional inputs by position (AABBs,
+%     mapStretch, figNum), still works. It is kept for existing code, and
+%     will be removed some day.
 %
 %     INPUTS:
 %
@@ -40,23 +44,21 @@ function [polytopes, eachGeneratorPolytopes] = fcn_MapGen_generatePolysFromSeedG
 %     methods above. The number of points is high-low. See the examples.
 %     Defaults are listed above.
 %
-%     (OPTIONAL INPUTS)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     AABB: a vector or cell array of vectors specifying the axis-aligned
+%     AABBs: a vector or cell array of vectors specifying the axis-aligned
 %     bounding box, defining the low and high range each seed pointr
 %     generation. Each AABB is defined as: [xlow ylow xhigh yhigh].
 %     Defaults are [0 0 1 1]
 %
-%     mapStretch: a vector or cell array of vectors specifying the [x,y]
+%     MapStretch: a vector or cell array of vectors specifying the [x,y]
 %     scaling factor to allow the values from the combined set to be scaled
 %     to fit maps shapes other than square. Default is a unit mapStretch:
 %     [1 1]
 %
-%     figNum: a figure number to plot results. If set to -1, skips any
-%     input checking or debugging, no figures will be generated, and sets
-%     up code to maximize speed. As well, if given, this forces the
-%     variable types to be displayed as output and as well makes the input
-%     check process verbose. Default is not to plot.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 %     OUTPUTS:
 %
@@ -66,9 +68,10 @@ function [polytopes, eachGeneratorPolytopes] = fcn_MapGen_generatePolysFromSeedG
 %
 %     DEPENDENCIES:
 %
-%     fcn_DebugTools_checkInputsToFunctions
-%     fcn_MapGen_polytopeCentroidAndArea
+%     fcn_MapGen_generatePolysFromTiling
 %     fcn_MapGen_plotPolytopes
+%     MATLAB's Statistics and Machine Learning Toolbox, for 'haltonset',
+%     'sobolset', 'lhsdesign' and 'latin'
 %
 % EXAMPLES:
 %
@@ -77,6 +80,8 @@ function [polytopes, eachGeneratorPolytopes] = fcn_MapGen_generatePolysFromSeedG
 %
 % This function was written on 2021_07_08 by S. Brennan
 % Questions or comments? sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 % 
@@ -100,6 +105,16 @@ function [polytopes, eachGeneratorPolytopes] = fcn_MapGen_generatePolysFromSeedG
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, such as FigNum=3; the older form, by
+%   % position, still works
+% - Checks its inputs with MATLAB's own functions, not with DebugTools
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The boxes and the stretches can be left out for a cell array of names
+%   % too, as the header says (B023)
 
 % TO-DO:
 % 
@@ -107,21 +122,54 @@ function [polytopes, eachGeneratorPolytopes] = fcn_MapGen_generatePolysFromSeedG
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below. The
+% names of the generators are a required input, so they are always read by
+% position, never as the name of an option.
+arguments
+    seedGeneratorNames
+    seedGeneratorRanges
+    AABBs = []                % OLD positional 3rd input, kept for existing callers
+    mapStretch = []           % OLD positional 4th input
+    figNum = []               % OLD positional 5th input
+    options.AABBs = []        % Box for each generator; [] for [0 0 1 1]
+    options.MapStretch = []   % Stretch in x and y for each generator; [] for [1 1]
+    options.FigNum = []       % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant. An empty one counts as not given.
+if isempty(AABBs)
+    AABBs = options.AABBs;
+elseif ~isempty(options.AABBs)
+    error('MapGen:generatePolysFromSeedGeneratorNames:bothForms', ...
+        'The boxes were given twice, by position and as AABBs=... Give them once, as AABBs=...');
+end
+if isempty(mapStretch)
+    mapStretch = options.MapStretch;
+elseif ~isempty(options.MapStretch)
+    error('MapGen:generatePolysFromSeedGeneratorNames:bothForms', ...
+        'The stretch was given twice, by position and as MapStretch=... Give it once, as MapStretch=...');
+end
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:generatePolysFromSeedGeneratorNames:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 5; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -156,78 +204,41 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(2,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
         % Check the seedGeneratorNames input
-        assert(iscell(seedGeneratorNames) || isstring(seedGeneratorNames) || ischar(seedGeneratorNames));
-
-        % Check the seedGeneratorNames input
-        assert(iscell(seedGeneratorRanges) || isnumeric(seedGeneratorRanges));
-        if iscell(seedGeneratorNames)
-            assert(iscell(seedGeneratorRanges))
-            assert(length(seedGeneratorRanges) == length(seedGeneratorNames))
-        end
-        if isstring(seedGeneratorNames) || ischar(seedGeneratorNames)
-            assert(isnumeric(seedGeneratorRanges))
+        if ~iscell(seedGeneratorNames) && ~isstring(seedGeneratorNames) && ~ischar(seedGeneratorNames)
+            error('MapGen:generatePolysFromSeedGeneratorNames:badSeedGeneratorNames', ...
+                'seedGeneratorNames must be text, such as ''haltonset'', or a cell array of texts.');
         end
 
-
-    end
-end
-
-% check variable argument AABBs
-AABBs = []; % use default AABBs
-if 3 <= nargin
-    temp = varargin{1};
-    if ~isempty(temp)
-        AABBs = temp;
-        if flag_check_inputs
-            % Check the AABBs input
-            assert(iscell(AABBs) || isnumeric(AABBs));
-            if iscell(seedGeneratorNames)
-                assert(iscell(AABBs))
-                assert(length(AABBs) == length(seedGeneratorNames))
-            end
-            if isstring(seedGeneratorNames) || ischar(seedGeneratorNames)
-                assert(isnumeric(AABBs))
-            end
+        % The other inputs must fit the names: numbers for one name given
+        % as text, or a cell array with one entry for each name
+        if ~fcn_INTERNAL_fitsNames(seedGeneratorNames, seedGeneratorRanges)
+            error('MapGen:generatePolysFromSeedGeneratorNames:badSeedGeneratorRanges', ...
+                'seedGeneratorRanges must be numbers, [low high], if seedGeneratorNames is text, or a cell array with one entry for each name.');
         end
-    end
-end
-
-% check variable argument mapStretch
-mapStretch = []; % use default mapStretch
-if 4 <= nargin
-    temp = varargin{2};
-    if ~isempty(temp)
-        mapStretch = temp;
-        if flag_check_inputs
-            % Check the mapStretch input
-            assert(iscell(mapStretch) || isnumeric(mapStretch));
-            if iscell(seedGeneratorNames)
-                assert(iscell(mapStretch))
-                assert(length(mapStretch) == length(seedGeneratorNames))
-            end
-            if isstring(seedGeneratorNames) || ischar(seedGeneratorNames)
-                assert(isnumeric(mapStretch))
-            end
+        if ~isempty(AABBs) && ~fcn_INTERNAL_fitsNames(seedGeneratorNames, AABBs)
+            error('MapGen:generatePolysFromSeedGeneratorNames:badAABBs', ...
+                'AABBs must be numbers, [xmin ymin xmax ymax], if seedGeneratorNames is text, or a cell array with one entry for each name.');
         end
+        if ~isempty(mapStretch) && ~fcn_INTERNAL_fitsNames(seedGeneratorNames, mapStretch)
+            error('MapGen:generatePolysFromSeedGeneratorNames:badMapStretch', ...
+                'MapStretch must be numbers, [x y], if seedGeneratorNames is text, or a cell array with one entry for each name.');
+        end
+
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 
+%% Start of main code
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %   __  __       _
 %  |  \/  |     (_)
@@ -249,6 +260,15 @@ if ~iscell(seedGeneratorNames)
 end
 
 Ngenerators = length(seedGeneratorNames);
+
+% If the boxes or the stretches were not given, every generator gets an
+% empty one, which is filled with its default in the loop below
+if isempty(AABBs)
+    AABBs = cell(1,Ngenerators);
+end
+if isempty(mapStretch)
+    mapStretch = cell(1,Ngenerators);
+end
 
 % Fill in starting values
 eachGeneratorSeedPoints = cell(Ngenerators,1);
@@ -308,8 +328,12 @@ end
 
 if flag_do_plots
 
-    figure(figNum);
-    hold on
+    figHandle = figure(figNum);
+    axesHandle = figHandle.CurrentAxes;
+    if isempty(axesHandle)
+        axesHandle = axes('Parent',figHandle);
+    end
+    hold(axesHandle,'on');
 
     % plot the polytopes
     % fcn_MapGen_OLD_plotPolytopes(polytopes,figNum,'b',2);
@@ -326,7 +350,7 @@ if flag_do_plots
     for ith_generator = 1:Ngenerators
         % Plot the seed points
         moved_seed_points = eachGeneratorSeedPoints{ith_generator}.*totalMapStretch;
-        h_plot = plot(moved_seed_points(:,1),moved_seed_points(:,2),'.','Markersize',10,'DisplayName',sprintf('Seed points %.0f',ith_generator));
+        h_plot = plot(axesHandle,moved_seed_points(:,1),moved_seed_points(:,2),'.','Markersize',10,'DisplayName',sprintf('Seed points %.0f',ith_generator));
         colorEachGenerator(ith_generator,:) = get(h_plot,'Color');
 
         % Plot the polys for each generator?
@@ -348,12 +372,12 @@ if flag_do_plots
             for ith_poly = 1:NpolysThisGenerator
                 temp(ith_poly,:) = eachGeneratorPolytopes{ith_generator,1}(ith_poly).mean;
             end
-            plot(temp(:,1),temp(:,2),'o','Markersize',3,'Color',colorEachGenerator(ith_generator,:),'DisplayName',sprintf('Means %.0f',ith_generator))
+            plot(axesHandle,temp(:,1),temp(:,2),'o','Markersize',3,'Color',colorEachGenerator(ith_generator,:),'DisplayName',sprintf('Means %.0f',ith_generator))
         end
 
     end
 
-    legend('Interpreter','none');
+    legend(axesHandle,'Interpreter','none');
 
 end
 
@@ -376,6 +400,17 @@ end % Ends the function
 %
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
+
+%% fcn_INTERNAL_fitsNames
+function flagFits = fcn_INTERNAL_fitsNames(seedGeneratorNames, inputValue)
+% Is this input of the kind that the names ask for? For one name, given as
+% text: numbers. For a cell array of names: a cell array just as long.
+if iscell(seedGeneratorNames)
+    flagFits = iscell(inputValue) && length(inputValue)==length(seedGeneratorNames);
+else
+    flagFits = isnumeric(inputValue);
+end
+end % Ends fcn_INTERNAL_fitsNames
 
 %% fcn_INTERNAL_generateSetPoints
 function seedPoints = fcn_INTERNAL_generateSetPoints(name, set_range, AABB)

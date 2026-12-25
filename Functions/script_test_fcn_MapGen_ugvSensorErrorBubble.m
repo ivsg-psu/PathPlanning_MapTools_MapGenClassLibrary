@@ -1,7 +1,7 @@
 % script_test_fcn_MapGen_ugvSensorErrorBubble.m
 % tests fcn_MapGen_ugvSensorErrorBubble.m
 %
-% IVSG template: test script v1.1 (2026-12-10)
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -11,6 +11,11 @@
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Added TEST cases 20003 to 20005: the bubble depends on the distance
 %   % and direction of each corner from the sensor (B013)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases: the older form, both forms at once, and inputs that
+%   % are not allowed
 
 % TO-DO:
 %
@@ -50,7 +55,7 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: Error bubbles around a field of obstacles');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % A field of obstacles from Halton points 1 to 100, stretched to 200 m by
 % 200 m, keeping only those inside, and shrunk to leave 2 m gaps
@@ -75,8 +80,8 @@ bubbleResolution = 5;  % points around each vertex (4 to 6 suggested)
 %   shrunkPolytopes  - the obstacles, made above
 %   headingAngle     - the robot's heading [deg]
 %   bubbleResolution - points around each vertex
-%   figNum           - a figure to open (the function draws nothing)
-err = fcn_MapGen_ugvSensorErrorBubble(shrunkPolytopes, headingAngle, bubbleResolution, figNum);
+%   FigNum           - a figure to open (the function draws nothing)
+err = fcn_MapGen_ugvSensorErrorBubble(shrunkPolytopes, headingAngle, bubbleResolution, FigNum=figNum);
 
 % For automatic testing only: make sure the figure opened up
 assert(~isempty(findall(groot,'Type','figure','Number',figNum)));
@@ -88,7 +93,7 @@ for ith_poly = 1:length(err)
     plot(axesHandle, err(ith_poly).circ_x(err(ith_poly).bubble), err(ith_poly).circ_y(err(ith_poly).bubble), 'r-');
 end
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % For automatic testing only: check the results
 % Check variable types
@@ -217,6 +222,72 @@ fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
 
 err = fcn_MapGen_ugvSensorErrorBubble(fcn_INTERNAL_makeSquares([0 0], 1), 0, 5, []);
 assert(all(isfinite([err.x err.y err.circ_x err.circ_y])));
+
+
+%% TEST case: the older form, with the options by position, gives the same
+figNum = 20006;
+titleString = sprintf('TEST case: the older form, with the options by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+polytopes = fcn_INTERNAL_makeSquares([10 10; 13 10], 1);
+clear byName byNameFast byPosition byPositionFast
+rng(1); % the same random numbers for each call
+[byName{1:1}] = fcn_MapGen_ugvSensorErrorBubble(polytopes, 30, 5, FigNum=figNum);
+assert(isgraphics(figHandle));
+rng(1);
+[byPosition{1:1}] = fcn_MapGen_ugvSensorErrorBubble(polytopes, 30, 5, figNum);
+rng(1);
+[byNameFast{1:1}] = fcn_MapGen_ugvSensorErrorBubble(polytopes, 30, 5, FigNum=-1);
+rng(1);
+[byPositionFast{1:1}] = fcn_MapGen_ugvSensorErrorBubble(polytopes, 30, 5, -1);
+assert(isequaln(byPosition,byName));
+assert(isequaln(byNameFast,byName));
+assert(isequaln(byPositionFast,byName));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20007;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+polytopes = fcn_INTERNAL_makeSquares([10 10; 13 10], 1);
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_ugvSensorErrorBubble(polytopes, 30, 5, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:ugvSensorErrorBubble:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20008;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytopes = fcn_INTERNAL_makeSquares([10 10; 13 10], 1);
+badCalls = {
+    {5, 30, 5}, 'badPolytopes'; % not a structure
+    {rmfield(polytopes,'area'), 30, 5}, 'badPolytopes'; % no areas
+    {polytopes, [0 1], 5}, 'badHeadingAngle'; % two headings
+    {polytopes, NaN, 5}, 'badHeadingAngle'; % a NaN
+    {polytopes, 30, []}, 'badBubbleResolution'; % no resolution
+    };
+for ith_case = 1:size(badCalls,1)
+    errorID = '';
+    try
+        fcn_MapGen_ugvSensorErrorBubble(badCalls{ith_case,1}{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:ugvSensorErrorBubble:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
 
 
 %% Fast Mode Tests

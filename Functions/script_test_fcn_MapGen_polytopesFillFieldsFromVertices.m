@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_polytopesFillFieldsFromVertices
 % Tests: fcn_MapGen_polytopesFillFieldsFromVertices
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -23,6 +25,12 @@
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Added TEST cases 20003 to 20005: corners listed clockwise, and a single
 %   % repeated point (B016)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with options by name
+% - Added TEST cases 20006 to 20009: the older form, both forms at once, and
+%   % inputs that are refused
+% - Checks each case's own figure, not gcf
 
 % TO-DO:
 % 
@@ -55,18 +63,19 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: basic demo');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 clear polytopes
 polytopes(1).vertices = [0 0; 4 2; 2 4; 0 0];
 
-is_nonconvex = 0;
+% The call, exactly as you would type it:
+%   polytopes - the polytopes, defined above, with only their corners
+%   FigNum    - the figure to plot into (omit it for no plot)
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, FigNum=figNum);
 
-% Call the function
-polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, (is_nonconvex), (figNum));
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
-sgtitle(titleString, 'Interpreter','none');
-
+% For automatic testing only: check the results
 % Check variable types
 assert(isstruct(polytopes));
 assert(isfield(polytopes,'vertices'));
@@ -94,26 +103,27 @@ assert(isequal(polytopes.mean,[2,2]));
 assert(isequal(polytopes.area,6));
 assert(isequal(round(polytopes.max_radius,4),2.8284));
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+% Make sure plot opened up: this case's figure has axes in it
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% DEMO case: two sets of vertices
 figNum = 10002;
 titleString = sprintf('DEMO case: two sets of vertices');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 clear polytopes
 polytopes(1).vertices = [0 0; 4 2; 2 4; 0 0];
 polytopes(2).vertices = [10 10; 14 21; 12 41; 10 10];
 
-is_nonconvex = 0;
+% The call, exactly as you would type it:
+%   IsNonconvex - 0 means that no polytope has an inward corner (this is
+%                 also the default)
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, IsNonconvex=0, FigNum=figNum);
 
-% Call the function
-polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, (is_nonconvex), (figNum));
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
-sgtitle(titleString, 'Interpreter','none');
-
+% For automatic testing only: check the results
 % Check variable types
 assert(isstruct(polytopes));
 assert(isfield(polytopes,'vertices'));
@@ -141,8 +151,8 @@ assert(isequal(polytopes(1).mean,[2,2]));
 assert(isequal(polytopes(1).area,6));
 assert(isequal(round(polytopes(1).max_radius,4),2.8284));
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+% Make sure plot opened up: this case's figure has axes in it
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% DEMO case: the same random costs each time, using CostSeed
 figNum = 10003;
@@ -154,12 +164,11 @@ clear polytopes
 polytopes(1).vertices = [0 0; 4 2; 2 4; 0 0];
 polytopes(2).vertices = [10 10; 14 21; 12 41; 10 10];
 
-is_nonconvex = 0; % 0 means that all the polytopes are convex
 costSeed = 5;     % any whole number, 0 or larger: the same number gives the same costs
 
 % Call the function twice
-firstPolytopes  = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, (is_nonconvex), (figNum), 'CostSeed', costSeed);
-secondPolytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, (is_nonconvex), (figNum), 'CostSeed', costSeed);
+firstPolytopes  = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, CostSeed=costSeed, FigNum=figNum);
+secondPolytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, CostSeed=costSeed, FigNum=figNum);
 
 sgtitle(figHandle, titleString, 'Interpreter','none');
 
@@ -286,6 +295,105 @@ assert(isequal(result.area,0));
 assert(isequal(result.xv,[2 2 2]));
 assert(isequal(result.yv,[3 3 3]));
 
+%% TEST case: the older form, by position, gives the same
+figNum = 20006;
+titleString = sprintf('TEST case: the older form, by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+clear polytopes
+polytopes(1).vertices = [0 0; 4 2; 2 4; 0 0];
+polytopes(2).vertices = [10 10; 14 10; 14 11; 11 11; 11 13; 10 13; 10 10]; % with an inward corner
+
+byName = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, IsNonconvex=1, CostSeed=5, FigNum=figNum);
+NlinesByName = numel(findobj(figHandle,'Type','line'));
+limitsByName = axis(figHandle.CurrentAxes);
+clf(figHandle);
+byPosition = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 1, figNum, 'CostSeed', 5);
+assert(isequal(byName,byPosition));
+assert(isequal(NlinesByName,2)); % the outlines, and the centers
+assert(isequal(numel(findobj(figHandle,'Type','line')),NlinesByName));
+assert(isequal(axis(figHandle.CurrentAxes),limitsByName));
+
+% Without a plot, and in fast mode
+assert(isequal(byName,fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 1, 'CostSeed', 5)));
+assert(isequal(byName,fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 1, -1, 'CostSeed', 5)));
+assert(isequal(byName,fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, IsNonconvex=1, CostSeed=5, FigNum=-1)));
+
+%% TEST case: an option given both ways is an error
+figNum = 20007;
+titleString = sprintf('TEST case: an option given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+polytope = struct('vertices',[0 0; 4 2; 2 4; 0 0]);
+bothWays = {{0, 'IsNonconvex',0}; {0, -1, 'FigNum',-1}; {[], figNum, 'FigNum',figNum}; {1, -1, 'IsNonconvex',1}};
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopesFillFieldsFromVertices(polytope, bothWays{ith_case}{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopesFillFieldsFromVertices:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20008;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+% Polytopes without corners
+badPolytopes = {[]; 5; 'text'; struct('xv',[0 1])};
+for ith_case = 1:size(badPolytopes,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopesFillFieldsFromVertices(badPolytopes{ith_case}, FigNum=figNum);
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopesFillFieldsFromVertices:badPolytopes'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Cost seeds that are not one whole number from 0 to 2^32-1
+polytope = struct('vertices',[0 0; 4 2; 2 4; 0 0]);
+badSeeds = {-1; 1.5; [1 2]; NaN; Inf; 2^32; 'a'; {1}; true};
+for ith_case = 1:size(badSeeds,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopesFillFieldsFromVertices(polytope, CostSeed=badSeeds{ith_case}, FigNum=figNum);
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopesFillFieldsFromVertices:badCostSeed'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: an inward corner is an error, unless IsNonconvex is 1
+figNum = 20009;
+titleString = sprintf('TEST case: an inward corner is an error, unless IsNonconvex is 1');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+lShape = struct('vertices',[0 0; 4 0; 4 1; 1 1; 1 3; 0 3; 0 0]);
+result = fcn_MapGen_polytopesFillFieldsFromVertices(lShape, IsNonconvex=1);
+assert(abs(result.area-6)<1e-12);
+
+errorMessage = '';
+try
+    evalc('fcn_MapGen_polytopesFillFieldsFromVertices(lShape);'); % evalc hides the printed corners
+catch ME
+    errorMessage = ME.message;
+end
+assert(contains(errorMessage,'counter-clockwise'));
+
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -313,10 +421,8 @@ figure(figNum); close(figNum);
 clear polytopes
 polytopes(1).vertices = [0 0; 4 2; 2 4; 0 0];
 
-is_nonconvex = 0;
-
 % Call the function
-polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, (is_nonconvex), ([]));
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, FigNum=[]);
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -358,10 +464,8 @@ figure(figNum); close(figNum);
 clear polytopes
 polytopes(1).vertices = [0 0; 4 2; 2 4; 0 0];
 
-is_nonconvex = 0;
-
 % Call the function
-polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, (is_nonconvex), (-1));
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, FigNum=-1);
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -412,7 +516,7 @@ Niterations = 100;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, (is_nonconvex), ([]));
+    polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, IsNonconvex=is_nonconvex, FigNum=[]);
 end
 slow_method = toc;
 
@@ -420,7 +524,7 @@ slow_method = toc;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, (is_nonconvex), (-1));
+    polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, IsNonconvex=is_nonconvex, FigNum=-1);
 end
 fast_method = toc;
 
@@ -465,7 +569,9 @@ assert(~any(figHandles==figNum));
 
 %% Fail conditions
 if 1==0
-    %
+
+    %% Fails because the structure has no corners
+    fcn_MapGen_polytopesFillFieldsFromVertices(struct('xv',[0 1]));
 
 end
 
@@ -482,20 +588,3 @@ end
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
-
-% %% fcn_INTERNAL_loadExampleData
-% function [seed_points, V, C] = fcn_INTERNAL_loadExampleData
-%
-%
-% % pull halton set
-% halton_points = haltonset(2);
-% points_scrambled = scramble(halton_points,'RR2'); % scramble values
-%
-% % pick values from halton set
-% Halton_range = [1801 1901];
-% low_pt = Halton_range(1,1);
-% high_pt = Halton_range(1,2);
-% seed_points = points_scrambled(low_pt:high_pt,:);
-% [V,C] = voronoin(seed_points);
-% % V = V.*stretch;
-% end % Ends fcn_INTERNAL_loadExampleData

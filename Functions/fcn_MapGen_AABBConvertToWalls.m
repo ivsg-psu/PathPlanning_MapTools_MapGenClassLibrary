@@ -1,48 +1,46 @@
-function [walls] = ...
-    fcn_MapGen_AABBConvertToWalls(...
-    AABB,varargin)
-
+function walls = fcn_MapGen_AABBConvertToWalls(AABB, figNum, options)
 % fcn_MapGen_AABBConvertToWalls
-% converts axis-aligned bounding boxes into equivalent enclosing walls
-% 
+% Converts an axis-aligned bounding box into the equivalent enclosing walls
+%
 % FORMAT:
-% 
-%    [walls] = ...
-%    fcn_MapGen_AABBConvertToWalls(...
-%    AABB,(figNum))
-% 
+%
+%       walls = fcn_MapGen_AABBConvertToWalls(AABB, (FigNum=figNum))
+%
+%      The older form, fcn_MapGen_AABBConvertToWalls(AABB, (figNum)), still
+%      works. It is kept for existing code, and will be removed some day.
+%
 % INPUTS:
-% 
-%     AABB: the axis-aligned bounding box, in format of 
-%     [xmin ymin xmax ymax], wherein the resulting polytopes must be
-%     bounded.
 %
-%     (optional inputs)
+%      AABB: the axis-aligned bounding box, in format of
+%      [xmin ymin xmax ymax]
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
-% 
-% 
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
+%
+%      FigNum: a figure number to plot results. Default is [] (no figure).
+%      If set to -1, skips any input checking or debugging, no figures will
+%      be generated, and sets up code to maximize speed.
+%
 % OUTPUTS:
-% 
-%     walls: the resulting vertices of the walls in [x y] format. Note that
-%     the walls enclose, so the last vertices will be the same as the
-%     first.
-% 
+%
+%      walls: the corners of the walls, a 5x2 list in [x y] format. The
+%      walls enclose the box, so the last corner is the same as the first.
+%
 % DEPENDENCIES:
-% 
-%     fcn_DebugTools_checkInputsToFunctions
-% 
+%
+%      (none outside base MATLAB)
+%
 % EXAMPLES:
-% 
-% See the script: script_test_fcn_MapGen_AABBConvertToWalls
-% for a full test suite.
-% 
+%
+%       % The walls of a box that is 1 wide and 1 tall
+%       walls = fcn_MapGen_AABBConvertToWalls([0 0 1 1]);
+%
+%       See the script:
+%       script_test_fcn_MapGen_AABBConvertToWalls for a full test suite.
+%
 % This function was written on 2021_07_11 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 % 
@@ -61,28 +59,47 @@ function [walls] = ...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its input with MATLAB's own functions, so no library is needed
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
 
 % TO-DO:
-% 
+%
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    AABB
+    figNum = []            % OLD positional 2nd input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:AABBConvertToWalls:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 2; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -117,24 +134,24 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(1,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
-        % Check the AABB input, vector 4 columns with 1 row
-        fcn_DebugTools_checkInputsToFunctions(AABB, '4column_of_numbers',1);
+        % Check the AABB input: 1 row of 4 numbers. Inf is allowed, for a
+        % box without a limit on that side. The order of the numbers is not
+        % checked, as before.
+        if ~isnumeric(AABB) || ~isequal(size(AABB),[1 4]) || any(isnan(AABB))
+            error('MapGen:AABBConvertToWalls:badAABB', ...
+                'AABB must be 1 row of 4 numbers, [xmin ymin xmax ymax], with no NaN.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 
@@ -149,8 +166,6 @@ end
 %
 %See: http://patorjk.com/software/taag/#p=display&f=Big&t=Main
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
-% Goes through the vertices and removes infinite values by inserting
-% points prior, and after the infinite one that "close" the polytope.
 % Convert axis-aligned bounding box to wall format
 walls = [...
     AABB(1,1) AABB(1,2); ...
@@ -171,23 +186,21 @@ walls = [...
 %                            __/ |
 %                           |___/
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+if flag_do_plots
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes('Parent',figHandle);
+    hold(axesHandle,'on');
+    grid(axesHandle,'on');
+    grid(axesHandle,'minor');
 
-
-
-if flag_do_plots    
-    figure(figNum);
-    clf;
-    hold on;
-    grid on;
-    grid minor;
-    
     scale = max(AABB,[],'all') - min(AABB,[],'all');
     new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
-    axis(new_axis);
-    
+    axis(axesHandle,new_axis);
+
     % Plot the walls
-    plot(walls(:,1),walls(:,2),'b-');
-        
+    plot(axesHandle,walls(:,1),walls(:,2),'b-');
+
 end % Ends the flag_do_plot if statement
 
 if flag_do_debug

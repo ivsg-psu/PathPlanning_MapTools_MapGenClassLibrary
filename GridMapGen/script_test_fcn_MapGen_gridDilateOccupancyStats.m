@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_gridDilateOccupancyStats
 % Tests: fcn_MapGen_gridDilateOccupancyStats
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 %
 % REVISION HISTORY:
@@ -10,6 +12,16 @@
 % -- imported into MapGen library with updates to formatting
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % -- renamed, with the function it tests (W009)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The DEMO cases show the new form of the call, with options by name
+% - Added TEST cases: the older form gives the same, both forms at once are
+%   % an error, and which inputs are refused
+% - Each plotting case checks its own figure, not gcf
+
+% TO-DO:
+%
+% (none)
 
 %% Set up the workspace
 close all
@@ -33,17 +45,19 @@ close all;
 fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 
 %% DEMO case: random 100x100 matrix
-fig_num = 10001;
+figNum = 10001;
 titleString = sprintf('DEMO case: random 100x100 matrix');
-fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
-figure(fig_num); clf;
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
 
 occupancyMatrix = rand(100,100)*2;
      
-% Call the function
-percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix,(fig_num));
+% The call, exactly as you would type it:
+%   occupancyMatrix - the map: 1 or larger where occupied
+%   FigNum          - the figure to plot into (omit it for no plot)
+percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(percentOccupied));
@@ -55,7 +69,7 @@ assert(isequal(size(percentOccupied),[1 1]));
 assert(percentOccupied>=0 && percentOccupied<=1);
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),fig_num));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -77,17 +91,17 @@ close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 
 %% TEST case: 10x10 matrix, exactly 50% occupied
-fig_num = 20001;
+figNum = 20001;
 titleString = sprintf('TEST case: 10x10 matrix, exactly 50%% occupied');
-fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
-figure(fig_num); clf;
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
 
 occupancyMatrix = [zeros(10,5) ones(10,5)];
 
 % Call the function
-percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix,(fig_num));
+percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix,(figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(percentOccupied));
@@ -99,20 +113,20 @@ assert(isequal(size(percentOccupied),[1 1]));
 assert(isequal(round(percentOccupied,6),0.5));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),fig_num));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: 10x20 matrix, exactly 10% occupied
-fig_num = 20002;
+figNum = 20002;
 titleString = sprintf('TEST case: 10x20 matrix, exactly 10%% occupied');
-fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
-figure(fig_num); clf;
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
 
 occupancyMatrix = [zeros(10,18) ones(10,2)];
 
 % Call the function
-percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix,(fig_num));
+percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix,(figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(percentOccupied));
@@ -124,8 +138,43 @@ assert(isequal(size(percentOccupied),[1 1]));
 assert(isequal(round(percentOccupied,6),0.1));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),fig_num));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20003;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+occupancyMatrix = rand(RandStream('mt19937ar','Seed',1),12,9)*2;
+byName = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, FigNum=figNum);
+imageByName = get(findobj(figHandle,'Type','image'),'CData');
+clf(figHandle);
+byPosition = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, figNum);
+assert(isequal(byName,byPosition));
+assert(isequal(byName,sum(occupancyMatrix(:)>=1)/108));
+assert(isequal(size(imageByName),[12 9]));
+assert(isequal(imageByName, get(findobj(figHandle,'Type','image'),'CData')));
+
+% A matrix of true and false works too
+assert(isequal(0.25, fcn_MapGen_gridDilateOccupancyStats([true false; false false])));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20004;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+fcn_INTERNAL_checkErrors({@() fcn_MapGen_gridDilateOccupancyStats(eye(3),-1,FigNum=-1)}, {'bothForms'});
+
+%% TEST case: inputs that are refused
+figNum = 20005;
+titleString = sprintf('TEST case: inputs that are refused');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+badMatrices = {[]; 1; [1 1 1]; [1; 1]; [0 1; 1 NaN]; [0 1; 1 -1]; ['ab';'cd']; {0 1; 1 0}; ones(3,3,2)};
+for ith_case = 1:numel(badMatrices)
+    fcn_INTERNAL_checkErrors({@() fcn_MapGen_gridDilateOccupancyStats(badMatrices{ith_case})}, {'badOccupancyMatrix'});
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -146,9 +195,9 @@ close all;
 fprintf(1,'Figure: 8XXXXXX: FAST mode cases\n');
 
 %% Basic example - NO FIGURE
-fig_num = 80001;
-fprintf(1,'Figure: %.0f: FAST mode, empty fig_num\n',fig_num);
-figure(fig_num); close(fig_num);
+figNum = 80001;
+fprintf(1,'Figure: %.0f: FAST mode, empty figNum\n',figNum);
+figure(figNum); close(figNum);
 
 occupancyMatrix = rand(100,100)*2;
      
@@ -166,13 +215,13 @@ assert(percentOccupied>=0 && percentOccupied<=1);
 
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
-assert(~any(figHandles==fig_num));
+assert(~any(figHandles==figNum));
 
 
 %% Basic fast mode - NO FIGURE, FAST MODE
-fig_num = 80002;
-fprintf(1,'Figure: %.0f: FAST mode, fig_num=-1\n',fig_num);
-figure(fig_num); close(fig_num);
+figNum = 80002;
+fprintf(1,'Figure: %.0f: FAST mode, figNum=-1\n',figNum);
+figure(figNum); close(figNum);
 
 occupancyMatrix = rand(100,100)*2;
      
@@ -190,14 +239,14 @@ assert(percentOccupied>=0 && percentOccupied<=1);
 
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
-assert(~any(figHandles==fig_num));
+assert(~any(figHandles==figNum));
 
 
 %% Compare speeds of pre-calculation versus post-calculation versus a fast variant
-fig_num = 80003;
-fprintf(1,'Figure: %.0f: FAST mode comparisons\n',fig_num);
-figure(fig_num);
-close(fig_num);
+figNum = 80003;
+fprintf(1,'Figure: %.0f: FAST mode comparisons\n',figNum);
+figure(figNum);
+close(figNum);
 
 occupancyMatrix = rand(100,100)*2;
      
@@ -221,7 +270,7 @@ fast_method = toc;
 
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
-assert(~any(figHandles==fig_num));
+assert(~any(figHandles==figNum));
 
 % Plot results as bar chart
 figure(373737);
@@ -237,7 +286,7 @@ ylabel('Execution time (Milliseconds)')
 
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
-assert(~any(figHandles==fig_num));
+assert(~any(figHandles==figNum));
 
 
 %% BUG cases
@@ -294,3 +343,18 @@ end
 % [V,C] = voronoin(seed_points);
 % % V = V.*stretch;
 % end % Ends fcn_INTERNAL_loadExampleData
+
+%% fcn_INTERNAL_checkErrors
+function fcn_INTERNAL_checkErrors(functionCalls, errorNames)
+% Makes each call, and checks that it stops with the error of this name
+for ith_call = 1:numel(functionCalls)
+    errorID = '(no error)';
+    try
+        functionCalls{ith_call}();
+    catch ME
+        errorID = ME.identifier;
+    end
+    expectedID = ['MapGen:gridDilateOccupancyStats:' errorNames{ith_call}];
+    assert(strcmp(errorID,expectedID), 'call %.0f: expected the error "%s", but it was "%s"', ith_call, expectedID, errorID);
+end
+end % Ends fcn_INTERNAL_checkErrors

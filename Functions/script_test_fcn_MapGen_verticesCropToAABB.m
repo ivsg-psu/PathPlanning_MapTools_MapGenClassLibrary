@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_verticesCropToAABB
 % Tests function: fcn_MapGen_verticesCropToAABB
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -12,6 +14,14 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demo shows the new form of the call, with FigNum=
+% - Added TEST cases 20101 to 20103: the older form, both forms at once,
+%   % and inputs that are not allowed
+% - Checks each case's own figure, not the current one
+% - Added TEST case 20104: interior points on or outside boxes of several
+%   % sizes and places (B026)
 
 % TO-DO:
 % 
@@ -44,16 +54,16 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: simple square');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 verticies = [1 1; 1 -1; -1 -1; -1 1; 1 1]*0.5;
 interiorPoint = [0.25 0.25];
 AABB = [0 0 1 1];
 
 % Call the function
-[croppedVertices] = fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB, (figNum));
+[croppedVertices] = fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -67,7 +77,7 @@ assert(size(croppedVertices,2)==2);
 assert(isequal(round(croppedVertices,4),[0,0;0.5000,0;0.5000,0.5000;0,0.5000;0,0]));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -92,7 +102,7 @@ fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 figNum = 20001;
 titleString = sprintf('TEST case: simple square, query point on top of AABB');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 verticies = [1 1; 1 -1; -1 -1; -1 1; 1 1]*0.5;
 interiorPoint = [0 0];
@@ -101,7 +111,7 @@ AABB = [0 0 1 1];
 % Call the function
 [croppedVertices] = fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -115,14 +125,14 @@ assert(size(croppedVertices,2)==2);
 assert(isequal(round(croppedVertices,4),[0,0;0.5000,0;0.5000,0.5000;0,0.5000;0,0]));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% TEST case: simple triangle, interiorPoint on AABB
 figNum = 20002;
 titleString = sprintf('TEST case: simple triangle, interiorPoint on AABB');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 verticies = [1 -0.5; -1 -1; -0.5 1; 1 -0.5];
 interiorPoint = [0 0];
@@ -132,7 +142,7 @@ AABB = [0 0 1 1];
 % Call the function
 [croppedVertices] = fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -146,14 +156,14 @@ assert(size(croppedVertices,2)==2);
 assert(isequal(round(croppedVertices,4),[         0         0;     0.5000         0;          0    0.5000;          0         0]));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% TEST case: vertices enclosing region
 figNum = 20003;
 titleString = sprintf('TEST case: vertices enclosing region');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 verticies = [1 1; 1 -1; -1 -1; -1 1; 1 1]*2;
 interiorPoint = [0 0];
@@ -162,7 +172,7 @@ AABB = [0 0 1 1];
 % Call the function
 [croppedVertices] = fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -176,13 +186,13 @@ assert(size(croppedVertices,2)==2);
 assert(isequal(round(croppedVertices,4),[     0     0;      1     0;      1     1;      0     1;      0     0]));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: vertices all within region
 figNum = 20004;
 titleString = sprintf('TEST case: vertices all within region');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 verticies = [ 0.25 0.25; 0.25 0.75; 0.75 0.75; 0.75 0.25; 0.25 0.25;];
 interiorPoint = [0.5 0.5];
@@ -191,7 +201,7 @@ AABB = [0 0 1 1];
 % Call the function
 [croppedVertices] = fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -205,14 +215,14 @@ assert(size(croppedVertices,2)==2);
 assert(isequal(round(croppedVertices,4),[    0.2500    0.2500;     0.7500    0.2500;     0.7500    0.7500;     0.2500    0.7500;    0.2500    0.2500]));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% TEST case: infinity in the numbers (crops to AABB)
 figNum = 20005;
 titleString = sprintf('TEST case: infinity in the numbers (crops to AABB)');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 verticies = [...
    -0.0457    0.0471
@@ -233,7 +243,7 @@ AABB = [0 0 1 1];
 % Call the function
 [croppedVertices] = fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -252,7 +262,7 @@ assert(isequal(round(croppedVertices,4),[    ...
     ]));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 
@@ -260,7 +270,7 @@ assert(isequal(get(gcf,'Number'),figNum));
 figNum = 20006;
 titleString = sprintf('TEST case: Points on edges');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 verticies = [
    0.951225451552411   0.038481963258910
@@ -275,7 +285,7 @@ AABB = [0 0 1 1];
 % Call the function
 [croppedVertices] = fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -289,14 +299,14 @@ assert(size(croppedVertices,2)==2);
 assert(isequal(round(croppedVertices,4),[     0.9512         0;    1.0000    0.0556;    0.9727    0.0556;    0.9671    0.0539;    0.9512    0.0385;    0.9512         0]));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% TEST case: Points valid except infinity
 figNum = 20007;
 titleString = sprintf('TEST case: Points valid except infinity');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 interiorPoint = [0.9404    0.0133];
 
@@ -312,7 +322,7 @@ AABB = [0 0 1 1];
 % Call the function
 [croppedVertices] = fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB, (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(croppedVertices));
@@ -333,8 +343,128 @@ assert(isequal(round(croppedVertices,4),[ ...
     ]));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20101;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+% A square whose upper right quarter is cut off by the box
+vertices = [0.5 0.5; 1.5 0.5; 1.5 1.5; 0.5 1.5; 0.5 0.5];
+interiorPoint = [0.75 0.75];
+AABB = [0 0 1 1];
+expectedCorners = [0.5 0.5; 0.5 1; 1 0.5; 1 1];
+
+croppedByName = fcn_MapGen_verticesCropToAABB(vertices, interiorPoint, AABB, FigNum=figNum);
+Nlines = numel(findobj(figHandle,'Type','line'));
+clf(figHandle);
+croppedByPosition = fcn_MapGen_verticesCropToAABB(vertices, interiorPoint, AABB, figNum);
+
+assert(isequal(unique(round(croppedByName,6),'rows'),expectedCorners));
+assert(isequal(croppedByPosition,croppedByName));
+assert(Nlines==4);
+assert(isequal(numel(findobj(figHandle,'Type','line')),Nlines));
+
+% The plot is added to what is in the figure already
+fcn_MapGen_verticesCropToAABB(vertices, interiorPoint, AABB, FigNum=figNum);
+assert(isequal(numel(findobj(figHandle,'Type','line')),2*Nlines));
+
+assert(isequal(fcn_MapGen_verticesCropToAABB(vertices, interiorPoint, AABB),croppedByName));
+assert(isequal(fcn_MapGen_verticesCropToAABB(vertices, interiorPoint, AABB, []),croppedByName));
+assert(isequal(fcn_MapGen_verticesCropToAABB(vertices, interiorPoint, AABB, -1),croppedByName));
+assert(isequal(fcn_MapGen_verticesCropToAABB(vertices, interiorPoint, AABB, FigNum=-1),croppedByName));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20102;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+vertices = [0.5 0.5; 1.5 0.5; 1.5 1.5; 0.5 1.5; 0.5 0.5];
+errorID = '';
+try
+    fcn_MapGen_verticesCropToAABB(vertices, [0.75 0.75], [0 0 1 1], -1, FigNum=figNum);
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:verticesCropToAABB:bothForms'));
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: inputs that are not allowed
+figNum = 20103;
+titleString = sprintf('TEST case: inputs that are not allowed');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+goodVertices = [0.5 0.5; 1.5 0.5; 1.5 1.5; 0.5 1.5; 0.5 0.5];
+goodPoint = [0.75 0.75];
+goodBox = [0 0 1 1];
+badInputs = {
+    [1 2 3],       goodPoint,     goodBox,     'badVertices';      % three columns
+    [0 0; NaN 1],  goodPoint,     goodBox,     'badVertices';      % a NaN
+    [],            goodPoint,     goodBox,     'badVertices';      % nothing
+    goodVertices,  [0 0; 1 1],    goodBox,     'badInteriorPoint'; % two points
+    goodVertices,  [NaN 0],       goodBox,     'badInteriorPoint'; % a NaN
+    goodVertices,  goodPoint,     [0 0 1],     'badAABB';          % three numbers
+    goodVertices,  goodPoint,     [0 0 NaN 1], 'badAABB'};         % a NaN
+for ith_case = 1:size(badInputs,1)
+    errorID = '';
+    try
+        fcn_MapGen_verticesCropToAABB(badInputs{ith_case,1:3});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:verticesCropToAABB:' badInputs{ith_case,4}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+
+%% TEST case: interiorPoint on or outside a wall, for boxes of any size and place (B026)
+figNum = 20104;
+titleString = sprintf('TEST case: interiorPoint on or outside a wall, for boxes of any size and place (B026)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A rectangle lies half over one wall of the box. All numbers are fractions
+% of the box: 0 is the left or bottom wall, 1 the right or top wall. The part
+% that is left is known by hand. Rectangles are [xmin ymin xmax ymax].
+%   rectangle          interiorPoint on the wall, and outside    what is left
+cases = {
+    [-0.5 0.2 0.5 0.7], [0 0.4],                [-0.2 0.4],     [0 0.2 0.5 0.7];   % left wall
+    [0.5 0.2 1.5 0.7],  [1 0.4],                [1.2 0.4],      [0.5 0.2 1 0.7];   % right wall
+    [0.2 -0.5 0.7 0.5], [0.4 0],                [0.4 -0.2],     [0.2 0 0.7 0.5];   % bottom wall
+    [0.2 0.5 0.7 1.5],  [0.4 1],                [0.4 1.2],      [0.2 0.5 0.7 1]};  % top wall
+boxes = [
+    0 0 1 1;                          % the unit square
+    0 0 10 10;                        % larger
+    10 -5 14 -3;                      % not square, not at the origin
+    -3 -3 -1 -1;                      % negative numbers only
+    500000 4500000 500100 4500100];   % UTM meters
+for ith_box = 1:size(boxes,1)
+    AABB = boxes(ith_box,:);
+    corner  = AABB(1:2);
+    boxSize = AABB(3:4) - AABB(1:2);
+    for ith_case = 1:size(cases,1)
+        r = cases{ith_case,1};
+        rectangle = [r(1) r(2); r(3) r(2); r(3) r(4); r(1) r(4); r(1) r(2)];
+        for ith_point = 2:3
+            croppedVertices = fcn_MapGen_verticesCropToAABB(rectangle.*boxSize+corner, ...
+                cases{ith_case,ith_point}.*boxSize+corner, AABB);
+
+            % Back to fractions of the box: 4 corners, the right limits, and
+            % the right area (which together make it the right rectangle)
+            result = (croppedVertices-corner)./boxSize;
+            limits = [min(result) max(result)];
+            left = cases{ith_case,4};
+            message = sprintf('box %.0f, case %.0f, point %.0f', ith_box, ith_case, ith_point);
+            assert(isequal(size(result),[5 2]), message);
+            assert(max(abs(limits-left))<1E-5, message);
+            assert(abs(polyarea(result(:,1),result(:,2)) - (left(3)-left(1))*(left(4)-left(2)))<1E-5, message);
+        end
+    end
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_generatePolysFromSeedGeneratorNames
 % Tests function: fcn_MapGen_generatePolysFromSeedGeneratorNames
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -20,6 +22,13 @@
 %   % made case 20004 fail although the plot was right (B003)
 % - TEST case 20005 (default inputs, no figure number) now checks that
 %   % nothing is drawn; its old check passed only by accident
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The DEMO cases show the new form of the call, with options by name
+% - Added TEST cases: the older form gives the same, both forms at once are
+%   % an error, and which inputs are refused
+% - Each plotting case checks its own figure, not gcf
+% - Added TEST case 20011: a cell array of names alone (B023)
 
 % TO-DO:
 % 
@@ -88,9 +97,9 @@ mapStretchs{ith_set,1} = mapStretch;
 [polytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
     seedGeneratorNames,...  % string or cellArrayOf_strings with the name of the seed generator to use
     seedGeneratorRanges,... % vector or cellArrayOf_vectors with the range of points from generator to use
-    (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
-    (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
-    (figNum));
+    AABBs=AABBs,...         % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
+    MapStretch=mapStretchs,... % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
+    FigNum=figNum);         % figure to plot into (omit it for no plot)
 
 sgtitle(figHandle, titleString, 'Interpreter','none');
 
@@ -167,9 +176,9 @@ mapStretchs{ith_set,1} = mapStretch;
 [polytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
     seedGeneratorNames,...  % string or cellArrayOf_strings with the name of the seed generator to use
     seedGeneratorRanges,... % vector or cellArrayOf_vectors with the range of points from generator to use
-    (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
-    (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
-    (figNum));
+    AABBs=AABBs,...         % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
+    MapStretch=mapStretchs,... % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
+    FigNum=figNum);         % figure to plot into (omit it for no plot)
 
 sgtitle(figHandle, titleString, 'Interpreter','none');
 
@@ -246,9 +255,9 @@ end
 [polytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
     seedGeneratorNames,...  % string or cellArrayOf_strings with the name of the seed generator to use
     seedGeneratorRanges,... % vector or cellArrayOf_vectors with the range of points from generator to use
-    (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
-    (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
-    (figNum));
+    AABBs=AABBs,...         % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
+    MapStretch=mapStretchs,... % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
+    FigNum=figNum);         % figure to plot into (omit it for no plot)
 
 sgtitle(figHandle, titleString, 'Interpreter','none');
 
@@ -407,7 +416,7 @@ assert(isempty(polytopes(1).parent_poly_id));
 assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Single set test
-figNum = 20001;
+figNum = 20006;
 titleString = sprintf('TEST case: Single set test');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
 figHandle = figure(figNum); clf(figHandle);
@@ -765,6 +774,108 @@ assert(isempty(polytopes(1).parent_poly_id));
 % passed only because this case had made figure figNum current.)
 assert(isempty(findobj(figHandle,'Type','axes')));
 
+%% TEST case: the older form, with the options by position, gives the same
+figNum = 20007;
+titleString = sprintf('TEST case: the older form, with the options by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+% One generator, by text; and two, by cell arrays
+allNames   = {'rand',        {'haltonset'; 'randn'}};
+allRanges  = {[1 30],        {[1 30]; [1 20]}};
+allBoxes   = {[0 0 2 1],     {[0 0 1 1]; [1 0 2 1]}};
+allStretch = {[3 1],         {[1 1]; [1 1]}};
+for ith_case = 1:2
+    clf(figHandle);
+    rng(1);
+    [byName, eachByName] = fcn_MapGen_generatePolysFromSeedGeneratorNames(allNames{ith_case}, allRanges{ith_case}, ...
+        AABBs=allBoxes{ith_case}, MapStretch=allStretch{ith_case}, FigNum=figNum);
+    NlinesByName = numel(findobj(figHandle,'Type','line'));
+    clf(figHandle);
+    rng(1);
+    [byPosition, eachByPosition] = fcn_MapGen_generatePolysFromSeedGeneratorNames(allNames{ith_case}, allRanges{ith_case}, ...
+        allBoxes{ith_case}, allStretch{ith_case}, figNum);
+    assert(isequaln(byName,byPosition));
+    assert(isequaln(eachByName,eachByPosition));
+    assert(isequal(NlinesByName, ith_case+1)); % the polytopes, and the seed points of each generator
+    assert(isequal(NlinesByName, numel(findobj(figHandle,'Type','line'))));
+end
+
+% The options can be left out one by one
+rng(1);
+onlyStretch = fcn_MapGen_generatePolysFromSeedGeneratorNames('rand', [1 30], MapStretch=[3 1]);
+rng(1);
+onlyStretchByPosition = fcn_MapGen_generatePolysFromSeedGeneratorNames('rand', [1 30], [], [3 1]);
+assert(isequaln(onlyStretch,onlyStretchByPosition));
+
+%% TEST case: a generator name is never read as the name of an option
+figNum = 20008;
+titleString = sprintf('TEST case: a generator name is never read as the name of an option');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% There is no such generator, and the error must say so
+for thisName = {'FigNum','AABBs'}
+    errorMessage = '';
+    warningState = warning('off','all');
+    try
+        fcn_MapGen_generatePolysFromSeedGeneratorNames(thisName{1}, [1 30], FigNum=-1);
+    catch ME
+        errorMessage = ME.message;
+    end
+    warning(warningState);
+    assert(strcmp(errorMessage,'Unknown method given'));
+end
+
+%% TEST case: an option given both ways is an error
+figNum = 20009;
+titleString = sprintf('TEST case: an option given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+bothWays = {
+    @() fcn_MapGen_generatePolysFromSeedGeneratorNames('rand',[1 30],[0 0 1 1],AABBs=[0 0 1 1]);
+    @() fcn_MapGen_generatePolysFromSeedGeneratorNames('rand',[1 30],[],[1 1],MapStretch=[1 1]);
+    @() fcn_MapGen_generatePolysFromSeedGeneratorNames('rand',[1 30],[],[],-1,FigNum=-1)};
+fcn_INTERNAL_checkErrors(bothWays, repmat({'bothForms'},3,1));
+
+%% TEST case: a cell array of names, without boxes or stretches (B023)
+figNum = 20011;
+titleString = sprintf('TEST case: a cell array of names, without boxes or stretches (B023)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+names  = {'rand','latin'};
+ranges = {[1 20],[1 30]};
+unitBoxes   = {[0 0 1 1],[0 0 1 1]}; % the defaults in the header
+noStretches = {[1 1],[1 1]};
+
+% The same random numbers each time, so that the maps must be the same
+rng(1); expectedMap = fcn_MapGen_generatePolysFromSeedGeneratorNames(names, ranges, AABBs=unitBoxes, MapStretch=noStretches);
+rng(1); assert(isequaln(expectedMap, fcn_MapGen_generatePolysFromSeedGeneratorNames(names, ranges)));
+rng(1); assert(isequaln(expectedMap, fcn_MapGen_generatePolysFromSeedGeneratorNames(names, ranges, AABBs=unitBoxes)));
+rng(1); assert(isequaln(expectedMap, fcn_MapGen_generatePolysFromSeedGeneratorNames(names, ranges, MapStretch=noStretches)));
+rng(1); assert(isequaln(expectedMap, fcn_MapGen_generatePolysFromSeedGeneratorNames(names, ranges, [], [], -1)));
+
+% The cells fill the unit square, or the stretched one
+assert(abs(sum([expectedMap.area])-1)<1E-6);
+stretchedMap = fcn_MapGen_generatePolysFromSeedGeneratorNames(names, ranges, MapStretch={[2 3],[2 3]});
+assert(abs(sum([stretchedMap.area])-6)<1E-6);
+
+%% TEST case: inputs that are refused
+figNum = 20010;
+titleString = sprintf('TEST case: inputs that are refused');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+badCalls = {
+    @() fcn_MapGen_generatePolysFromSeedGeneratorNames(5,[1 30]),                                       'badSeedGeneratorNames';
+    @() fcn_MapGen_generatePolysFromSeedGeneratorNames('rand','text'),                                  'badSeedGeneratorRanges';
+    @() fcn_MapGen_generatePolysFromSeedGeneratorNames('rand',{[1 30]}),                                'badSeedGeneratorRanges';
+    @() fcn_MapGen_generatePolysFromSeedGeneratorNames({'rand'},[1 30]),                                'badSeedGeneratorRanges';
+    @() fcn_MapGen_generatePolysFromSeedGeneratorNames({'rand','rand'},{[1 30]}),                       'badSeedGeneratorRanges';
+    @() fcn_MapGen_generatePolysFromSeedGeneratorNames('rand',[1 30],AABBs={[0 0 1 1]}),                'badAABBs';
+    @() fcn_MapGen_generatePolysFromSeedGeneratorNames({'rand'},{[1 30]},AABBs=[0 0 1 1]),              'badAABBs';
+    @() fcn_MapGen_generatePolysFromSeedGeneratorNames('rand',[1 30],MapStretch={[1 1]}),               'badMapStretch';
+    @() fcn_MapGen_generatePolysFromSeedGeneratorNames({'rand'},{[1 30]},{[0 0 1 1]},[1 1]),            'badMapStretch'};
+fcn_INTERNAL_checkErrors(badCalls(:,1), badCalls(:,2));
+
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
@@ -1092,3 +1203,18 @@ end
 % [V,C] = voronoin(seed_points);
 % % V = V.*stretch;
 % end % Ends fcn_INTERNAL_loadExampleData
+
+%% fcn_INTERNAL_checkErrors
+function fcn_INTERNAL_checkErrors(functionCalls, errorNames)
+% Makes each call, and checks that it stops with the error of this name
+for ith_call = 1:numel(functionCalls)
+    errorID = '(no error)';
+    try
+        functionCalls{ith_call}();
+    catch ME
+        errorID = ME.identifier;
+    end
+    expectedID = ['MapGen:generatePolysFromSeedGeneratorNames:' errorNames{ith_call}];
+    assert(strcmp(errorID,expectedID), 'call %.0f: expected the error "%s", but it was "%s"', ith_call, expectedID, errorID);
+end
+end % Ends fcn_INTERNAL_checkErrors

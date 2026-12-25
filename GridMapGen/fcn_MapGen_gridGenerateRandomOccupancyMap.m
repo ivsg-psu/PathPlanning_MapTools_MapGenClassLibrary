@@ -1,5 +1,5 @@
 function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilationMultiplier, rightDilationMultiplier]  = ...
-    fcn_MapGen_gridGenerateRandomOccupancyMap(varargin)
+    fcn_MapGen_gridGenerateRandomOccupancyMap(options)
 % fcn_MapGen_gridGenerateRandomOccupancyMap  generates a random occupancy map
 % 
 % an occupancy map is generated that consists of 0's where there is open
@@ -10,64 +10,65 @@ function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilation
 % randomMatrixDilated larger than the threshold.
 %
 % FORMAT:
-% 
+%
 %     [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilationMultiplier, rightDilationMultiplier]  = ...
 %       fcn_MapGen_gridGenerateRandomOccupancyMap(...
-%       'mapSize', (mapSize),... % [nRows mCols])
-%       'occupancyRatio',(occupancyRatio),... % [1x1] value between 0 and 1
-%       'dilationLevel',(dilationLevel),.... % [1x1] strictly positive int
-%       'seedMap', (seedMap),... % [1x1] integer to be a random seed or NxM matrix of random numbers
-%       'leftDilationMultiplier', (leftDilationMultiplier),... %  [nRows nRows], ...
-%       'rightDilationMultiplier', (rightDilationMultiplier),... % [mCols mCols], ...
-%       'thresholdforced', (thresholdforced), ... % [1x1] scalar
-%       'flagSkipThresholdOptimization',(flagSkipThresholdOptimization),...% [1x1] scalar
-%       'figNum',(fig_num));
-% 
-% INPUTS:
-% 
-%     'mapSize', [nRows mCols]: lets user specify the number of rows in the
-%     output matrix. Defaults to 100x100 if no input given.
+%       (MapSize=mapSize),... % [nRows mCols]
+%       (OccupancyRatio=occupancyRatio),... % [1x1] value between 0 and 1
+%       (DilationLevel=dilationLevel),... % [1x1] strictly positive int
+%       (SeedMap=seedMap),... % [1x1] integer to be a random seed or NxM matrix of random numbers
+%       (LeftDilationMultiplier=leftDilationMultiplier),... %  [nRows nRows]
+%       (RightDilationMultiplier=rightDilationMultiplier),... % [mCols mCols]
+%       (ThresholdForced=thresholdForced),... % [1x1] scalar
+%       (FlagSkipThresholdOptimization=flagSkipThresholdOptimization),...% [1x1] scalar
+%       (FigNum=figNum));
 %
-%     'occupancyRatio',(1x1 value between 0 and 1): allows the user to specify the
+%     The older way of writing the options, such as 'mapSize',[50 50], still
+%     works: capital and small letters in the names do not matter.
+%
+% INPUTS (all optional, given as Name=Value pairs; [] gives the default):
+%
+%     MapSize, [nRows mCols]: lets user specify the number of rows and
+%     columns in the output matrix. Defaults to 100x100 if no input given.
+%
+%     OccupancyRatio, (1x1 value between 0 and 1): allows the user to specify the
 %     ratio of occupied elements to total elements. For example, if R =
 %     0.5, then 50% of the elements will be occupied. The default value is
 %     0.2, which is approximately 20% occupied.
 %
-%     'dilationLevel',(1x1 integer): allows the user to specify the
-%     dilation level (integer), which in turn affects the smoothness.
-%     Larger numbers cause more smoothness. Dilation levels of 0 are the
-%     same as the random plot. A value of 1, 2, or 3 usually gives good
-%     maps, though larger values can be used. The default is 2.
+%     DilationLevel, (1x1 integer, 1 or larger): allows the user to specify
+%     the dilation level (integer), which in turn affects the smoothness.
+%     Larger numbers cause more smoothness. A value of 1, 2, or 3 usually
+%     gives good maps, though larger values can be used. The default is 2.
 %
-%     'seedMap', (1x1 random seed or NxM matrix): allows the user to
+%     SeedMap, (1x1 random seed or NxM matrix): allows the user to
 %     specify a seed map as an N-by-M matrix, or the user can enter an
 %     integer which is then used as a seed value for the random number
-%     generator. This is especially useful to compare the same map data at
-%     different resolutions or levels of smoothing. Note: if a seedMap is
-%     given as a matrix, the size of the seed map overwrites the values of
-%     N and M in the first two arguments.
+%     generator (it then sets MATLAB's own random numbers, see "help rng").
+%     This is especially useful to compare the same map data at different
+%     resolutions or levels of smoothing. Note: if a SeedMap is given as a
+%     matrix, the map has the size of that matrix, and MapSize is not used.
 %
-%    'leftDilationMultiplier',  [nRows nRows]; See fcn_MapGen_gridDilateByN
-%    'rightDilationMultiplier', [mCols mCols]; See fcn_MapGen_gridDilateByN
+%     LeftDilationMultiplier,  [nRows nRows]; See fcn_MapGen_gridDilateByN
+%     RightDilationMultiplier, [mCols mCols]; See fcn_MapGen_gridDilateByN
 %
-%    'thresholdForced', (1x1 scalar): allows user to give a user-defined
-%    threshold for occupancy calculation, instead of using the optimized
-%    value. This is rarely used, but useful for animations of occupancy
-%    where smoothness is desired between maps that are similar but not
-%    exactly identical. Default is empty, to use the optimized value.
+%     ThresholdForced, (1x1 scalar): allows user to give a user-defined
+%     threshold for occupancy calculation, instead of using the optimized
+%     value. This is rarely used, but useful for animations of occupancy
+%     where smoothness is desired between maps that are similar but not
+%     exactly identical. Default is empty, to use the optimized value.
 %
-%    'flagSkipThresholdOptimization', (1x scalar) where, if set to 1, skips
-%    the optimization step and uses only the thresholdForced. Note:
-%    thresholdForced MUST be non-empty for this flag to work. Default is to
-%    set to 0, to cause an optimization of the threshold. This flag is
-%    rarely used, but can significantly speed up calculations of animations
-%    when the random maps are very similar to each other.
+%     FlagSkipThresholdOptimization, (1x1 scalar) where, if set to 1, skips
+%     the optimization step and uses only the ThresholdForced. Note:
+%     ThresholdForced MUST be non-empty for this flag to work. Default is to
+%     set to 0, to cause an optimization of the threshold. This flag is
+%     rarely used, but can significantly speed up calculations of animations
+%     when the random maps are very similar to each other.
 %
-%    'figNum',(1x1 integer): allows user to specify a figure number to plot
-%    results. If set to -1, skips any input checking or debugging, no
-%    figures will be generated, and sets up code to maximize speed. As
-%    well, if given, this forces the variable types to be displayed as
-%    output and as well makes the input check process verbose.
+%     FigNum, (1x1 integer): allows user to specify a figure number to plot
+%     results. Default is [] (no figure). If set to -1, skips any input
+%     checking or debugging, no figures will be generated, and sets up code
+%     to maximize speed.
 % 
 % OUTPUTS:
 % 
@@ -90,17 +91,21 @@ function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilation
 % 
 % DEPENDENCIES:
 % 
-%     fcn_DebugTools_checkInputsToFunctions
 %     fcn_MapGen_gridDilateOccupancyStats
 %     fcn_MapGen_gridDilateByN
-% 
+%
 % EXAMPLES:
+%
+%     % A 50 x 80 map with 30% occupied, the same one every time
+%     occupancyMatrix = fcn_MapGen_gridGenerateRandomOccupancyMap(MapSize=[50 80], OccupancyRatio=0.3, SeedMap=1, FigNum=1);
 %
 % See the script: script_test_fcn_MapGen_gridGenerateRandomOccupancyMap
 % for a full test suite.
-% 
+%
 % This function was written on 2008_10_18 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % 
 % REVISION HISTORY:
@@ -120,19 +125,44 @@ function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilation
 %    % refused (MapGen D003, from DebugTools' request W046)
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % -- renamed from fcn_GridMapGen_generateRandomOccupancyMap (W009)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be written as MapSize=[50 50]; 'mapSize',[50 50] still works
+% - Checks its inputs with MATLAB's own functions, not with DebugTools
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
 
 % TO DO
 % -- none
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    options.MapSize = []                        % [nRows mCols]; [] for [100 100]
+    options.OccupancyRatio = []                 % From 0 to 1; [] for 0.2
+    options.DilationLevel = []                  % Whole number; [] for 2, which gives fairly smooth results
+    options.SeedMap = []                        % Random seed, or a matrix of random numbers; [] for a new map each time
+    options.LeftDilationMultiplier = []         % From an earlier call, for speed; [] to calculate it
+    options.RightDilationMultiplier = []        % From an earlier call, for speed; [] to calculate it
+    options.ThresholdForced = []                % Threshold to use; [] for the optimized one
+    options.FlagSkipThresholdOptimization = []  % 1 to skip the optimization; [] for 0
+    options.FigNum = []                         % Figure to plot in; [] for none, -1 for fast mode
+end
+mapSize                       = options.MapSize;
+occupancyRatio                = options.OccupancyRatio;
+dilationLevel                 = options.DilationLevel;
+seedMap                       = options.SeedMap;
+leftDilationMultiplierInput   = options.LeftDilationMultiplier;
+rightDilationMultiplierInput  = options.RightDilationMultiplier;
+thresholdForced               = options.ThresholdForced;
+flagSkipThresholdOptimization = options.FlagSkipThresholdOptimization;
+figNum                        = options.FigNum;
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the fig_num variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 18; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-figNumIndex = find(strcmp(varargin,'figNum'));
-if (~isempty(figNumIndex) && isequal(varargin{figNumIndex+1},-1))
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
     flag_do_debug = 0; % % % % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
@@ -153,7 +183,7 @@ end
 if flag_do_debug
     st = dbstack; %#ok<*UNRCH>
     fprintf(1,'STARTING function: %s, in file: %s\n',st(1).name,st(1).file);
-    debug_fig_num = 999978; 
+    debug_figNum = 999978;
 end
 
 
@@ -173,94 +203,73 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(0,MAX_NARGIN);
+        % The option names are checked by the arguments block above. An
+        % option that is empty gets its default below
 
-        % Are the input arguments paired?
-        if mod(nargin,2)==1
-            error('Unmatched input argument detected. There should be an even number of input arguments');
+        % Check the MapSize input: 2 whole numbers, larger than 0
+        if ~isempty(mapSize)
+            if ~isnumeric(mapSize) || ~isequal(size(mapSize),[1 2]) || ~all(mapSize>0) || any(round(mapSize)~=mapSize)
+                error('MapGen:gridGenerateRandomOccupancyMap:badMapSize', ...
+                    'MapSize must be 2 whole numbers larger than 0, [nRows mCols].');
+            end
         end
-        
+
+        % Check the OccupancyRatio input: 1 number, larger than 0
+        if ~isempty(occupancyRatio)
+            if ~isnumeric(occupancyRatio) || ~isscalar(occupancyRatio) || ~(occupancyRatio>0)
+                error('MapGen:gridGenerateRandomOccupancyMap:badOccupancyRatio', ...
+                    'OccupancyRatio must be one number larger than 0.');
+            end
+        end
+
+        % Check the DilationLevel input: 1 whole number, larger than 0
+        if ~isempty(dilationLevel)
+            if ~isnumeric(dilationLevel) || ~isscalar(dilationLevel) || ~(dilationLevel>0) || round(dilationLevel)~=dilationLevel
+                error('MapGen:gridGenerateRandomOccupancyMap:badDilationLevel', ...
+                    'DilationLevel must be one whole number larger than 0.');
+            end
+        end
+
+        % Check the SeedMap input: 1 number, or a matrix with 2 or more
+        % rows and columns, all 0 or larger
+        if ~isempty(seedMap)
+            if ~isnumeric(seedMap) || ~ismatrix(seedMap) || (~isscalar(seedMap) && any(size(seedMap)<2)) || ~all(seedMap>=0,'all')
+                error('MapGen:gridGenerateRandomOccupancyMap:badSeedMap', ...
+                    'SeedMap must be one number, or a matrix with 2 or more rows and 2 or more columns, all 0 or larger, with no NaN.');
+            end
+        end
+
     end
 end
 
-% Fill in defaults
-mapSize = [100 100];
-occupancyRatio = 0.2; % use default, which is approximately 20%
-dilationLevel = 2; % use default, 2, which gives fairly smooth results
-seedMap = []; % Default is no seed map
+% Fill in the defaults
+if isempty(mapSize)
+    mapSize = [100 100];
+end
+if isempty(occupancyRatio)
+    occupancyRatio = 0.2; % approximately 20%
+end
+if isempty(dilationLevel)
+    dilationLevel = 2; % gives fairly smooth results
+end
+if isempty(flagSkipThresholdOptimization)
+    flagSkipThresholdOptimization = 0;
+end
+
+% Is the seed map a random seed, a matrix, or not given?
 flag_GenerateNewSeedMap = 1;
-flag_do_plots = 0; % Default is to NOT show plots
-leftDilationMultiplierInput = [];
-rightDilationMultiplierInput = [];
-thresholdForced = [];
-flagSkipThresholdOptimization = 0;
-
-for ith_input = 1:(nargin/2)
-    inputName = varargin{2*ith_input-1};
-    inputValue = varargin{2*ith_input};
-    if ~isempty(inputValue)
-        switch lower(inputName)
-            case {'mapsize'}
-                mapSize = inputValue;
-                if flag_check_inputs
-                    % Check the nRows input
-                    fcn_DebugTools_checkInputsToFunctions(mapSize, 'strictlypositive_2column_of_integers',[1 1]);
-                end
-
-            case {'occupancyratio'}                
-                occupancyRatio = inputValue;
-                if flag_check_inputs
-                    % Check the occupancyRatio input
-                    fcn_DebugTools_checkInputsToFunctions(occupancyRatio, 'strictlypositive_1column_of_numbers',[1 1]);
-                end
-
-            case {'dilationlevel'}
-                dilationLevel = inputValue;
-                if flag_check_inputs
-                    % Check the dilationLevel input
-                    fcn_DebugTools_checkInputsToFunctions(dilationLevel, 'strictlypositive_1column_of_integers',[1 1]);
-                end
-
-            case {'seedmap'}
-                seedMap = inputValue;
-                if isscalar(seedMap)
-                    if flag_check_inputs
-                        % Check the scalar seedMap input. Must be positive 1x1
-                        % integer
-                        fcn_DebugTools_checkInputsToFunctions(seedMap, 'positive_1column_of_numbers',[1 1]);
-                    end
-                    rng(seedMap);
-                else
-                    if flag_check_inputs
-                        % Check the matrix seedMap input. Must be positive
-                        % 2+ by 2+  matrix
-                        fcn_DebugTools_checkInputsToFunctions(seedMap, 'positive_2orMorecolumn_of_numbers',[2 3]);
-                    end
-                    flag_GenerateNewSeedMap = 0;
-                    mapSize = size(seedMap);
-                end
-
-            case {'leftdilationmultiplier'}
-                leftDilationMultiplierInput = inputValue;
-            case {'rightdilationmultiplier'}
-                rightDilationMultiplierInput = inputValue;
-            case {'thresholdforced'}
-                thresholdForced = inputValue;
-            case {'flagskipthresholdoptimization'}
-                flagSkipThresholdOptimization = inputValue;
-            case {'fignum'}
-                if (0==flag_max_speed)
-                    fig_num = inputValue;
-                    figure(fig_num);
-                    flag_do_plots = 1;
-                end
-            otherwise
-                error('Unrecognized argument input string: %s',inputName);
-        end
-    end
+if isscalar(seedMap)
+    rng(seedMap);
+elseif ~isempty(seedMap)
+    flag_GenerateNewSeedMap = 0;
+    mapSize = size(seedMap); % The matrix gives the size, also if there is a MapSize
 end
 
+% Does user want to show the plots?
+flag_do_plots = 0; % Default is to NOT show plots
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
+end
 
 
 %% Start of main code
@@ -287,12 +296,13 @@ initialOccupancyMap = seedMap> (1-occupancyRatio);
 
 % Display occupancyMap (for debugging)?
 if flag_do_debug
-    h_fig = figure(debug_fig_num);
-    set(h_fig,'Name','Original Random','NumberTitle','off', 'Position',[88 326 592 317])
-    image(initialOccupancyMap+1);
-    colormap([1 1 1;0 0 0])
+    debugFigure = figure(debug_figNum);
+    set(debugFigure,'Name','Original Random','NumberTitle','off', 'Position',[88 326 592 317])
+    debugAxes = axes('Parent',debugFigure);
+    image(debugAxes,initialOccupancyMap+1);
+    colormap(debugAxes,[1 1 1;0 0 0])
     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(initialOccupancyMap, -1);
-    title(sprintf('Percent occupied at dialation %d, r of %.2f: %.4f\n',dilationLevel, occupancyRatio,percentOccupied));
+    title(debugAxes,sprintf('Percent occupied at dialation %d, r of %.2f: %.4f\n',dilationLevel, occupancyRatio,percentOccupied));
 end
 
 % Dilate on original random image with dialation function
@@ -303,19 +313,20 @@ end
 
 % Display randomMatrixDilated (for debugging)?
 if flag_do_debug
-    h_fig = figure(debug_fig_num+1);
-    clf;
+    debugFigure = figure(debug_figNum+1);
+    clf(debugFigure);
 
-    set(h_fig,'Name','randomMatrixDilated','NumberTitle','off', 'Position',[684 326 592 317]);
+    set(debugFigure,'Name','randomMatrixDilated','NumberTitle','off', 'Position',[684 326 592 317]);
 
     numColors = 256;
     cmap = turbo(numColors);
     colorizedImage = floor(rescale(randomMatrixDilated,1,numColors));
-    image(colorizedImage);
-    colormap(cmap);
+    debugAxes = axes('Parent',debugFigure);
+    image(debugAxes,colorizedImage);
+    colormap(debugAxes,cmap);
 
     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(randomMatrixDilated, -1);
-    title(sprintf('Percent occupied at dialation %d, r of %.2f: %.4f\n',dilationLevel, occupancyRatio,percentOccupied));
+    title(debugAxes,sprintf('Percent occupied at dialation %d, r of %.2f: %.4f\n',dilationLevel, occupancyRatio,percentOccupied));
 end
 
 % Did the user shut off the threshold optimization?
@@ -357,16 +368,17 @@ occupancyMatrix = randomMatrixDilated>threshold;
 
 % Display occupancyMatrix (for debugging)?
 if flag_do_debug
-    h_fig = figure(debug_fig_num+2);
-    clf;
-    set(h_fig,'Name','OccupancyMatrixWithSeeds','NumberTitle','off', 'Position',[88 85 592 317]);
-    
+    debugFigure = figure(debug_figNum+2);
+    clf(debugFigure);
+    set(debugFigure,'Name','OccupancyMatrixWithSeeds','NumberTitle','off', 'Position',[88 85 592 317]);
+
     colorValues = 1 + 2*(initialOccupancyMap>0) + (occupancyMatrix>0);
-    image(colorValues); % Will call color map's 1st row, 2nd row, and 3rd row respectively
-    colormap([1 1 1;0 0 0; 1 0 0])
+    debugAxes = axes('Parent',debugFigure);
+    image(debugAxes,colorValues); % Will call color map's 1st row, 2nd row, and 3rd row respectively
+    colormap(debugAxes,[1 1 1;0 0 0; 1 0 0])
 
     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, -1);
-    title(sprintf('Percent occupied at dialation %d, r of %.2f: %.4f\n',dilationLevel, occupancyRatio,percentOccupied));
+    title(debugAxes,sprintf('Percent occupied at dialation %d, r of %.2f: %.4f\n',dilationLevel, occupancyRatio,percentOccupied));
 end
 
 %§
@@ -383,31 +395,29 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if flag_do_plots
-    h_fig = figure(fig_num);
-    set(h_fig,'Name','generateRandomOccupancyMap','NumberTitle','off'); %, 'Position',[684 85 592 317]);
+    figHandle = figure(figNum);
+    set(figHandle,'Name','generateRandomOccupancyMap','NumberTitle','off'); %, 'Position',[684 85 592 317]);
 
-    subplot(1,2,1);
+    axesHandle = subplot(1,2,1,'Parent',figHandle);
     numColors = 256;
     cmap = turbo(numColors);
     colorizedImage = floor(rescale(randomMatrixDilated,1,numColors));
-    image(colorizedImage);
-    colormap(gca, cmap);
+    image(axesHandle,colorizedImage);
+    colormap(axesHandle, cmap);
+    title(axesHandle,'randomMatrixDilated','FontSize',10);
 
-    %percentOccupied = fcn_MapGen_gridDilateOccupancyStats(randomMatrixDilated, -1);
-    title('randomMatrixDilated','FontSize',10);
+    axesHandle = subplot(1,2,2,'Parent',figHandle);
+    image(axesHandle,occupancyMatrix+1);
+    colormap(axesHandle, [1 1 1;0 0 0])
 
-    subplot(1,2,2);
-    image(occupancyMatrix+1);
-    colormap(gca, [1 1 1;0 0 0])
-    
     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, -1);
-    text(20,80,sprintf([...
+    text(axesHandle,20,80,sprintf([...
         'Percent occupied: %.1f %%\n' ...
         '\t dialation: %.0d,\n' ...
         '\t target occupancyRatio: of %.0f%%'],percentOccupied*100, dilationLevel, occupancyRatio*100),...
         'BackgroundColor',[1 1 1],'FontSize',10);
-    title('occupancyMatrix','FontSize',10);
-    
+    title(axesHandle,'occupancyMatrix','FontSize',10);
+
 end % Ends the flag_do_plot if statement
 
 if flag_do_debug
@@ -428,7 +438,4 @@ end % Ends the function
 %                                               
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
-
-
-
 

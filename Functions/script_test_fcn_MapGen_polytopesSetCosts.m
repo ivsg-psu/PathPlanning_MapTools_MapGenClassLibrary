@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_polytopesSetCosts
 % Tests function: fcn_MapGen_polytopesSetCosts
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -12,6 +14,12 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases: the older form, both forms at once, and inputs
+%   % that are not allowed
+% - Checks each case's own figure, not the current one
 
 % TO-DO:
 % 
@@ -44,15 +52,18 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: basic demo');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 polytopes = fcn_INTERNAL_loadExampleData;
 desiredCost = 0.1;
 
-% Call the function
-polytopesWithNewCost = fcn_MapGen_polytopesSetCosts(polytopes, desiredCost, (figNum));
+% The call, exactly as you would type it:
+%   polytopes   - the map
+%   desiredCost - the new cost, the same for every polytope
+%   FigNum      - the figure to plot into (omit it for no plot)
+polytopesWithNewCost = fcn_MapGen_polytopesSetCosts(polytopes, desiredCost, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polytopesWithNewCost));
@@ -76,8 +87,8 @@ assert(isequal(length(polytopes),length(polytopesWithNewCost)));
 new_costs = extractfield(polytopesWithNewCost, 'cost');
 assert(isequal(new_costs , desiredCost*ones(1,length(polytopes))));
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+% Make sure the figure is there. (This function only clears it.)
+assert(isgraphics(figHandle,'figure'));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -104,6 +115,97 @@ fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 % fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
 % figure(figNum); clf;
 
+
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20001;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+polytopes = struct('vertices',{[0 0; 4 0; 4 2; 0 2; 0 0], [5 0; 8 0; 8 3; 5 3; 5 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+
+% The random numbers start the same before each call: some functions use them
+rng(1);
+[outByName{1:1}] = fcn_MapGen_polytopesSetCosts(polytopes, 0.7, FigNum=figNum);
+NdrawnByName = numel(findobj(figHandle,'Type','line'));
+
+clf(figHandle);
+rng(1);
+[outByPosition{1:1}] = fcn_MapGen_polytopesSetCosts(polytopes, 0.7, figNum);
+NdrawnByPosition = numel(findobj(figHandle,'Type','line'));
+
+assert(isequaln(outByPosition,outByName));
+assert(isequal(NdrawnByPosition,NdrawnByName));
+assert(NdrawnByName==0);
+
+% Without a plot, and in fast mode, the results are the same too
+for noPlot = {[], -1}
+    rng(1);
+    [outNoPlotByName{1:1}] = fcn_MapGen_polytopesSetCosts(polytopes, 0.7, FigNum=noPlot{1});
+    rng(1);
+    [outNoPlotByPosition{1:1}] = fcn_MapGen_polytopesSetCosts(polytopes, 0.7, noPlot{1});
+    assert(isequaln(outNoPlotByName,outByName));
+    assert(isequaln(outNoPlotByPosition,outByName));
+end
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20002;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+polytopes = struct('vertices',{[0 0; 4 0; 4 2; 0 2; 0 0], [5 0; 8 0; 8 3; 5 3; 5 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopesSetCosts(polytopes, 0.7, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopesSetCosts:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20003;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+polytopes = struct('vertices',{[0 0; 4 0; 4 2; 0 2; 0 0], [5 0; 8 0; 8 3; 5 3; 5 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+goodInputs = {polytopes, 0.7};
+
+% Which input is wrong, the wrong values to try, and the end of the error ID
+wrongInputs = {
+    1, {[], 5, 'text', struct()}, 'badPolytopes';
+    2, {[], [1 1], [1; 1], NaN, -1, 'a', true, {1}, struct()}, 'badDesiredCost'};
+for ith_row = 1:size(wrongInputs,1)
+    wrongValues = wrongInputs{ith_row,2};
+    for ith_value = 1:numel(wrongValues)
+        theseInputs = goodInputs;
+        theseInputs{wrongInputs{ith_row,1}} = wrongValues{ith_value};
+        errorID = '';
+        try
+            fcn_MapGen_polytopesSetCosts(theseInputs{:});
+        catch ME
+            errorID = ME.identifier;
+        end
+        assert(strcmp(errorID,['MapGen:polytopesSetCosts:' wrongInputs{ith_row,3}]), ...
+            'input %.0f, value %.0f: error ID "%s"', wrongInputs{ith_row,1}, ith_value, errorID);
+    end
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

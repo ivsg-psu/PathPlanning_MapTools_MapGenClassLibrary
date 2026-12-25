@@ -1,7 +1,7 @@
 % script_test_fcn_MapGen_generateVoronoiDiagramBetweenPolytopes.m
 % tests fcn_MapGen_generateVoronoiDiagramBetweenPolytopes.m
 %
-% IVSG template: test script v1.1 (2026-12-10)
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -13,6 +13,11 @@
 %   % and TEST case 20003 that nothing is drawn unless asked for
 % - Added TEST case 20004: the lines between two different polytopes cross
 %   % no polytope (B017)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases: the older form, both forms at once, and inputs that
+%   % are not allowed
 
 % TO-DO:
 %
@@ -50,7 +55,7 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: Voronoi diagram between convex polytopes');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % Make a field of convex polytopes from Halton points 200 to 301 in the
 % unit square, keep only those inside the square, and shrink them so there
@@ -72,9 +77,9 @@ shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(trimmedPolytopes, 0.025, -
 %   shrunkPolytopes - the polytope field, made above
 %   isNonconvex     - 0 because every polytope here is convex (the
 %                     vertices themselves are used as Voronoi seed points)
-%   figNum          - the figure to plot into (omit it for no plot)
+%   FigNum          - the figure to plot into (omit it for no plot)
 isNonconvex = 0;
-[vx, vy, h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(shrunkPolytopes, isNonconvex, figNum);
+[vx, vy, h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(shrunkPolytopes, isNonconvex, FigNum=figNum);
 
 % For automatic testing only: the figure holds the diagram, and the
 % handles in h belong to it
@@ -83,7 +88,7 @@ assert(~isempty(findobj(figHandle,'Type','line')));
 assert(all(isgraphics(h)));
 assert(isequal(ancestor(h(1),'figure'), figHandle));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % For automatic testing only: check the results
 % Check variable types
@@ -105,7 +110,7 @@ assert(isequal(vy,vyExpected));
 figNum = 10002;
 titleString = sprintf('DEMO case: Voronoi diagram between nonconvex polytopes');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % A field of nonconvex polytopes, saved in the testFixtures folder
 load('flood_plain_4.mat','flood_plain_4');
@@ -115,10 +120,10 @@ nonconvexPolytopes = flood_plain_4;
 %   nonconvexPolytopes - the polytope field, loaded above
 %   isNonconvex        - 1 because some polytopes are nonconvex: extra
 %                        seed points are added along every side
-%   figNum             - the figure to plot into (omit it for no plot)
+%   FigNum             - the figure to plot into (omit it for no plot)
 % (MATLAB's voronoi warns about duplicate points here; that is expected.)
 isNonconvex = 1;
-[vx, vy, h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(nonconvexPolytopes, isNonconvex, figNum);
+[vx, vy, h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(nonconvexPolytopes, isNonconvex, FigNum=figNum);
 
 % For automatic testing only: make sure the figure opened up
 assert(~isempty(findall(groot,'Type','figure','Number',figNum)));
@@ -128,7 +133,7 @@ fcn_MapGen_plotPolytopes(nonconvexPolytopes, [0 0 1], [], figNum);
 axesHandle = get(findall(groot,'Type','figure','Number',figNum),'CurrentAxes');
 plot(axesHandle, vx, vy, 'r-');
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % For automatic testing only: check the results
 % Check variable types
@@ -251,6 +256,70 @@ for ith_line = find(isBetween)
         insidePart = intersect(polyshape(polytopes(ith_poly).vertices(1:end-1,:)), [vx(:,ith_line) vy(:,ith_line)]);
         assert(isempty(insidePart));
     end
+end
+
+
+%% TEST case: the older form, with the options by position, gives the same
+figNum = 20005;
+titleString = sprintf('TEST case: the older form, with the options by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+polytopes = fcn_INTERNAL_makeSquares([0 0; 3 0], 1);
+clear byName byNameFast byPosition byPositionFast
+rng(1); % the same random numbers for each call
+[byName{1:2}] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes, 1, FigNum=figNum);
+assert(isgraphics(figHandle));
+rng(1);
+[byPosition{1:2}] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes, 1, figNum);
+rng(1);
+[byNameFast{1:2}] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes, 1, FigNum=-1);
+rng(1);
+[byPositionFast{1:2}] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes, 1, -1);
+assert(isequaln(byPosition,byName));
+assert(isequaln(byNameFast,byName));
+assert(isequaln(byPositionFast,byName));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20006;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+polytopes = fcn_INTERNAL_makeSquares([0 0; 3 0], 1);
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes, 1, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:generateVoronoiDiagramBetweenPolytopes:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20007;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytopes = fcn_INTERNAL_makeSquares([0 0; 3 0], 1);
+badCalls = {
+    {5, 0}, 'badPolytopes'; % not a structure
+    {rmfield(polytopes,'xv'), 0}, 'badPolytopes'; % no corners
+    {polytopes, {1}}, 'badIsNonconvex'; % a cell array
+    };
+for ith_case = 1:size(badCalls,1)
+    errorID = '';
+    try
+        fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(badCalls{ith_case,1}{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:generateVoronoiDiagramBetweenPolytopes:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
 
 

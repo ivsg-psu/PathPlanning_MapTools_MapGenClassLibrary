@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_generatePolysFromName
 % Tests function: fcn_MapGen_generatePolysFromName
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -12,6 +14,12 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with options by name
+% - Added TEST cases 20001 to 20006: the older form, both forms at once, the
+%   % axis limits and style, and inputs that are refused
+% - Checks each case's own figure, not gcf
 
 % TO-DO:
 % 
@@ -44,20 +52,24 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: basic demo');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 map_name = "HST 1 100 SQT 0 1 0 1 SMV 0.01 0.001 1e-6 1111";
-plot_flag = 1; 
-disp_name = 0; 
+plot_flag = 1;
+disp_name = 0;
 
-line_style = 'r-';
-line_width = 2;
+% The call, exactly as you would type it:
+%   map_name  - the text that describes the map, defined above
+%   plot_flag - a number; it is not used
+%   disp_name - 0: do not write the name of the map in the plot
+%   FigNum    - the figure to plot into (omit it for no plot)
+%   LineSpec  - 'r-' for red lines
+%   LineWidth - 2 for thick lines
+[polytopes, h_fig] = fcn_MapGen_generatePolysFromName(map_name, plot_flag, disp_name, FigNum=figNum, LineSpec='r-', LineWidth=2);
 
-% Call the function
-[polytopes, h_fig] = fcn_MapGen_generatePolysFromName(map_name, plot_flag, disp_name, (figNum), (line_style), (line_width));
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
-sgtitle(titleString, 'Interpreter','none');
-
+% For automatic testing only: check the results
 % Check variable types
 assert(isstruct(polytopes));
 assert(isfield(polytopes,'vertices'));
@@ -82,32 +94,35 @@ assert(isequal(size(h_fig),[1 1]));
 % Check variable values
 assert(isequal(h_fig.Number,figNum));
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+
+% Make sure plot opened up: this case's figure has axes in it
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% DEMO case: advanced demo
 figNum = 10002;
 titleString = sprintf('DEMO case: advanced demo');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 map_name = "HST 30 450 SQT 0 1 0 1 SMV 0.02 0.005 1e-6 1234";
-plot_flag = 1; 
-disp_name = [1, 0.05 -0.05, 0.5 0.5 0.5, 10];
+plot_flag = 1;
+disp_name = [1, 0.05 -0.05, 0.5 0.5 0.5, 10]; % write the name of the map at x = 0.05 and y = -0.05, in gray, with letters of size 10
 
-line_style = '-'; 
-line_width = 2; 
 color = [0 0 1];
-axis_limits = [0 1 -0.1 1]; 
-axis_style = 'square';
+axis_limits = [0 1 -0.1 1];
 fill_info = [1 1 0 1 0.5];
 
-% Call the function
+% The call, exactly as you would type it:
+%   Color      - the color of the lines, as [red green blue]
+%   AxisLimits - [xstart xend ystart yend], with room for the name below the map
+%   AxisStyle  - 'square' for square axes
+%   FillInfo   - [1, red, green, blue, 0.5]: fill with this color
 [polytopes, h_fig] = fcn_MapGen_generatePolysFromName(map_name, plot_flag, disp_name,...
-    (figNum), (line_style), (line_width), (color), (axis_limits), (axis_style), (fill_info));
+    FigNum=figNum, LineSpec='-', LineWidth=2, Color=color, AxisLimits=axis_limits, AxisStyle='square', FillInfo=fill_info);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
+% For automatic testing only: check the results
 % Check variable types
 assert(isstruct(polytopes));
 assert(isfield(polytopes,'vertices'));
@@ -132,8 +147,10 @@ assert(isequal(size(h_fig),[1 1]));
 % Check variable values
 assert(isequal(h_fig.Number,figNum));
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(isequal(axis(h_fig.CurrentAxes),axis_limits));
+
+% Make sure plot opened up: this case's figure has axes in it
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -153,13 +170,179 @@ assert(isequal(get(gcf,'Number'),figNum));
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
 
+%% TEST case: the older form, by position, gives the same map and plot
+figNum = 20001;
+titleString = sprintf('TEST case: the older form, by position, gives the same map and plot');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum);
+
+map_name = "HST 1 30 SQT 0 1 0 1 SMV 0.02 0.005 1e-6 1234";
+values = {figNum, 'r--', 3, [0 0.5 0], [-1 2 -1 3], 'square', [1 1 0 0 0.5]};
+names  = {'FigNum','LineSpec','LineWidth','Color','AxisLimits','AxisStyle','FillInfo'};
+for Nvalues = 3:7 % the older form has at least a figure, a line specification and a width
+    clf(figHandle);
+    namesAndValues = [names(1:Nvalues); values(1:Nvalues)];
+    polytopesByName = fcn_MapGen_generatePolysFromName(map_name, 1, 0, namesAndValues{:});
+    plotByName = fcn_INTERNAL_plotFacts(figHandle);
+
+    clf(figHandle);
+    polytopesByPosition = fcn_MapGen_generatePolysFromName(map_name, 1, 0, values{1:Nvalues});
+    plotByPosition = fcn_INTERNAL_plotFacts(figHandle);
+
+    assert(isequal(rmfield(polytopesByName,'cost'),rmfield(polytopesByPosition,'cost'))); % the costs are random
+    assert(isequaln(plotByName,plotByPosition));
+end
+
+%% TEST case: the axis limits and the axis style, each alone and both together
+figNum = 20002;
+titleString = sprintf('TEST case: the axis limits and the axis style, each alone and both together');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum);
+
+map_name = "HST 1 30 SQT 0 1 0 1 SMV 0.02 0.005 1e-6 1234";
+axis_limits = [-1 2 -1 3];
+
+% The plot without them
+clf(figHandle);
+fcn_MapGen_generatePolysFromName(map_name, 1, 0, FigNum=figNum);
+defaultLimits = axis(figHandle.CurrentAxes);
+assert(isequal(figHandle.CurrentAxes.DataAspectRatio,[1 1 1])); % equal lengths on both axes
+assert(~isequal(defaultLimits,axis_limits));
+
+% Empty ones change nothing, in both forms
+clf(figHandle);
+fcn_MapGen_generatePolysFromName(map_name, 1, 0, FigNum=figNum, AxisLimits=[], AxisStyle='');
+assert(isequal(axis(figHandle.CurrentAxes),defaultLimits));
+clf(figHandle);
+fcn_MapGen_generatePolysFromName(map_name, 1, 0, figNum, 'k-', 1, [], [], []);
+assert(isequal(axis(figHandle.CurrentAxes),defaultLimits));
+assert(isequal(figHandle.CurrentAxes.DataAspectRatio,[1 1 1]));
+
+for ith_form = 1:2 % by name, then by position
+    % Limits alone: the lengths stay equal
+    clf(figHandle);
+    if ith_form==1
+        fcn_MapGen_generatePolysFromName(map_name, 1, 0, FigNum=figNum, AxisLimits=axis_limits);
+    else
+        fcn_MapGen_generatePolysFromName(map_name, 1, 0, figNum, 'k-', 1, [0 0 0], axis_limits);
+    end
+    assert(isequal(axis(figHandle.CurrentAxes),axis_limits));
+    assert(isequal(figHandle.CurrentAxes.DataAspectRatio,[1 1 1]));
+
+    % Style alone: 'square' makes the box square
+    clf(figHandle);
+    if ith_form==1
+        fcn_MapGen_generatePolysFromName(map_name, 1, 0, FigNum=figNum, AxisStyle='square');
+    else
+        fcn_MapGen_generatePolysFromName(map_name, 1, 0, figNum, 'k-', 1, [0 0 0], [], 'square');
+    end
+    assert(isequal(figHandle.CurrentAxes.PlotBoxAspectRatio,[1 1 1]));
+    assert(isequal(figHandle.CurrentAxes.PlotBoxAspectRatioMode,'manual'));
+
+    % Both together: the box is square, although x is 3 long and y is 4
+    clf(figHandle);
+    if ith_form==1
+        fcn_MapGen_generatePolysFromName(map_name, 1, 0, FigNum=figNum, AxisLimits=axis_limits, AxisStyle='square');
+    else
+        fcn_MapGen_generatePolysFromName(map_name, 1, 0, figNum, 'k-', 1, [0 0 0], axis_limits, 'square');
+    end
+    assert(isequal(axis(figHandle.CurrentAxes),axis_limits));
+    assert(isequal(figHandle.CurrentAxes.PlotBoxAspectRatio,[1 1 1]));
+
+    % A style that sets the limits itself: the limits given still win
+    clf(figHandle);
+    if ith_form==1
+        fcn_MapGen_generatePolysFromName(map_name, 1, 0, FigNum=figNum, AxisLimits=axis_limits, AxisStyle='tight');
+    else
+        fcn_MapGen_generatePolysFromName(map_name, 1, 0, figNum, 'k-', 1, [0 0 0], axis_limits, 'tight');
+    end
+    assert(isequal(axis(figHandle.CurrentAxes),axis_limits));
+end
+
+%% TEST case: only a figure number, by name, gives black lines
+figNum = 20003;
+titleString = sprintf('TEST case: only a figure number, by name, gives black lines');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+[~, h_fig] = fcn_MapGen_generatePolysFromName("HST 1 30", 1, 0, FigNum=figNum);
+assert(isequal(h_fig,figHandle));
+lineHandle = findobj(figHandle,'Type','line');
+assert(isscalar(lineHandle) && isequal(lineHandle.Color,[0 0 0]) && isequal(lineHandle.LineStyle,'-'));
+
+%% TEST case: an option given both ways is an error
+figNum = 20004;
+titleString = sprintf('TEST case: an option given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+values = {figNum, 'r--', 3, [0 0.5 0], [-1 2 -1 3], 'square', [1 1 0 0 0.5]};
+names  = {'FigNum','LineSpec','LineWidth','Color','AxisLimits','AxisStyle','FillInfo'};
+for ith_case = 1:numel(names)
+    errorID = '';
+    try
+        fcn_MapGen_generatePolysFromName("HST 1 30", 1, 0, values{:}, names{ith_case}, values{ith_case});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:generatePolysFromName:bothForms'), '%s: error ID "%s"', names{ith_case}, errorID);
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: inputs that are not allowed are errors, and open no figure
+figNum = 20005;
+titleString = sprintf('TEST case: inputs that are not allowed are errors, and open no figure');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+name = "HST 1 30";
+badCalls = {
+    {5, 1, 0},                                                'badMapName';
+    {name, [1 1], 0},                                         'badPlotFlag';
+    {name, 'a', 0},                                           'badPlotFlag';
+    {name, NaN, 0},                                           'badPlotFlag';
+    {name, 1, 0, figNum},                                     'badNumberOfInputs';
+    {name, 1, 0, figNum, 'r-'},                               'badNumberOfInputs';
+    {name, 1, 0, figNum, 'r-', 1, [0 0 0], [], [], [], 1},    'tooManyInputs';
+    {name, 1, 0, figNum, 'red', 1},                           'badPlotFormat';
+    {name, 1, 0, 'FigNum', figNum, 'LineSpec', 'red'},        'badPlotFormat';
+    {name, 1, 0, 'FigNum', figNum, 'AxisLimits', [0 1 0]},    'badAxisLimits';
+    {name, 1, 0, 'FigNum', figNum, 'AxisLimits', [1 0 0 1]},  'badAxisLimits';
+    {name, 1, 0, 'FigNum', figNum, 'AxisLimits', [0 1 1 1]},  'badAxisLimits';
+    {name, 1, 0, 'FigNum', figNum, 'AxisLimits', [0 NaN 0 1]},'badAxisLimits';
+    {name, 1, 0, 'FigNum', figNum, 'AxisLimits', 'abcd'},     'badAxisLimits';
+    {name, 1, 0, figNum, 'r-', 1, [], [0; 1; 0; 1]},          'badAxisLimits';
+    {name, 1, 0, 'FigNum', figNum, 'AxisStyle', 'round'},     'badAxisStyle';
+    {name, 1, 0, 'FigNum', figNum, 'AxisStyle', 1},           'badAxisStyle';
+    {name, 1, 0, figNum, 'r-', 1, [], [], 'round'},           'badAxisStyle'};
+for ith_case = 1:size(badCalls,1)
+    errorID = '';
+    try
+        fcn_MapGen_generatePolysFromName(badCalls{ith_case,1}{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:generatePolysFromName:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+
+    % Make sure plot did NOT open up
+    figHandles = get(groot, 'Children');
+    assert(~any(figHandles==figNum), 'case %.0f opened a figure', ith_case);
+end
+
+%% TEST case: line specifications that look like the start of an option name
+figNum = 20006;
+titleString = sprintf('TEST case: line specifications that look like the start of an option name');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+fcn_MapGen_generatePolysFromName("HST 1 30", 1, 0, figNum, 'c', 2); % c as in Color, but it means cyan
+lineHandle = findobj(figHandle,'Type','line');
+assert(isequal(lineHandle.Color,[0 1 1]));
+assert(isequal(lineHandle.LineWidth,2));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -192,7 +375,7 @@ line_style = 'r-';
 line_width = 2;
 
 % Call the function
-[polytopes, h_fig] = fcn_MapGen_generatePolysFromName(map_name, plot_flag, disp_name, ([]), (line_style), (line_width));
+[polytopes, h_fig] = fcn_MapGen_generatePolysFromName(map_name, plot_flag, disp_name, FigNum=[], LineSpec=line_style, LineWidth=line_width);
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -236,7 +419,7 @@ line_style = 'r-';
 line_width = 2;
 
 % Call the function
-[polytopes, h_fig] = fcn_MapGen_generatePolysFromName(map_name, plot_flag, disp_name, (-1), (line_style), (line_width));
+[polytopes, h_fig] = fcn_MapGen_generatePolysFromName(map_name, plot_flag, disp_name, FigNum=-1, LineSpec=line_style, LineWidth=line_width);
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -286,7 +469,7 @@ Niterations = 10;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    [polytopes, h_fig] = fcn_MapGen_generatePolysFromName(map_name, plot_flag, disp_name, ([]), (line_style), (line_width));
+    [polytopes, h_fig] = fcn_MapGen_generatePolysFromName(map_name, plot_flag, disp_name, FigNum=[], LineSpec=line_style, LineWidth=line_width);
 end
 slow_method = toc;
 
@@ -294,7 +477,7 @@ slow_method = toc;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    [polytopes, h_fig] = fcn_MapGen_generatePolysFromName(map_name, plot_flag, disp_name, (-1), (line_style), (line_width));
+    [polytopes, h_fig] = fcn_MapGen_generatePolysFromName(map_name, plot_flag, disp_name, FigNum=-1, LineSpec=line_style, LineWidth=line_width);
 end
 fast_method = toc;
 
@@ -339,7 +522,9 @@ assert(~any(figHandles==figNum));
 
 %% Fail conditions
 if 1==0
-    %
+
+    %% Fails because there is no such axis style
+    fcn_MapGen_generatePolysFromName("HST 1 30", 1, 0, FigNum=1, AxisStyle='round');
 
 end
 
@@ -357,19 +542,11 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
 
-% %% fcn_INTERNAL_loadExampleData
-% function [seed_points, V, C] = fcn_INTERNAL_loadExampleData
-%
-%
-% % pull halton set
-% halton_points = haltonset(2);
-% points_scrambled = scramble(halton_points,'RR2'); % scramble values
-%
-% % pick values from halton set
-% Halton_range = [1801 1901];
-% low_pt = Halton_range(1,1);
-% high_pt = Halton_range(1,2);
-% seed_points = points_scrambled(low_pt:high_pt,:);
-% [V,C] = voronoin(seed_points);
-% % V = V.*stretch;
-% end % Ends fcn_INTERNAL_loadExampleData
+%% fcn_INTERNAL_plotFacts
+function facts = fcn_INTERNAL_plotFacts(figHandle)
+% What the plot in a figure looks like: its lines, fills and axes
+axesHandle = figHandle.CurrentAxes;
+lineHandle = findobj(axesHandle,'Type','line');
+facts = {lineHandle.XData, lineHandle.YData, lineHandle.Color, lineHandle.LineStyle, lineHandle.LineWidth, ...
+    numel(findall(axesHandle,'Type','patch')), axis(axesHandle), axesHandle.PlotBoxAspectRatio, axesHandle.DataAspectRatioMode};
+end % Ends fcn_INTERNAL_plotFacts

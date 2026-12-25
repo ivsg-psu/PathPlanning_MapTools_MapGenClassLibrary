@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_polytopeMapGen
-% Tests function: fcn_MapGen_polytopeMapGen
+% Tests: fcn_MapGen_polytopeMapGen
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -12,6 +14,11 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Calls use the new form, with FigNum=
+% - Added TEST cases 20001 to 20003: the older form, both forms at once, and
+%   % refused inputs. Checks each case's own figure, not gcf
 
 % TO-DO:
 % 
@@ -44,7 +51,7 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: basic example');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % generate Voronoi tiling from Halton points
 haltonRange = [1 200]; % range of Halton points to use to generate the tiling
@@ -58,13 +65,20 @@ sigma_radius = 0.002; % desired standard deviation in maximum radii
 min_rad = 0.0001; % minimum possible maximum radius for any obstacle
 shrink_seed = 1111; % seed used for randomizing the shrinking process
 
-% Call the function
+% The call, exactly as you would type it:
+%   haltonRange  - which Halton points to use, [low high]
+%   boundingBox  - keep only polytopes inside it, [xlow ylow xhigh yhigh]
+%   des_radius   - the average radius wanted
+%   sigma_radius - the standard deviation of the radius
+%   min_rad      - the smallest radius allowed
+%   shrink_seed  - the seed of the random numbers for the radii
+%   FigNum       - the figure to plot into (omit it for no plot)
 [map_polytopes,all_pts,mu_rad_final,sigma_rad_final] = ...
     fcn_MapGen_polytopeMapGen(...
     haltonRange,boundingBox,...
-    des_radius,sigma_radius,min_rad,shrink_seed,(figNum));
+    des_radius,sigma_radius,min_rad,shrink_seed,FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(map_polytopes));
@@ -96,7 +110,7 @@ assert(isequal(round(des_radius,3),round(mu_rad_final,3)));
 assert(isequal(round(sigma_radius,3),round(sigma_rad_final,3)));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes'))); % in this case's own figure, not gcf
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -123,6 +137,112 @@ fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 % fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
 % figure(figNum); clf;
 
+
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20001;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+haltonRange = [1 60];
+boundingBox = [0 0 1 1];
+byName = cell(1,4);     % all outputs
+byPosition = cell(1,4);
+
+% The same random numbers for each call, for functions that use them
+rng(1);
+[byName{:}] = fcn_MapGen_polytopeMapGen(haltonRange, boundingBox, 0.03, 0.005, 0.001, 3, FigNum=figNum);
+NobjectsByName = numel(findobj(figHandle));
+
+clf(figHandle);
+rng(1);
+[byPosition{:}] = fcn_MapGen_polytopeMapGen(haltonRange, boundingBox, 0.03, 0.005, 0.001, 3, figNum);
+assert(isequaln(byPosition,byName));
+assert(isequal(numel(findobj(figHandle)),NobjectsByName));
+assert(~isempty(findobj(figHandle,'Type','axes'))); % in this case's own figure, not gcf
+
+% The same without a figure, and in fast mode
+for thisFigNum = {[],-1}
+    rng(1);
+    [byName{:}] = fcn_MapGen_polytopeMapGen(haltonRange, boundingBox, 0.03, 0.005, 0.001, 3, FigNum=thisFigNum{1});
+    rng(1);
+    [byPosition{:}] = fcn_MapGen_polytopeMapGen(haltonRange, boundingBox, 0.03, 0.005, 0.001, 3, thisFigNum{1});
+    assert(isequaln(byPosition,byName));
+end
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20002;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+haltonRange = [1 60];
+boundingBox = [0 0 1 1];
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopeMapGen(haltonRange, boundingBox, 0.03, 0.005, 0.001, 3, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopeMapGen:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20003;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+haltonRange = [1 60];
+boundingBox = [0 0 1 1];
+goodInputs = {haltonRange, boundingBox, 0.03, 0.005, 0.001, 3};
+
+% Input 1: haltonRange
+badValues = {
+    [1.5 60];   % not integers
+    [1 60 3];   % three numbers
+    [1; 60];    % a column
+    [1 NaN];    % a NaN
+    [];         % nothing
+    'ab'        % text
+    };
+for ith_case = 1:numel(badValues)
+    theseInputs = goodInputs;
+    theseInputs{1} = badValues{ith_case};
+    errorID = '';
+    try
+        fcn_MapGen_polytopeMapGen(theseInputs{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopeMapGen:badHaltonRange'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Input 2: boundingBox
+badValues = {
+    [0 0 1];                  % three numbers
+    [0; 0; 1; 1];             % a column
+    [0 0 NaN 1];              % a NaN
+    [];                       % nothing
+    'abcd';                   % text
+    cat(3,[0 0],[1 1])        % 2 numbers, stacked
+    };
+for ith_case = 1:numel(badValues)
+    theseInputs = goodInputs;
+    theseInputs{2} = badValues{ith_case};
+    errorID = '';
+    try
+        fcn_MapGen_polytopeMapGen(theseInputs{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopeMapGen:badBoundingBox'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -163,7 +283,7 @@ shrink_seed = 1111; % seed used for randomizing the shrinking process
 [map_polytopes,all_pts,mu_rad_final,sigma_rad_final] = ...
     fcn_MapGen_polytopeMapGen(...
     haltonRange,boundingBox,...
-    des_radius,sigma_radius,min_rad,shrink_seed,([]));
+    des_radius,sigma_radius,min_rad,shrink_seed,FigNum=[]);
 
 % Check variable types
 assert(isstruct(map_polytopes));
@@ -220,7 +340,7 @@ shrink_seed = 1111; % seed used for randomizing the shrinking process
 [map_polytopes,all_pts,mu_rad_final,sigma_rad_final] = ...
     fcn_MapGen_polytopeMapGen(...
     haltonRange,boundingBox,...
-    des_radius,sigma_radius,min_rad,shrink_seed,(-1));
+    des_radius,sigma_radius,min_rad,shrink_seed,FigNum=-1);
 
 % Check variable types
 assert(isstruct(map_polytopes));
@@ -284,7 +404,7 @@ for ith_test = 1:Niterations
     [map_polytopes,all_pts,mu_rad_final,sigma_rad_final] = ...
         fcn_MapGen_polytopeMapGen(...
         haltonRange,boundingBox,...
-        des_radius,sigma_radius,min_rad,shrink_seed,([]));
+        des_radius,sigma_radius,min_rad,shrink_seed,FigNum=[]);
 end
 slow_method = toc;
 
@@ -295,7 +415,7 @@ for ith_test = 1:Niterations
     [map_polytopes,all_pts,mu_rad_final,sigma_rad_final] = ...
         fcn_MapGen_polytopeMapGen(...
         haltonRange,boundingBox,...
-        des_radius,sigma_radius,min_rad,shrink_seed,(-1));
+        des_radius,sigma_radius,min_rad,shrink_seed,FigNum=-1);
 end
 fast_method = toc;
 

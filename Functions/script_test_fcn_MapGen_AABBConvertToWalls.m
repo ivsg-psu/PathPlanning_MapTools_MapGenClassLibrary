@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_AABBConvertToWalls
 % Tests: fcn_MapGen_AABBConvertToWalls
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -12,6 +14,12 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demo shows the new form of the call, with FigNum=
+% - Added TEST cases 20001 to 20004: the older form, both forms at once,
+%   % and which boxes are allowed
+% - Added both forms to the FAST cases; checks each case's own figure
 
 % TO-DO:
 % 
@@ -44,15 +52,19 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: basic demo');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
+% The box: [xmin ymin xmax ymax]
 AABB = [0 0 1 1];
 
-% Call the function
-walls = fcn_MapGen_AABBConvertToWalls(AABB, (figNum));
+% The call, exactly as you would type it:
+%   AABB   - the box, defined above
+%   FigNum - the figure to plot into (omit it for no plot)
+walls = fcn_MapGen_AABBConvertToWalls(AABB, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
+% For automatic testing only: check the results
 % Check variable types
 assert(isnumeric(walls));
 
@@ -62,8 +74,9 @@ assert(isequal(size(walls),[5 2]));
 % Check variable values
 assert(isequal(walls,[0,0;1,0;1,1;0,1;0,0]));
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+% Make sure plot opened up: this case's figure has axes in it. (Do not
+% check gcf: in hidden runs MATLAB can make an earlier figure current.)
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -83,13 +96,119 @@ assert(isequal(get(gcf,'Number'),figNum));
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
 
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20001;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+AABB = [2 3 5 9];
+wallsByName = fcn_MapGen_AABBConvertToWalls(AABB, FigNum=figNum);
+axesHandle = findobj(figHandle,'Type','axes');
+limitsByName = axis(axesHandle);
+Nlines = numel(findobj(axesHandle,'Type','line'));
+
+clf(figHandle);
+wallsByPosition = fcn_MapGen_AABBConvertToWalls(AABB, figNum);
+axesHandle = findobj(figHandle,'Type','axes');
+
+assert(isequal(wallsByName,[2 3; 5 3; 5 9; 2 9; 2 3]));
+assert(isequal(wallsByPosition,wallsByName));
+assert(isequal(axis(axesHandle),limitsByName));
+assert(isequal(limitsByName,[-1.5 8.5 -0.5 12.5]));
+assert(isequal(numel(findobj(axesHandle,'Type','line')),Nlines));
+assert(Nlines==1);
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20002;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+AABB = [0 0 1 1];
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_AABBConvertToWalls(AABB, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:AABBConvertToWalls:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% An empty one counts as not given
+walls = fcn_MapGen_AABBConvertToWalls(AABB, [], FigNum=-1);
+assert(isequal(walls,[0,0;1,0;1,1;0,1;0,0]));
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: boxes that are allowed
+figNum = 20003;
+titleString = sprintf('TEST case: boxes that are allowed');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+% Any kind of number is allowed, and the walls are of the same kind
+expectedWalls = [0,0;1,0;1,1;0,1;0,0];
+for thisType = {'double','single','int32','uint8'}
+    walls = fcn_MapGen_AABBConvertToWalls(cast([0 0 1 1],thisType{1}));
+    assert(isa(walls,thisType{1}));
+    assert(isequal(walls,expectedWalls));
+end
+
+% A box without limits
+walls = fcn_MapGen_AABBConvertToWalls([-Inf -Inf Inf Inf]);
+assert(isequal(walls,[-Inf -Inf; Inf -Inf; Inf Inf; -Inf Inf; -Inf -Inf]));
+
+% The order of the numbers is not checked
+walls = fcn_MapGen_AABBConvertToWalls([1 1 0 0]);
+assert(isequal(walls,[1 1; 0 1; 0 0; 1 0; 1 1]));
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: boxes that are not allowed are errors, but not checked in fast mode
+figNum = 20004;
+titleString = sprintf('TEST case: boxes that are not allowed are errors, but not checked in fast mode');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+badBoxes = {
+    [0 0 1];                      % three numbers
+    [0 0 1 1 1];                  % five numbers
+    [0; 0; 1; 1];                 % a column
+    [0 0 1 1; 0 0 1 1];           % two boxes
+    cat(3,[0 0 1 1],[0 0 1 1]);   % two boxes, stacked
+    [];                           % nothing
+    zeros(0,4);                   % no rows
+    [0 0 NaN 1];                  % a NaN
+    'abcd';                       % text
+    "abcd";                       % a string
+    [false false true true];      % true and false
+    {0 0 1 1};                    % a cell array
+    struct('AABB',[0 0 1 1])};    % a structure
+for ith_case = 1:size(badBoxes,1)
+    errorID = '';
+    try
+        fcn_MapGen_AABBConvertToWalls(badBoxes{ith_case});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:AABBConvertToWalls:badAABB'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Fast mode skips the check
+walls = fcn_MapGen_AABBConvertToWalls([0 0 NaN 1], FigNum=-1);
+assert(isequaln(walls,[0 0; NaN 0; NaN 1; 0 1; 0 0]));
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -117,7 +236,9 @@ figure(figNum); close(figNum);
 AABB = [0 0 1 1];
 
 % Call the function
-walls = fcn_MapGen_AABBConvertToWalls(AABB, ([]));
+walls = fcn_MapGen_AABBConvertToWalls(AABB, FigNum=[]);
+assert(isequal(walls, fcn_MapGen_AABBConvertToWalls(AABB, ([])))); % the older form
+assert(isequal(walls, fcn_MapGen_AABBConvertToWalls(AABB)));
 
 % Check variable types
 assert(isnumeric(walls));
@@ -141,7 +262,8 @@ figure(figNum); close(figNum);
 AABB = [0 0 1 1];
 
 % Call the function
-walls = fcn_MapGen_AABBConvertToWalls(AABB, (-1));
+walls = fcn_MapGen_AABBConvertToWalls(AABB, FigNum=-1);
+assert(isequal(walls, fcn_MapGen_AABBConvertToWalls(AABB, (-1)))); % the older form
 
 % Check variable types
 assert(isnumeric(walls));
@@ -171,7 +293,7 @@ Niterations = 100;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    walls = fcn_MapGen_AABBConvertToWalls(AABB, ([]));
+    walls = fcn_MapGen_AABBConvertToWalls(AABB, FigNum=[]);
 end
 slow_method = toc;
 
@@ -179,7 +301,7 @@ slow_method = toc;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    walls = fcn_MapGen_AABBConvertToWalls(AABB, (-1));
+    walls = fcn_MapGen_AABBConvertToWalls(AABB, FigNum=-1);
 end
 fast_method = toc;
 
@@ -224,7 +346,12 @@ assert(~any(figHandles==figNum));
 
 %% Fail conditions
 if 1==0
-    %
+
+    %% Fails because the box has only three numbers
+    fcn_MapGen_AABBConvertToWalls([0 0 1]);
+
+    %% Fails because the figure number is given twice
+    fcn_MapGen_AABBConvertToWalls([0 0 1 1], 1, FigNum=1);
 
 end
 

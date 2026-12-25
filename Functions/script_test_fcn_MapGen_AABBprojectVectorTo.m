@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_AABBprojectVectorTo
 % Tests: fcn_MapGen_AABBprojectVectorTo
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -15,6 +17,15 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Real cases: before, every call and every check was commented out. The
+%   % expected values are worked out by hand, in the comments
+% - The demo shows the new form of the call, with SnapType= and FigNum=
+% - Added cases for the older form, both forms at once, and inputs that are
+%   % not allowed
+% - Added TEST case 20006: wallNumber for a point inside the box with
+%   % SnapType=1 (B024)
 
 % TO-DO:
 % 
@@ -42,35 +53,33 @@ close all;
 close all;
 fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 
-%% DEMO case: self-intersection
+%% DEMO case: project a point onto the wall of its box
 figNum = 10001;
-titleString = sprintf('DEMO case: self-intersection');
+titleString = sprintf('DEMO case: project a point onto the wall of its box');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.3 0.2];
-snapType = 0;
+axisAlignedBoundingBox = [0 0 1 1]; % [xmin ymin xmax ymax]
+projectionVector = [0.3 0.2];       % the test point, [x y]
 
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
+% The call, exactly as you would type it:
+%   axisAlignedBoundingBox - the box, defined above
+%   projectionVector       - the test point, defined above
+%   SnapType               - 0: along the line from the middle of the box
+%   FigNum                 - the figure to plot into (omit it for no plot)
+[snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, SnapType=0, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([0.1667         0],round(snapPoint,4)))
-% assert(isequal(1,wallNumber))
+% For automatic testing only: check the results
+% From the middle, [0.5 0.5], the direction is [-0.2 -0.3]. The bottom wall
+% is 0.5 down, so x = 0.5 - 0.2*(0.5/0.3) = 1/6
+assert(isequal(size(snapPoint),[1 2]));
+assert(max(abs(snapPoint-[1/6 0]))<1E-12);
+assert(isequal(wallNumber,1));
 
 % Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% Test cases start here. These are very simple, usually trivial
@@ -88,511 +97,165 @@ sgtitle(titleString, 'Interpreter','none');
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=TESTS
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-%% Snap Type 0
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%
-%   _____                     _______                    ___
-%  / ____|                   |__   __|                  / _ \
-% | (___  _ __   __ _ _ __      | |_   _ _ __   ___    | | | |
-%  \___ \| '_ \ / _` | '_ \     | | | | | '_ \ / _ \   | | | |
-%  ____) | | | | (_| | |_) |    | | |_| | |_) |  __/   | |_| |
-% |_____/|_| |_|\__,_| .__/     |_|\__, | .__/ \___|    \___/
-%                    | |            __/ | |
-%                    |_|           |___/|_|
-
-% See: http://patorjk.com/software/taag/#p=display&f=Big&t=Snap%20Type%20%20%200
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% All snap type 0 start with number 2
-
 close all;
-fprintf(1,'Figure: 2XXXXXX: TEST mode cases with Snap Type 0\n');
+fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 
-%% TEST case: inside, close to bottom
+%% TEST case: SnapType 0, a point inside, toward each of the four walls
 figNum = 20001;
-titleString = sprintf('TEST case: inside, close to bottom');
+titleString = sprintf('TEST case: SnapType 0, a point inside, toward each of the four walls');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
 
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.3 0.2];
-snapType = 0;
+% The middle is [0.5 0.5]. Each expected point is the middle, plus the
+% direction to the test point, made long enough to reach the wall:
+cases = {
+    [0.3 0.2], [1/6 0],   1;  % direction [-0.2 -0.3], times 0.5/0.3
+    [0.8 0.4], [1 1/3],   2;  % direction [ 0.3 -0.1], times 0.5/0.3
+    [0.6 0.9], [0.625 1], 3;  % direction [ 0.1  0.4], times 0.5/0.4
+    [0.2 0.7], [0 5/6],   4}; % direction [-0.3  0.2], times 0.5/0.3
+for ith_case = 1:size(cases,1)
+    [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo([0 0 1 1], cases{ith_case,1}, SnapType=0);
+    assert(max(abs(snapPoint-cases{ith_case,2}))<1E-12, 'case %.0f', ith_case);
+    assert(isequal(wallNumber,cases{ith_case,3}), 'case %.0f', ith_case);
+end
 
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([0.1667         0],round(snapPoint,4)))
-% assert(isequal(1,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-
-%% TEST case: inside, close to right
+%% TEST case: SnapType 0, in a box that is not square and not at the origin
 figNum = 20002;
-titleString = sprintf('TEST case: inside, close to right');
+titleString = sprintf('TEST case: SnapType 0, in a box that is not square and not at the origin');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
 
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.8 0.4];
-snapType = 0;
+% The middle is [12 -4], the direction [1 0.2]. The right wall is 2 to the
+% right, so y = -4 + 0.2*2
+[snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo([10 -5 14 -3], [13 -3.8]);
+assert(max(abs(snapPoint-[14 -3.6]))<1E-12);
+assert(isequal(wallNumber,2));
 
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([1.0000    0.3333],round(snapPoint,4)))
-% assert(isequal(2,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-%% TEST case: inside, close to top
+%% TEST case: a point outside stays where it is, with either snap type
 figNum = 20003;
-titleString = sprintf('TEST case: inside, close to top');
+titleString = sprintf('TEST case: a point outside stays where it is, with either snap type');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
 
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.6 0.9];
-snapType = 0;
+% The wall is the one that the line from the middle passes through
+cases = {
+    [0.3 -0.2], 1;
+    [1.2 0.4],  2;
+    [0.6 1.1],  3;
+    [-0.2 0.7], 4};
+for snapType = [0 1]
+    for ith_case = 1:size(cases,1)
+        [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo([0 0 1 1], cases{ith_case,1}, SnapType=snapType);
+        assert(isequal(snapPoint,cases{ith_case,1}), 'case %.0f', ith_case);
+        assert(isequal(wallNumber,cases{ith_case,2}), 'case %.0f', ith_case);
+    end
+end
 
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([0.6250    1.0000],round(snapPoint,4)))
-% assert(isequal(3,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-%% TEST case: inside, close to left
+%% TEST case: a point on the wall counts as outside, and stays where it is
 figNum = 20004;
-titleString = sprintf('TEST case: inside, close to left');
+titleString = sprintf('TEST case: a point on the wall counts as outside, and stays where it is');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
 
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.2 0.7];
-snapType = 0;
+[snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo([0 0 1 1], [1 0.75]);
+assert(isequal(snapPoint,[1 0.75]));
+assert(isequal(wallNumber,2));
 
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([0    0.8333],round(snapPoint,4)))
-% assert(isequal(4,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-%% TEST case: outside, close to bottom
+%% TEST case: SnapType 1, a point inside moves straight to the closest wall
 figNum = 20005;
-titleString = sprintf('TEST case: outside, close to bottom');
+titleString = sprintf('TEST case: SnapType 1, a point inside moves straight to the closest wall');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
 
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.3 -0.2];
-snapType = 0;
+% Only one of x and y changes. (The wall number is in the next case)
+cases = {
+    [0.3 0.2], [0.3 0];   % down
+    [0.8 0.4], [1 0.4];   % right
+    [0.6 0.9], [0.6 1];   % up
+    [0.2 0.7], [0 0.7]};  % left
+for ith_case = 1:size(cases,1)
+    snapPoint = fcn_MapGen_AABBprojectVectorTo([0 0 1 1], cases{ith_case,1}, SnapType=1);
+    assert(isequal(snapPoint,cases{ith_case,2}), 'case %.0f', ith_case);
+end
 
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([0.3000   -0.2000],round(snapPoint,4)))
-% assert(isequal(1,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-%% check snap type 1
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%
-%   _____                     _______                   __
-%  / ____|                   |__   __|                 /_ |
-% | (___  _ __   __ _ _ __      | |_   _ _ __   ___     | |
-%  \___ \| '_ \ / _` | '_ \     | | | | | '_ \ / _ \    | |
-%  ____) | | | | (_| | |_) |    | | |_| | |_) |  __/    | |
-% |_____/|_| |_|\__,_| .__/     |_|\__, | .__/ \___|    |_|
-%                    | |            __/ | |
-%                    |_|           |___/|_|
-% See: http://patorjk.com/software/taag/#p=display&f=Big&t=Snap%20Type%20%20%201
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% All Snap Type 1 tests start with number 3
-close all;
-fprintf(1,'Figure: 3XXXXXX: TEST mode cases with Snap Type 1\n');
-
-%% TEST case: Snap type 1, inside, close to bottom
-figNum = 30001;
-titleString = sprintf('TEST case: Snap type 1, inside, close to bottom');
+%% TEST case: SnapType 1, the wall number for a point inside (B024)
+figNum = 20006;
+titleString = sprintf('TEST case: SnapType 1, the wall number for a point inside (B024)');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
 
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.3 0.2];
-snapType = 1;
+% The points of the case before, and the wall that each one moves to: 1 is
+% the bottom, 2 the right, 3 the top, 4 the left
+cases = {
+    [0.3 0.2], [0.3 0], 1;
+    [0.8 0.4], [1 0.4], 2;
+    [0.6 0.9], [0.6 1], 3;
+    [0.2 0.7], [0 0.7], 4};
+for ith_case = 1:size(cases,1)
+    [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo([0 0 1 1], cases{ith_case,1}, SnapType=1);
+    assert(isequal(snapPoint,cases{ith_case,2}), 'case %.0f', ith_case);
+    assert(isequal(wallNumber,cases{ith_case,3}), 'case %.0f', ith_case);
+end
 
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([0.3         0],round(snapPoint,4)))
-% assert(isequal(1,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-%% TEST case: Snap type 1, inside, close to right
-figNum = 30002;
-titleString = sprintf('TEST case: Snap type 1, inside, close to right');
+%% TEST case: the older form, with the options by position, gives the same
+figNum = 20101;
+titleString = sprintf('TEST case: the older form, with the options by position, gives the same');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.8 0.4];
-snapType = 1;
+AABB = [0 0 1 1];
+testPoint = [0.8 0.4];
+[snapByName, wallByName] = fcn_MapGen_AABBprojectVectorTo(AABB, testPoint, SnapType=0, FigNum=figNum);
+assert(isequal(numel(findobj(figHandle,'Type','line')),4));
 
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
+sameCalls = {{0,figNum}, {}, {[]}, {[],[]}, {0}, {0,-1}, {'SnapType',0}, {'FigNum',-1}, {[],'FigNum',-1}};
+for ith_case = 1:numel(sameCalls)
+    [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(AABB, testPoint, sameCalls{ith_case}{:});
+    assert(isequal(snapPoint,snapByName) && isequal(wallNumber,wallByName), 'case %.0f', ith_case);
+end
+assert(isequal(numel(findobj(figHandle,'Type','line')),4));
 
-sgtitle(titleString, 'Interpreter','none');
+% The other snap type, by position
+assert(isequal(fcn_MapGen_AABBprojectVectorTo(AABB, testPoint, 1),[1 0.4]));
 
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([1.0000    0.4],round(snapPoint,4)))
-% assert(isequal(2,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-%% TEST case: Snap type 1, inside, close to top
-figNum = 30003;
-titleString = sprintf('TEST case: Snap type 1, inside, close to top');
+%% TEST case: an option given both ways is an error
+figNum = 20102;
+titleString = sprintf('TEST case: an option given both ways is an error');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figure(figNum); close(figNum);
 
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.6 0.9];
-snapType = 1;
+bothWays = {{1,'SnapType',1}, {[],-1,'FigNum',figNum}};
+for ith_case = 1:numel(bothWays)
+    errorID = '';
+    try
+        fcn_MapGen_AABBprojectVectorTo([0 0 1 1], [0.3 0.2], bothWays{ith_case}{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:AABBprojectVectorTo:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
 
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
 
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([0.6    1.0000],round(snapPoint,4)))
-% assert(isequal(3,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-
-%% TEST case: Snap type 1, inside, close to left
-figNum = 30004;
-titleString = sprintf('TEST case: Snap type 1, inside, close to left');
+%% TEST case: inputs that are not allowed
+figNum = 20103;
+titleString = sprintf('TEST case: inputs that are not allowed');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
 
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.2 0.7];
-snapType = 1;
-
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([0    0.7],round(snapPoint,4)))
-% assert(isequal(4,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-%% TEST case: Snap type 1, inside, close to bottom
-figNum = 30005;
-titleString = sprintf('TEST case: Snap type 1, inside, close to bottom');
-fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
-
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.3 -0.2];
-snapType = 1;
-
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([0.3000   -0.2000],round(snapPoint,4)))
-% assert(isequal(1,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-%% TEST case: Snap type 1, outside, close to right
-figNum = 30006;
-titleString = sprintf('TEST case: Snap type 1, outside, close to right');
-fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
-
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [1.2 0.4];
-snapType = 1;
-
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([1.2000    0.4000],round(snapPoint,4)))
-% assert(isequal(2,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-%% TEST case: Snap type 1, outside, close to top
-figNum = 30006;
-titleString = sprintf('TEST case: Snap type 1, outside, close to top');
-fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
-
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.6 1.1];
-snapType = 1;
-
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([0.6000    1.1000],round(snapPoint,4)))
-% assert(isequal(3,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-%% TEST case: Snap type 1, outside, close to top
-figNum = 30007;
-titleString = sprintf('TEST case: Snap type 1, outside, close to top');
-fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
-
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.6 1.1];
-snapType = 1;
-
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([0.6000    1.1000],round(snapPoint,4)))
-% assert(isequal(3,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-%% TEST case: Snap type 1, outside, close to left
-figNum = 30008;
-titleString = sprintf('TEST case: Snap type 1, outside, close to left');
-fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
-
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [-0.2 0.7];
-snapType = 1;
-
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([-0.2000    0.7000],round(snapPoint,4)))
-% assert(isequal(4,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
-%% check snap type 2
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%
-%   _____                     _______                   ___
-%  / ____|                   |__   __|                 |__ \
-% | (___  _ __   __ _ _ __      | |_   _ _ __   ___       ) |
-%  \___ \| '_ \ / _` | '_ \     | | | | | '_ \ / _ \     / /
-%  ____) | | | | (_| | |_) |    | | |_| | |_) |  __/    / /_
-% |_____/|_| |_|\__,_| .__/     |_|\__, | .__/ \___|   |____|
-%                    | |            __/ | |
-%                    |_|           |___/|_|
-% See: http://patorjk.com/software/taag/#p=display&f=Big&t=Snap%20Type%20%20%202
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% All snap type 2's start with the number 4
-close all;
-fprintf(1,'Figure: 4XXXXXX: TEST mode cases with Snap Type 2\n');
-
-%% TEST case: Snap type 2, user-defined vector
-figNum = 40001;
-titleString = sprintf('TEST case: Snap type 2, user-defined vector');
-fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
-
-axisAlignedBoundingBox = [0 0 1 1];
-projectionVector = [0.2 0.7; 0.2 0.9];
-snapType = 2;
-
-% Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (figNum) );
-
-sgtitle(titleString, 'Interpreter','none');
-
-% Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
-
-% Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
-
-% Check variable values
-% assert(isequal([0.2000    1.0000],round(snapPoint,4)))
-% assert(isequal(3,wallNumber))
-
-% Make sure plot opened up
-% assert(isequal(get(gcf,'Number'),figNum));
-
+goodBox = [0 0 1 1];
+goodPoint = [0.3 0.2];
+badInputs = {
+    [0 0 1],     goodPoint,            'badAxisAlignedBoundingBox'; % three numbers
+    [0 0 NaN 1], goodPoint,            'badAxisAlignedBoundingBox'; % a NaN
+    goodBox,     [0.2 0.7; 0.2 0.9],   'badProjectionVector';       % two points
+    goodBox,     [1 2 3],              'badProjectionVector';       % three columns
+    goodBox,     [NaN 0],              'badProjectionVector';       % a NaN
+    goodBox,     [],                   'badProjectionVector'};      % nothing
+for ith_case = 1:size(badInputs,1)
+    errorID = '';
+    try
+        fcn_MapGen_AABBprojectVectorTo(badInputs{ith_case,1}, badInputs{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:AABBprojectVectorTo:' badInputs{ith_case,3}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
 
 
 %% Fast Mode Tests
@@ -623,23 +286,23 @@ projectionVector = [0.3 0.2];
 snapType = 0;
 
 % Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), ([]) );
+[snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), ([]) );
 
 % Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
+assert(isnumeric(snapPoint));
+assert(isnumeric(wallNumber));
 
 % Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
+assert(isequal(size(snapPoint),[1 2]));
+assert(isequal(size(wallNumber),[1 1]));
 
 % Check variable values
-% assert(isequal([0.1667         0],round(snapPoint,4)))
-% assert(isequal(1,wallNumber))
+assert(isequal([0.1667         0],round(snapPoint,4)))
+assert(isequal(1,wallNumber))
 
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
-% assert(~any(figHandles==figNum));
+assert(~any(figHandles==figNum));
 
 
 %% Basic fast mode - NO FIGURE, FAST MODE
@@ -652,23 +315,23 @@ projectionVector = [0.3 0.2];
 snapType = 0;
 
 % Call the function
-%  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (-1) );
+[snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (-1) );
 
 % Check variable types
-% assert(isnumeric(snapPoint));
-% assert(isnumeric(wallNumber));
+assert(isnumeric(snapPoint));
+assert(isnumeric(wallNumber));
 
 % Check variable sizes
-% assert(isequal(size(snapPoint),[1 2]));
-% assert(isequal(size(wallNumber),[1 1]));
+assert(isequal(size(snapPoint),[1 2]));
+assert(isequal(size(wallNumber),[1 1]));
 
 % Check variable values
-% assert(isequal([0.1667         0],round(snapPoint,4)))
-% assert(isequal(1,wallNumber))
+assert(isequal([0.1667         0],round(snapPoint,4)))
+assert(isequal(1,wallNumber))
 
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
-% assert(~any(figHandles==figNum));
+assert(~any(figHandles==figNum));
 
 
 %% Compare speeds of pre-calculation versus post-calculation versus a fast variant
@@ -687,7 +350,7 @@ Niterations = 100;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    %  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), ([]) );
+    [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), ([]) );
 end
 slow_method = toc;
 
@@ -695,13 +358,13 @@ slow_method = toc;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    %  [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (-1) );
+    [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(axisAlignedBoundingBox, projectionVector, (snapType), (-1) );
 end
 fast_method = toc;
 
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
-% assert(~any(figHandles==figNum));
+assert(~any(figHandles==figNum));
 
 % Plot results as bar chart
 figure(373737);
@@ -717,7 +380,7 @@ ylabel('Execution time (Milliseconds)')
 
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
-% assert(~any(figHandles==figNum));
+assert(~any(figHandles==figNum));
 
 
 %% BUG cases

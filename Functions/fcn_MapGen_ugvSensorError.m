@@ -8,24 +8,26 @@ Scanning_Results, ...
 Position_Uncertainty, ...
 Angular_Uncertainty, ...
 Laser_Uncertainty, ...
-varargin...
+figNum, ...
+options...
 )
 % fcn_MapGen_ugvSensorError
 % calculates error in sensed locations from a UGV perspective
 % 
 %     Detailed description is as follows:
-%     - scanning_results is a Nx3 matrix, N being the number of received
+%     - scanning_results is a cell array, {R, beta, kappa}. Each entry is a
+%     number, or a matrix with one value per received
 %     lidar points or sensor scans
 %         -- entry 1: R (range or distance of laser point)
 %         -- entry 2: beta (scanning angle of respective laser point)
 %         -- entry 3: kappa (heading of vehicle wrt Euclidian line)
 %     
-%     - position_uncertainty is a vector of constants
+%     - position_uncertainty is a cell array of constants
 %         -- entry 1: dx0 (uncertainty of sensor location in x direction)
 %         -- entry 2: dy0 (uncertainty of sensor location in y direction)
 %         -- entry 3: dz0 (uncertainty of sensor location in z direction)
 %     
-%     -angular_uncertainty is a vector of constants
+%     -angular_uncertainty is a cell array of constants
 %         -- entry 1: domega (uncertainty of sensor pointing angle around the
 %         x axis)
 %         -- entry 1: dpsi (uncertainty of sensor pointing angle around the
@@ -33,7 +35,7 @@ varargin...
 %         -- entry 1: dkappa (uncertainty of sensor pointing angle around the
 %         z axis)
 %     
-%     -laser_uncertainty is a vector of constants
+%     -laser_uncertainty is a cell array of constants
 %         -- entry 1: dbeta (uncertainty of scanning angle around x axis)
 %         -- entry 2: dR (uncertainty of scanning range value)
 %     
@@ -97,30 +99,31 @@ varargin...
 %    Position_Uncertainty, ...
 %    Angular_Uncertainty, ...
 %    Laser_Uncertainty, ...
-%    (figNum) ...
+%    (FigNum=figNum) ...
 %    )
 % 
+% The older form, with the figure number by position, still works. It is kept
+% for existing code, and will be removed some day.
+%
 % INPUTS:
 % 
-%     Scanning_Results: a Nx3 matrix, N being the number of received lidar 
-%     points or sensor scans
+%     Scanning_Results: a cell array, {R, beta, kappa}, for the received
+%     lidar points or sensor scans (see long description)
 % 
-%     Position_Uncertainty: a 1x3 vector of constants defining uncertainty 
+%     Position_Uncertainty: a cell array of 3 constants defining uncertainty 
 %     in the x, y, and z directions
 % 
-%     Angular_Uncertainty: a 1x3 vector of constants defining uncertainty 
+%     Angular_Uncertainty: a cell array of 3 constants defining uncertainty 
 %     in the x, y, and z pointing angle (in degrees)
 % 
-%     Laser_Uncertainty: a 1x2 vector of constants defining uncertainty in 
+%     Laser_Uncertainty: a cell array of 2 constants defining uncertainty in 
 %     the LIDAR (see long description)
 % 
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
+%      FigNum: a figure number to plot results. Default is [] (no figure).
+%      If set to -1, skips any input checking or debugging, no figures will
+%      be generated, and sets up code to maximize speed.
 % 
 % 
 % OUTPUTS:
@@ -134,7 +137,7 @@ varargin...
 % 
 % DEPENDENCIES:
 % 
-%     fcn_DebugTools_checkInputsToFunctions
+%     (none outside base MATLAB)
 % 
 % 
 % EXAMPLES:
@@ -144,6 +147,8 @@ varargin...
 % 
 % This function was written on 2021_07_07 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % 
 % REVISION HISTORY:
@@ -163,6 +168,11 @@ varargin...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - The header says that the inputs are cell arrays, as the code needs
 
 % TO-DO:
 % 
@@ -171,14 +181,32 @@ varargin...
 
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    Scanning_Results
+    Position_Uncertainty
+    Angular_Uncertainty
+    Laser_Uncertainty
+    figNum = []            % OLD positional 5th input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:ugvSensorError:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 5; % The largest Number of argument inputs to the function
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
 flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
+if isequal(figNum,-1)
     flag_do_debug = 0; % % % % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
@@ -219,21 +247,37 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(4,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
+
+        % Check the Scanning_Results input
+        if ~iscell(Scanning_Results) || numel(Scanning_Results)<3
+            error('MapGen:ugvSensorError:badScanningResults', 'Scanning_Results must be a cell array, {R, beta, kappa}.');
+        end
+
+        % Check the Position_Uncertainty input
+        if ~iscell(Position_Uncertainty) || numel(Position_Uncertainty)<2
+            error('MapGen:ugvSensorError:badPositionUncertainty', 'Position_Uncertainty must be a cell array, {dx0, dy0, dz0}.');
+        end
+
+        % Check the Angular_Uncertainty input
+        if ~iscell(Angular_Uncertainty) || numel(Angular_Uncertainty)<3
+            error('MapGen:ugvSensorError:badAngularUncertainty', 'Angular_Uncertainty must be a cell array, {domega, dpsi, dkappa}.');
+        end
+
+        % Check the Laser_Uncertainty input
+        if ~iscell(Laser_Uncertainty) || numel(Laser_Uncertainty)<2
+            error('MapGen:ugvSensorError:badLaserUncertainty', 'Laser_Uncertainty must be a cell array, {dbeta, dR}.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    figure(figNum);
+    flag_do_plots = 1;
 end
 
 %% Start of main code
