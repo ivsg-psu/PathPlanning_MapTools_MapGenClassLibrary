@@ -17,7 +17,7 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 14:18*
+*As of: 2026-12-25 14:26*
 
 ### #1 The 13 new demos are reviewed, merged and released
 *Claude built 13 demos as panels with a menu window, fixed bugs B001, B002, B006, B007 and B008, and removed the older demos they cover (decisions D015 to D017). All tests pass in hidden runs. Merged as pull request #13. Sean gave feedback on 2026-12-25 at 2:31 AM (W015, W016) and 12:08 PM (B017, fixed). All fixes up to B020 are merged (pull request #15).*
@@ -28,7 +28,7 @@
 - **How:** `Documents/Documentation_MapGenClassLibrary_demos.md` has every panel of every demo in pictures, the test's steps, and what happened to the older demos.
 - **Then:** Claude changes what Sean asks for, and prepares the release notes (README.md has them, "In progress").
 - **Next by:** Sean
-- **Next:** Say whether T002 is finished, or name what else should change. The release (card #3) does not wait for it.
+- **Next:** Say whether T002 is finished, or name what else should change. The demos are released (W019); changes go into a next release.
 - **Sean's part:** Light: about 15 minutes to look.
 - **Duration:** Sean 15 min, Claude 30 min afterwards
 - **Can start:** now
@@ -51,22 +51,6 @@
 - **Waits on:** Sean's list of calling repos (question Q007 was answered "Not sure yet")
 - **As of:** 2026-12-15 01:59
 - **ID:** W009
-
-### #3 MapGen's new demos and fixes are released as MapGenClass_v2026_12_25
-*Other repos install MapGen from its newest release, and the last one has neither the 13 demos nor the fixes of B012 to B020 (D022).*
-- **Status:** Now
-- **Goal:** G2
-- **What:** Sean merges `claude/2026-12-25-settings-and-records`, then makes the release on GitHub.
-- **Why:** Until then, no other repo gets the fixes.
-- **How:** The release notes are in `README.md`, "Major release versions"; Claude posts them in the chat, ready to paste.
-- **Then:** Claude checks the release, and closes this card.
-- **Next by:** Sean
-- **Next:** Merge, then "Draft a new release" on GitHub: a full release, not a pre-release.
-- **Sean's part:** Light: one merge and one paste.
-- **Duration:** Sean 10 min
-- **Can start:** now
-- **As of:** 2026-12-25 14:18
-- **ID:** W019
 
 ## Someday
 - W015 Refine demo 6, growing obstacles by the size of the vehicle (Sean, 2026-12-25 02:31): "the use of a circle in panel 5 of 7 is confusing, as it would make a rounded dilation. As well, it mixes vehicle representation as a point and as an object. Need clearer visualizations comparing before and after representations of the vehicle / object pairs"
@@ -104,6 +88,7 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] W019 (card "MapGen's new demos and fixes are released as MapGenClass_v2026_12_25"): merged by Sean as pull request #16 (4e671d8) and released; checked on GitHub: a full release, marked Latest, its tag on 4e671d8 (2026-12-25)
 - [x] W017 and W018 (card "The fixes of B016 to B020 are merged"): merged into main by Sean as pull request #15 (64e20ba) (2026-12-25)
 - [x] W018 Sweep of every function that returns polytopes (D021; scratch `claudeRun_B018sweep`): each field compared with the corners, worked out without MapGen. Found B018 to B020, all fixed; none left. Seen and left: stored map 8 has no fields `radii`, `mean_radius`, `parent_poly_id`; one outline each in maps 4 and 5 crosses itself in a tiny place (under 0.004% of its area) (claude/2026-12-25-fix-b016, 2026-12-25)
 - [x] B018 Stored map 1: the `mean` of the 20 obstacles north of the canyon was 1.5 too low. Cause: the move north changed `yv` and `vertices` only. Guard: TEST case 20014 of `script_test_fcn_MapGen_loadTestMap`, all 9 maps (claude/2026-12-25-fix-b016, 2026-12-25)
