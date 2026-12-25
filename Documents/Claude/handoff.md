@@ -1,11 +1,11 @@
-# Handoff — 2026-12-25 14:03 ET
-Was doing: committing the kit's update of `.claude/settings.json`, which Sean restored from the stash, and the records of the merge of B016 to B020 (pull request #15, 64e20ba).
+# Handoff — 2026-12-25 14:18 ET
+Was doing: W019, the release request for MapGenClass_v2026_12_25 (D022). The branch below holds the release notes, the kit's update of `.claude/settings.json`, and the records of pull request #15.
 Branch: claude/2026-12-25-settings-and-records, started from main after pull request #15.
 Files touched (uncommitted): none
 Running now: nothing
-Next step: the release request, when Sean wants it (notes in `README.md`, "In progress"; last release MapGenClass_v2026_12_24). Work for the release can go on this branch if it is not merged yet. W015 (demo 6) is under Someday.
+Next step: after Sean's merge and release, check both (`gh release list`), and close card #3. The release's name must be MapGenClass_v2026_12_25, as in `README.md` and `script_demo_MapGen.m`. W015 (demo 6) is under Someday.
 Open questions: none
-Waiting on the user: whether T002 is finished; whether to release; the merge of this branch; the W009 caller list.
+Waiting on the user: the merge of this branch, then the release; whether T002 is finished; the W009 caller list.
 
 ## What to know about the fixes
 - **B012:** `fcn_MapGen_verticesCropCellToAABB` is new. `fcn_MapGen_verticesRemoveInfinite`, the old step, is no longer called by any function here; it stays, with its test, since other repos may call it. `fcn_MapGen_verticesCropToAABB` also has no caller left in the two fixed functions.

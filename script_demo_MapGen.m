@@ -270,6 +270,10 @@
 % - In fcn_MapGen_loadTestMap
 %   % * the starts and finishes of maps 4, 5 and 6 are now in the map's own
 %   %   % coordinates (B014)
+%   % * the centers of 20 obstacles in map 1 are corrected (B018)
+% - See README.md, "Major release versions", release
+%   % MapGenClass_v2026_12_25
+% (new release)
 
 
 % TO-DO:
@@ -299,8 +303,6 @@
 % - compare example script out of
 %   % fcn_MapGen_generatePolysFromVoronoiAABBWithTiling to code in this main
 %   % demo. remove the code if not being used anymore.
-% - rewrite fcn_MapGen_polytopesIncreaseVertexCount to use linspace between
-%   % X and Y vertices rather than interpolation. MUCH simpler.
 % - rework fcn_MapGen_polytopesPredictLengthCostRatio - code is very messy
 % - need to finish script_test_fcn_MapGen_AABBprojectVectorTo
 % - figure out difference between fcn_MapGen_generatePolysFromTiling and
