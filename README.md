@@ -617,7 +617,9 @@ Distributed under the MIT License. See `LICENSE` for more information.
 
 This code is still in development (alpha testing)
 
-### In progress: IVSG template release v1.10
+### MapGenClass_v2026_12_25
+
+MapGen has 13 new demos, makes maps from any seed points, and gives obstacles the right size, center and radii in many cases where it did not. Some returned numbers change: see "What may break".
 
 What's new:
 
@@ -651,6 +653,8 @@ What may break:
 * **Fewer polytopes than seed points** come back when a seed point is outside the box and no part of its cell is inside.
 * **Corners listed clockwise.** The fields mean, max_radius, min_radius, mean_radius and radii of such polytopes changed (see "Fixed"). Where fcn_MapGen_polytopesFillFieldsFromVertices turns the corners around, xv, yv and distances now follow the new order too. A shape with an inward corner keeps the order it was given.
 * **Added vertices are in other places.** fcn_MapGen_polytopesIncreaseVertexCount now steps along each side from its first corner, and lists each corner once. The number of vertices changes, and with it the diagram that fcn_MapGen_generateVoronoiDiagramBetweenPolytopes makes for nonconvex polytopes.
+
+Known problem: the polytope-shrinking code here is an older copy. The maintained version is the VertexSkeleton library, [https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton](https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton).
 
 ### MapGenClass_v2026_12_24
 

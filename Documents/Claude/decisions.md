@@ -118,3 +118,8 @@ Affects: W017, B016, B017, T002.
 "(A) B018 and a sweep (Recommended)": on the branch that waits for its merge, Claude fixes B018, then checks every function that returns polytopes for centers, areas, radii and side lengths that disagree with the corners, and fixes faults of that kind; returned numbers may change.  ← Q022 (it takes the place of Q021)
 Why: "so that we can get them all out in the same merge".
 Affects: W018, B018, B019, B020.
+
+## D022 · 2026-12-25 14:15 ET · Sean Brennan
+"Yes, prepare it": Claude prepares the release request for MapGenClass_v2026_12_25, without waiting for T002 to finish.
+Why: (no reason given)
+Affects: W019, W008.
