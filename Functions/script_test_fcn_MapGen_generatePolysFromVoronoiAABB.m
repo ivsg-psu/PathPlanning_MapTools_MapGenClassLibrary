@@ -12,6 +12,10 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20001 and 20002: the cells fill the box for any seed
+%   % points, also outside the box (B012)
 
 % TO-DO:
 % 
@@ -99,12 +103,50 @@ assert(isequal(get(gcf,'Number'),figNum));
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
+
+%% TEST case: cells fill the box for any seed points (B012)
+figNum = 20001;
+titleString = sprintf('TEST case: cells fill the box for any seed points');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+AABB = [0 0 1 1];
+stretch = [1 1];
+
+% Halton points 1 to N stopped with an error for these N
+haltonPoints = scramble(haltonset(2),'RR2');
+for Nseeds = [5:16 24:27]
+    seedPoints = haltonPoints(1:Nseeds,:);
+    [V,C] = voronoin(seedPoints);
+    polytopes = fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints,V,C,AABB, stretch, (-1));
+    assert(isequal(Nseeds,length(polytopes)));
+    assert(abs(sum([polytopes.area])-1)<1e-6);
+end
+
+% So did 162 of 200 random sets of 10 points, and 44 of 200 sets of 100
+randomStream = RandStream('mt19937ar','Seed',1);
+for Nseeds = [10 25 50 100]
+    for ith_set = 1:20
+        seedPoints = rand(randomStream,Nseeds,2);
+        [V,C] = voronoin(seedPoints);
+        polytopes = fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints,V,C,AABB, stretch, (-1));
+        assert(isequal(Nseeds,length(polytopes)));
+        assert(abs(sum([polytopes.area])-1)<1e-6);
+    end
+end
+
+%% TEST case: seed points outside the box (B012)
+figNum = 20002;
+titleString = sprintf('TEST case: seed points outside the box');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The cells still fill the box. A cell with no part in the box is left out
+AABB = [0.2 0.1 0.9 0.8];
+haltonPoints = scramble(haltonset(2),'RR2');
+seedPoints = haltonPoints(1:60,:);
+[V,C] = voronoin(seedPoints);
+polytopes = fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints,V,C,AABB, [1 1], (-1));
+assert(length(polytopes)<60);
+assert(abs(sum([polytopes.area])-0.49)<1e-6); % the box is 0.7 by 0.7
 
 
 %% Fast Mode Tests

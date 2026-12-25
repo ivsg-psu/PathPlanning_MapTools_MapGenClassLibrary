@@ -27,9 +27,8 @@
 % - First write of the script. Takes over
 %   % script_demo_fcn_MapGen_ugvSensorError and
 %   % script_demo_fcn_MapGen_ugvSensorErrorBubble. The bubbles are made here
-%   % from fcn_MapGen_ugvSensorError, with each corner's true distance from
-%   % the vehicle: fcn_MapGen_ugvSensorErrorBubble does not use the distance
-%   % (MapGen's bug B013)
+%   % from fcn_MapGen_ugvSensorError, because this demo lets the reader set
+%   % the errors: fcn_MapGen_ugvSensorErrorBubble always uses one fixed set
 
 % TO-DO:
 %

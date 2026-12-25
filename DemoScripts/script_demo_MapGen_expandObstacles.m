@@ -27,6 +27,8 @@
 % - First write of the script. Takes over
 %   % script_demo_comparisonOfPolytopeExpansionMethods, and the two
 %   % fcn_MapGen_polytopesExpandEvenly demos of script_demo_MapGen
+% - Way 2 uses fcn_MapGen_polytopesExpandEvenly, which now moves every edge
+%   % by the whole distance (B015); way 1, scaling, is worked out here
 
 % TO-DO:
 %
@@ -69,18 +71,21 @@ end
 bar.vertices = [0 0; barLength 0; barLength barWidth; 0 barWidth; 0 0];
 bar = fcn_MapGen_polytopesFillFieldsFromVertices(bar, 0, -1);
 
-% Way 1: move every corner away from the center, so that the farthest
-% corners move by the vehicle's radius. This scales the whole bar
-scaledBar = fcn_MapGen_polytopesExpandEvenly(bar, vehicleRadius, -1);
+% Way 1, a tempting one: scale the bar about its center, so that its
+% farthest corners move by the vehicle's radius
+scaleFactor = (bar.max_radius + vehicleRadius)/bar.max_radius;
+scaledBar.vertices = bar.mean + scaleFactor*(bar.vertices - bar.mean);
+scaledBar = fcn_MapGen_polytopesFillFieldsFromVertices(scaledBar, 0, -1);
 
 % Way 2: move every edge outward by the vehicle's radius
-grownBar = fcn_MapGen_polytopesExpandEvenlyForConcave(bar, vehicleRadius, -1);
+grownBar = fcn_MapGen_polytopesExpandEvenly(bar, vehicleRadius, -1);
 
 % How far way 1 moved the bar's ends and its long sides
 endsMoved  = max(scaledBar.xv) - barLength;
 sidesMoved = max(scaledBar.yv) - barWidth;
 
-% The second obstacle: an L, which has a corner that points inward
+% The second obstacle: an L, which has a corner that points inward. Way 2
+% has its own function for such shapes
 isNonconvex = 1;
 cornerShape.vertices = [0 0; 4 0; 4 1.2; 1.2 1.2; 1.2 3; 0 3; 0 0];
 cornerShape = fcn_MapGen_polytopesFillFieldsFromVertices(cornerShape, isNonconvex, -1);
@@ -113,8 +118,8 @@ panels = [ ...
     1, secondsPerStep, drawStage(5)); ...
     fcn_INTERNAL_makePanel({'Panel 6: way 2 also works for an obstacle with a corner that points inward.'}, ...
     1, secondsPerStep, drawStage(6)); ...
-    fcn_INTERNAL_makePanel({'Panel 7 (summary): to grow obstacles for a vehicle, use fcn_MapGen_polytopesExpandEvenlyForConcave.'; ...
-    'Notice: fcn_MapGen_polytopesExpandEvenly is way 1. It is close to way 2 only for nearly round obstacles.'; ...
+    fcn_INTERNAL_makePanel({'Panel 7 (summary): to grow obstacles for a vehicle, move their edges: fcn_MapGen_polytopesExpandEvenly.'; ...
+    'Notice: with corners that point inward, use fcn_MapGen_polytopesExpandEvenlyForConcave instead.'; ...
     ['Press the ' char(215) ' button (or q) to end the demo; the arrow keys step back and forward through it.']}, ...
     1, secondsPerStep, drawStage(7))];
 

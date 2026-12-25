@@ -31,6 +31,10 @@
 % 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Added TEST cases 20010 (maps with a boundary, B011) and 20011 (maps
 %   % loaded from another folder, B009)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20012 and 20013: the starts and finishes are in the
+%   % map's own coordinates (B014)
 
 % TO-DO:
 % 
@@ -400,6 +404,52 @@ for mapIndex = 1:9
     assert(isequal(expectedNpolys(mapIndex),length(polytopes)));
 end
 clear restoreFolder
+
+
+%% TEST case: starts and finishes are on or beside their map (B014)
+figNum = 20012;
+titleString = sprintf('TEST case: starts and finishes are on or beside their map');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+for mapIndex = 1:9
+    [polytopes, starts, finishes] = fcn_MapGen_loadTestMap(mapIndex, (0), (-1));
+    allVertices = vertcat(polytopes.vertices);
+    lowest  = min(allVertices,[],1);
+    highest = max(allVertices,[],1);
+    margin = 0.35*(highest-lowest); % some start or finish beside the obstacles (the farthest, in map 5, by 0.29)
+    points = [starts; finishes];
+    assert(isequal(size(starts),size(finishes)));
+    assert(all(points>=lowest-margin & points<=highest+margin,'all'));
+
+    % None is inside an obstacle
+    for ith_poly = 1:length(polytopes)
+        vertices = polytopes(ith_poly).vertices;
+        assert(~any(inpolygon(points(:,1),points(:,2),vertices(:,1),vertices(:,2))));
+    end
+end
+
+%% TEST case: the converted starts and finishes are the right places (B014)
+figNum = 20013;
+titleString = sprintf('TEST case: the converted starts and finishes are the right places');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Each is worked out here in another way, from longitude and latitude, with
+% the earth taken as a ball near the map: good to about 0.1 km
+mapOrigin = [-77.87615 40.765144]; % longitude and latitude of (0,0) in map 5
+kmPerDegree = [cosd(40.85)*111.41 111.05]; % at this latitude
+[~, starts, finishes] = fcn_MapGen_loadTestMap(5, (0), (-1));
+assert(max(abs(starts(1,:)  -([-77.68 40.9]-mapOrigin).*kmPerDegree))<0.1);
+assert(max(abs(finishes(1,:)-([-77.5 40.8]-mapOrigin).*kmPerDegree))<0.1);
+
+% The second pair of map 5 was given in other coordinates, [1037 -4712] and
+% [1037 -4725] km from the center of the earth. Going from map coordinates
+% back to those must give the same numbers
+for backAgain = [starts(2,:)' finishes(2,:)'; 1037 1037; -4712 -4725]
+    longitudeLatitude = mapOrigin + backAgain(1:2)'./[cosd(40.765144)*111.41 111.05];
+    earthRadius = 6378.137/sqrt(1-0.00669438*sind(longitudeLatitude(2))^2) + 0.3517;
+    distanceFromAxis = earthRadius*cosd(longitudeLatitude(2));
+    assert(max(abs(distanceFromAxis*[cosd(longitudeLatitude(1)) sind(longitudeLatitude(1))]-backAgain(3:4)'))<0.2);
+end
 
 
 %% Fast Mode Tests

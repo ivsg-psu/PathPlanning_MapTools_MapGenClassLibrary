@@ -38,7 +38,7 @@
 secondsPerStep = 3;  % how long each still panel shows while playing
 secondsPerMap = 4;   % how long each of the five maps shows
 Nseeds = 100;        % how many seed points in each map
-randomSeed = 1;      % another whole number gives other random maps (a few stop with an error: MapGen's bug B012)
+randomSeed = 1;      % another whole number gives other random maps
 mapBox = [0 0 1 1];  % the map's box: [xmin ymin xmax ymax]
 
 %% Check that this repo is set up

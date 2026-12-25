@@ -25,6 +25,7 @@
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - First write of the script. Takes over
 %   % script_demo_fcn_MapGen_polytopesPredictUnoccupancyRatio
+% - Both predictions are solid lines, not one dashed (Sean, T002)
 
 % TO-DO:
 %
@@ -168,8 +169,9 @@ cornerOrange = [0.9 0.45 0];
 
 if 5 == stage
     plot(demoAxes, sceneData.GapSizes, 100*sceneData.MeasuredFree, 'ko', 'MarkerFaceColor', 'k', 'MarkerSize', 9, 'DisplayName', 'Measured');
-    plot(demoAxes, sceneData.GapSizes, 100*sceneData.FromEdges, '-', 'Color', edgeGreen, 'LineWidth', 2.5, 'DisplayName', 'Predicted: edges');
-    plot(demoAxes, sceneData.GapSizes, 100*sceneData.FromEdgesAndCorners, '--', 'Color', cornerOrange, 'LineWidth', 2.5, 'DisplayName', 'Predicted: edges and corners');
+    % A thin line over a wide one, so that both show where they overlap
+    plot(demoAxes, sceneData.GapSizes, 100*sceneData.FromEdges, '-', 'Color', edgeGreen, 'LineWidth', 5, 'DisplayName', 'Predicted: edges');
+    plot(demoAxes, sceneData.GapSizes, 100*sceneData.FromEdgesAndCorners, '-', 'Color', cornerOrange, 'LineWidth', 2,'DisplayName', 'Predicted: edges and corners');
     xlim(demoAxes, [0 1.05*max(sceneData.GapSizes)]);
     ylim(demoAxes, [0 100]);
     xlabel(demoAxes, 'gap between the obstacles');

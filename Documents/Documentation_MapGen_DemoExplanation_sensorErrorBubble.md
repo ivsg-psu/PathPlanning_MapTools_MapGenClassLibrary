@@ -26,7 +26,7 @@ demoStartPanel = 3; script_demo_MapGen_sensorErrorBubble
 
 ## The idea
 
-A scanner measures a distance and an angle. An error in the angle moves a point sideways by the distance times that angle, so the same small error matters more far away. The function gives the error of each measured point; the smallest convex shape around all the ellipses is the bubble to plan around. (`fcn_MapGen_ugvSensorErrorBubble` makes bubbles too, but does not use the distance to the vehicle: MapGen's bug B013.)
+A scanner measures a distance and an angle. An error in the angle moves a point sideways by the distance times that angle, so the same small error matters more far away. The function gives the error of each measured point; the smallest convex shape around all the ellipses is the bubble to plan around. (`fcn_MapGen_ugvSensorErrorBubble` makes such bubbles in one call, for a sensor at (0,0) and one fixed set of errors.)
 
 ```matlab
 [errorX, errorY] = fcn_MapGen_ugvSensorError({range, angle, heading}, ...

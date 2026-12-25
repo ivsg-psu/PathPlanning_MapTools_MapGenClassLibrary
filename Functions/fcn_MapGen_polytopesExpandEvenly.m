@@ -1,8 +1,14 @@
 function expandedPolytopes  = fcn_MapGen_polytopesExpandEvenly( polytopes, expansionDistance, varargin)
 % fcn_MapGen_polytopesExpandEvenly
-% Expands an obstacle out by expansionDistance on all sides.  This function works as intended
-% with convex polytopes.  
-% 
+% Expands an obstacle out by expansionDistance on all sides: every edge
+% moves outward by that distance, and the corners are where the moved edges
+% meet. The corners keep their number and order. This function works as
+% intended with convex polytopes.
+%
+% NOTE: a very sharp corner moves by much more than expansionDistance, since
+% its two edges then meet far away.
+% fcn_MapGen_polytopesExpandEvenlyForConcave cuts such corners off.
+%
 % NOTE: There can be counterintuitive behavior with non-convex polytopes
 % that can be avoided by using fcn_MapGen_polytopesExpandEvenlyForConcave
 % which implements MATLAB's polyshape object and polybuffer method (object
@@ -87,6 +93,11 @@ function expandedPolytopes  = fcn_MapGen_polytopesExpandEvenly( polytopes, expan
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Fixed bug where the polytope was scaled about its center, so that the
+%   % sides of a long polytope moved by much less than expansionDistance.
+%   % Every edge now moves outward by the whole distance (B015)
 
 % TO-DO:
 % 
@@ -182,16 +193,9 @@ expandedPolytopes = polytopes; % both structures will be the same size
 
 for ith_poly = 1:size(polytopes,2) % check each obstacle
 
-    % pull values
-    vertices = polytopes(ith_poly).vertices;
-    centroid = polytopes(ith_poly).mean;
-    rad = polytopes(ith_poly).max_radius;
-
-    % Calculate scale
-    scale = (rad+expansionDistance)/rad;
-
-    % Calculate new vertices
-    expandedPolytopes(ith_poly).vertices = centroid + scale*(vertices-centroid);
+    % Move every edge outward by the expansion distance
+    expandedPolytopes(ith_poly).vertices = ...
+        fcn_INTERNAL_moveEdgesOutward(polytopes(ith_poly).vertices, expansionDistance);
 
     % fill in other fields from the vertices field
     expandedPolytopes(ith_poly) = fcn_MapGen_polytopesFillFieldsFromVertices(expandedPolytopes(ith_poly),[], -1);
@@ -261,4 +265,48 @@ end % Ends the function
 %
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
+
+%% fcn_INTERNAL_moveEdgesOutward
+function newVertices = fcn_INTERNAL_moveEdgesOutward(vertices, distance)
+% Moves every edge of a polytope outward by the given distance, and returns
+% the corners where the moved edges meet. The corners keep their number and
+% their order; the first one is repeated at the end, as in the input.
+
+corners = vertices(1:end-1,:);
+
+% The direction of the edge that leaves each corner, with length 1. An edge
+% of zero length (a corner listed twice) has no direction, so it takes that
+% of the edge before it.
+edgesOut = vertices(2:end,:) - corners;
+edgeLengths = sqrt(sum(edgesOut.^2,2));
+Ncorners = size(corners,1);
+hasLength = edgeLengths>0;
+if ~any(hasLength)
+    error('MapGen:polytopesExpandEvenly:noSize','A polytope whose corners are all the same point cannot be expanded.');
+end
+directionsOut = edgesOut./edgeLengths;
+lastGood = find(hasLength,1,'last');
+for ith_corner = 1:Ncorners
+    if hasLength(ith_corner)
+        lastGood = ith_corner;
+    else
+        directionsOut(ith_corner,:) = directionsOut(lastGood,:);
+    end
+end
+
+% The outward direction is to the right of each edge if the corners are
+% listed counter-clockwise (positive area), and to the left if clockwise
+doubleArea = sum(corners(:,1).*vertices(2:end,2) - vertices(2:end,1).*corners(:,2));
+turnSign = 1;
+if doubleArea<0
+    turnSign = -1;
+end
+outwardAfter  = turnSign*[directionsOut(:,2) -directionsOut(:,1)]; % of the edge after each corner
+outwardBefore = outwardAfter([end 1:end-1],:);                     % of the edge before it
+
+% Two edges, each moved outward by the distance, meet at this new corner
+cornerMoves = distance*(outwardBefore+outwardAfter)./(1+sum(outwardBefore.*outwardAfter,2));
+newCorners = corners + cornerMoves;
+newVertices = [newCorners; newCorners(1,:)];
+end % Ends fcn_INTERNAL_moveEdgesOutward
 

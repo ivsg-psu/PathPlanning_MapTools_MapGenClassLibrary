@@ -2,13 +2,13 @@
 
 *What each demo shows, all its panels in one picture, what happened to the older demos, and what Claude found on the way. Written 2026-12-25 for Sean's review (W008; decisions D015, D016, D017).*
 
-**Status:** BUILT and tested hidden (section 5). Not yet seen on screen by a person.
+**Status:** BUILT and tested hidden (section 5). Sean gave feedback on 2026-12-25 at 2:31 AM (change log).
 
 ## Review now
 
 **(Claude to user)**
 - **T002, the stories and wording** (about 15 minutes): the pictures in section 2, or the demos themselves. Steps: "Tests for the user", below. Start with demo 1: the others are written the same way.
-- **Bugs that need Sean's decision** (section 4): B012 is the important one. B013, B014 and B015 each need a choice, because a fix changes the numbers a function returns.
+- **Demo 6 has changed since the merge** (B015, section 4.2): way 1 is now worked out in the demo, and way 2 is `fcn_MapGen_polytopesExpandEvenly`.
 
 ## 1. What it is for
 
@@ -128,12 +128,12 @@ Sean's decision D017: remove what a new demo covers. Git keeps every removed tex
 | B007 | `fcn_MapGen_generateVoronoiDiagramBetweenPolytopes` cleared its figure after drawing | the figure shows the diagram and the obstacles |
 | B008 | `fcn_MapGen_polytopesRadiusDistributions` stopped with a figure number, and took minutes | works, with the same answers (to 13 digits), about 40 times faster |
 
-### 4.2 Not fixed: each needs Sean's decision
+### 4.2 Fixed after the merge (D018, 2026-12-25)
 
-- **B012: the function that crops cells to a box often fails.** `fcn_MapGen_generatePolysFromVoronoiAABB` stops, or leaves part of the box uncovered, for many sets of seed points: of 200 random sets, 162 with 10 points, 105 with 25, 63 with 50, and 44 with 100. The maps made by `fcn_MapGen_generatePolysFromSeedGeneratorNames` can fail in the same way. The tiling function does not. Most failures are errors; in 7 of the 800 maps, part of the box was left uncovered with no error.
-- **B013: the sensor error bubble ignores distance.** `fcn_MapGen_ugvSensorErrorBubble` uses the obstacle's side lengths as its distance. At 500 m, its bubble is 0.08 m where 0.40 m is right. Demo 9 makes its bubbles without it.
-- **B014: some starts and finishes are not on the map.** `fcn_MapGen_loadTestMap` returns them in longitude and latitude for maps 4 and 5, and for one pair of map 6.
-- **B015: `fcn_MapGen_polytopesExpandEvenly` does not expand evenly.** It scales. Growing a 4 x 0.8 bar by 0.4 moves its long sides by only 0.08, so a planner that relies on it can hit the obstacle. Demo 6 shows this.
+- **B012: the function that crops cells to a box often fails.** `fcn_MapGen_generatePolysFromVoronoiAABB` stops, or leaves part of the box uncovered, for many sets of seed points: of 200 random sets, 162 with 10 points, 105 with 25, 63 with 50, and 44 with 100. The maps made by `fcn_MapGen_generatePolysFromSeedGeneratorNames` can fail in the same way. The tiling function does not. Most failures are errors; in 7 of the 800 maps, part of the box was left uncovered with no error. **Now:** no failure and no gap in the same 800 maps, by a new way to crop a cell (`fcn_MapGen_verticesCropCellToAABB`).
+- **B013: the sensor error bubble ignores distance.** `fcn_MapGen_ugvSensorErrorBubble` uses the obstacle's side lengths as its distance. At 500 m, its bubble is 0.08 m where 0.40 m is right. **Now:** it uses each corner's distance and direction from the sensor. Demo 9 still makes its own bubbles, since its settings let the reader change the errors, and the function has one fixed set.
+- **B014: some starts and finishes are not on the map.** `fcn_MapGen_loadTestMap` returns them in longitude and latitude for maps 4 and 5, and for one pair of map 6. **Now:** they are in the coordinates of their map.
+- **B015: `fcn_MapGen_polytopesExpandEvenly` does not expand evenly.** It scales. Growing a 4 x 0.8 bar by 0.4 moves its long sides by only 0.08, so a planner that relies on it can hit the obstacle. **Now:** every edge moves by the whole distance.
 
 ## 5. How it was checked
 
@@ -143,12 +143,14 @@ All in hidden runs, on 2026-12-25, MATLAB R2025b, with the newest libraries (Deb
 - Every change suggested under "Try this" in the explanation files was run.
 - The full test suite: 860 of 860 sections in 52 test scripts passed.
 
+After the fixes of section 4.2 and the solid lines, the same day, on the repo itself with the same libraries: 886 of 886 sections in 53 test scripts passed (one new test was wrong in the first run; corrected and run again); the nine demos these changes touch played and passed the same checks.
+
 Not checked: how the demos look and feel on screen, with buttons, at normal speed.
 
 ## Plan
 
 1. Sean reviews (T002). Claude changes what Sean asks for.
-2. Sean decides on B012 to B015.
+2. B012 to B015: done (D018).
 3. Demos of the grid maps (`GridMapGen/`), once their functions have their new names (W009).
 
 ## Tests for the user
@@ -170,8 +172,10 @@ Answer in the chat, for example "T002: demo 1 fine; demo 4 too fast; swap 7 and 
 
 ### Question list
 
-(none yet: the choices for B012 to B015 come as numbered questions in the chat)
+(none)
 
 ## Change log
 
 - 2026-12-25, Sean Brennan (D015, D016, D017; answers to Q014, Q015, Q016): all 13 demos; fix the five bugs; remove what is covered. Built unattended by Claude the same night.
+- 2026-12-25, Sean Brennan (D018; answer to Q017): fix B012 to B015. Section 4.2 and demo 6 changed.
+- 2026-12-25, Sean Brennan (T002, D019): "Many of the demos use dotted lines. These should be avoided": demos 7, 10 and 13 now have solid lines. Demo 6 needs clearer pictures of the vehicle and the obstacle, before and after: later (W015).
