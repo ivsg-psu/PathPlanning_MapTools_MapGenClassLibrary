@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q024 · S001 · W021 · D025 · T003 · B022 · L003 · R001**
+**ID ledger: next Q026 · S001 · W022 · D026 · T003 · B022 · L003 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
@@ -10,6 +10,7 @@
 ## Names
 - **MapGen**: this repo, MapGenClassLibrary: MATLAB code that builds polytope obstacle maps for testing path planners.
 - **GridMapGen**: the `GridMapGen/` folder of this repo: grid (occupancy) maps; its functions are named `fcn_MapGen_grid...`, and were `fcn_GridMapGen_...` until 2026-12-25.
+- **DebugTools, PathClass, Geometry, VertexSkeleton**: other IVSG libraries; the first three are installed with MapGen (`dependencies.json`).
 - **IVSG template**: the lab's standard repo layout and install code, kept in the Templates repo (`Errata_MATLAB_Templates`); its **bootstrap block** is the install code copied verbatim into `script_demo_MapGen.m`.
 - **DemoScripts**: the folder of 13 demo scripts, started from the menu in `script_demo_MapGen.m`.
 - **Hidden run**: Claude's test runs in a separate MATLAB with no figure windows (`matlab -batch ... -noFigureWindows`).
@@ -17,22 +18,71 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 14:46*
+*As of: 2026-12-25 14:52*
 
-(no open cards)
+### #1 MapGen shrinks polytopes with the maintained VertexSkeleton library
+*MapGen holds an older copy of the shrinking code; the maintained one is the VertexSkeleton library. Sean wants this done after the restart (2026-12-25).*
+- **Status:** Now
+- **Goal:** G2
+- **What:** Make the shrinking functions call the VertexSkeleton library (`fcn_VSkel_...`), add that library to `dependencies.json`, and retire MapGen's copy.
+- **Why:** Bug fixes made in VertexSkeleton since 2025-04 never reach MapGen, and two copies drift apart.
+- **How:** Only two functions call the old copy, `Functions/DEPRECATED/fcn_MapGen_polytopeFindVertexSkeleton`: `fcn_MapGen_polytopeShrinkEvenly` (line 235) and `fcn_MapGen_polytopeShrinkEvenly_FAST` (line 241). They are used by `fcn_MapGen_polytopesShrinkEvenly`, `fcn_MapGen_polytopesShrinkToGapSize`, and demos 1, 4, 5 and 13. Save the shrunk maps of the old code first, compare them with the new, then change over. The skeleton can also be given to and returned by both functions, so its format matters to callers.
+- **Then:** Nothing should call `..._FAST` any more: Claude asks Sean whether to retire it, which also settles its underscore.
+- **Next by:** Sean
+- **Next:** Answer Q025 (how Claude gets to read the VertexSkeleton code).
+- **Sean's part:** Light: Q025, then one merge.
+- **Duration:** Claude 1 h (a guess; the library's functions have not been read), Sean 10 min
+- **Can start:** now
+- **As of:** 2026-12-25 14:52
+- **ID:** W013
+
+### #2 MapGen's functions check their inputs with MATLAB's own functions
+*The IVSG style now asks for this instead of DebugTools' check function. Sean expects that the functions then need no DebugTools (2026-12-25).*
+- **Status:** Now
+- **Goal:** G1
+- **What:** Replace the 84 calls of `fcn_DebugTools_checkInputsToFunctions`, in 36 functions, by MATLAB's own checks.
+- **Why:** The functions would work without DebugTools, and a change in DebugTools could not break them.
+- **How:** Function by function, together with card #3, since both rewrite the top of each file. Each function's own test script runs after its change; the full suite waits until all functions are done (D025). Also in the functions: `fcn_DebugTools_extractPlotFormatFromString`, called by `fcn_MapGen_plotPolytopes` and `fcn_MapGen_generatePolysFromName`; and four calls of `fcn_geometry_checkInputsToFunctions`, which no library has, in `fcn_MapGen_AABBprojectVectorTo`.
+- **Then:** Look again at `dependencies.json`. Outside the functions, the install code in `script_demo_MapGen.m` and the two scripts that run all tests still use DebugTools. No function calls the Geometry library; PathClass is used for one function, `fcn_Path_findSensorHitOnWall`, in 6 files.
+- **Next by:** Claude
+- **Next:** Agree with Sean on the order and the size of the batches, then start after card #1 (which may retire a function).
+- **Sean's part:** Light: the plan, then a merge per batch.
+- **Duration:** Claude 3 h with card #3 (a guess), Sean 10 min per batch
+- **Can start:** after card #1
+- **As of:** 2026-12-25 14:52
+- **ID:** W021
+
+### #3 MapGen's functions follow the current function template, with Name=Value inputs
+*49 of the 53 functions still use the older layout (counted 2026-12-25; the 4 newest do not). Sean wants this done after the restart.*
+- **Status:** Now
+- **Goal:** G1
+- **What:** Give the 49 functions named options, such as `FigNum=3`, while every old call still works, and add the template's version line to each file.
+- **Why:** Named inputs are easier to read and to extend; the version line can be true only once the layout matches.
+- **How:** The "both-form" pattern of the IVSG style (skill matlab-ivsg-style, reference.md section 4a). Try it on one small function first, and show Sean the result. `fcn_MapGen_verticesCropCellToAABB` is an example of the new layout. The function `fcn_MapGen_polytopesFillFieldsFromVertices` already takes `'CostSeed'` by name, in its own way.
+- **Then:** The full test suite, with the libraries that are then still needed (D025); all 13 demos; a release.
+- **Next by:** Claude
+- **Next:** With card #2: propose the first function to convert, and the batches.
+- **Sean's part:** Light: judge the first converted function, then a merge per batch.
+- **Duration:** see card #2
+- **Can start:** after card #1
+- **As of:** 2026-12-25 14:52
+- **ID:** W010
 
 ## Someday
+*Sean, 2026-12-25 14:49: "At the restart, we'll clear out several of the someday items (W013, W010). We might clear out all of them". Those two are now cards.*
 - Remove the old names of the grid map functions (`GridMapGen/DEPRECATED/` and `script_test_fcn_MapGen_gridOldNames`), when Sean decides that no repo needs them. They stay for the repos that RepoCensus does not read: not public, or not on this computer (W009, W020)
 - W015 (very minor, never a card: Sean, 2026-12-25 14:30) Refine demo 6, growing obstacles by the size of the vehicle (Sean, 2026-12-25 02:31): "the use of a circle in panel 5 of 7 is confusing, as it would make a rounded dilation. As well, it mixes vehicle representation as a point and as an object. Need clearer visualizations comparing before and after representations of the vehicle / object pairs"
-- W013 Move MapGen's callers of its old polytope-shrinking code to the VertexSkeleton library (`fcn_VSkel_*`, as a dependency), then retire the old copy (item 2 of request REQ_VertexSkeleton_W037; D011, 2026-12-24)
-- W010 Per-file `IVSG template: <kind> vX.Y` lines — SHOULD 3. Moved here 2026-12-11 03:00: 27 of 44 functions still use the old varargin layout, so a "function v1.0" line would claim a match that is not there; the lines go in with the Name=Value conversion
-- Name=Value options (both-form, KIT-D031); `fcn_MapGen_polytopeShrinkEvenly_FAST` underscore (C1); the demo's TO-DO list; fill `Documents/Documentation_MapGenClassLibrary_template.md`; the Geometry release has neither `fcn_geometry_findIntersectionOfSegments` (only in its TO_MOVE/OLD) nor `fcn_geometry_checkInputsToFunctions`, which two MapGen files name
+- `fcn_MapGen_polytopeShrinkEvenly_FAST` has an underscore in its name (C1): settled with card #1
+- Sean's older to-do list in `script_demo_MapGen.m`: check which entries are still true (one is not: the test script for `fcn_MapGen_polytopesShrinkToGapSize` exists), then sort new features from cleanup
+- Fill `Documents/Documentation_MapGenClassLibrary_template.md`
+- `Functions/DEPRECATED/fcn_MapGen_checkIfPointInsideConvexPolytope` calls `fcn_geometry_checkInputsToFunctions`, which no library has (the same calls in `fcn_MapGen_AABBprojectVectorTo` are in card #2)
+- Blanks in `CLAUDE.md`: units, glossary, related repos, single sources
 
 ## Waiting on the user
 *Only what is still undecided or untested; answered items come off as soon as they are read. A BUG answer closes the test and the fix moves to Next or Bugs.*
 ### Questions
 *Self-contained: files, items, options (recommended first), what each leads to.*
-- (none open; Q023 answered 2026-12-25 14:35, D024)
+- Q025 How may Claude read the VertexSkeleton library's code, for card #1 (W013)? (A) Claude downloads its newest GitHub release into `C:\Users\snb10\Desktop\Claude\Project_MapGenClassLibrary\libraries`, the same code that other repos will install. (B) Sean names the folder of the VertexSkeleton repo on this computer, and Claude may read it, nothing more. (C) Not yet: start with cards #2 and #3.
 
 ### Tests to run
 *T-step ranges and the design file they are in.*

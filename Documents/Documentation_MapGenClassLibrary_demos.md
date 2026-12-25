@@ -151,6 +151,8 @@ After the fixes of section 4.2 and the solid lines, the same day, on the repo it
 
 After the fixes of B016 to B020: 898 of 898 sections in 53 test scripts passed; all 13 demos played and passed the same checks. The pictures of demo 11 changed, and one of demo 3, with the same content.
 
+Correction (2026-12-25, 2:52 PM): the test suite, and the demos played one by one, ran with DebugTools_2026_12_23c. Only the main demo's own runs, in a fresh install, used DebugTools_2026_12_24.
+
 Not checked: how the demos look and feel on screen, with buttons, at normal speed.
 
 ## Plan

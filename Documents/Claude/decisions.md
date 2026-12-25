@@ -133,3 +133,8 @@ Affects: W008, T002, W015.
 "(A), and keep the old names as wrappers that warn about the rename and then pass through inputs to the correctly named functions. As well, send a note to RepoCensus to answer this ... RepoCensus is the right agent for this work.": the five grid map functions are renamed now, without waiting for the list of callers, and RepoCensus is asked for that list.  ← Q023
 Why: (A) breaks nothing in other repos.
 Affects: W009, W020, GridMapGen/.
+
+## D025 · 2026-12-25 14:52 ET · Sean Brennan
+"(A) with a note that, after we fix the input checking, we might not have any dependency on DebugTools anyway, so we should probably hold a full suite run until our function work is done.": no full test suite until the work on the functions (W013, W021, W010) is done; each changed function's own test script still runs.  ← Q024
+Why: the libraries that the suite needs may change with that work.
+Affects: W010, W013, W021.
