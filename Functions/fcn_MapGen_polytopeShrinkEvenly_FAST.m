@@ -17,6 +17,11 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %
 % 3. Convert the resulting verticies into the standard polytope form.
 %
+% NOTE: this is MapGen's older copy of the polytope-shrinking code. The
+% maintained version is the VertexSkeleton library (functions fcn_VSkel_*),
+% release VSkel_2026_12_15 or newer:
+% https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton
+%
 % FORMAT:
 %
 % [shrunkPolytope, (newVertices, newProjectionVectors, cutDistance)]= ...
@@ -110,6 +115,9 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Header names VertexSkeleton as the maintained version of this code
 
 
 % TO-DO:

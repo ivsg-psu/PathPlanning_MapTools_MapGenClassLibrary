@@ -21,6 +21,16 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_15 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Each plotting case keeps its figure in figHandle and checks that
+%   % figure for axes, instead of checking gcf (template test script
+%   % v1.2). In hidden runs gcf jumps to an older figure at random, which
+%   % made cases 4-9 fail although the plot was right (B003)
+%
+% 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20010 (maps with a boundary, B011) and 20011 (maps
+%   % loaded from another folder, B009)
 
 % TO-DO:
 % 
@@ -54,14 +64,14 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: load a pre-generated polytope map (mapIndex = 9, Halton set)');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapIndex = 9;
 add_boundary = 0;
 
 [polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex, (add_boundary), (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(starts));
@@ -76,7 +86,7 @@ Npoly = 51;
 assert(isequal(Npoly,length(polytopes))); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% Test cases start here. These are very simple, usually trivial
@@ -102,7 +112,7 @@ fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 figNum = 20001;
 titleString = sprintf('TEST case:  Load mapIndex = 1, generic canyon map');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapIndex = 1;
 add_boundary = 0;
@@ -110,7 +120,7 @@ add_boundary = 0;
 [polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex, (add_boundary), (figNum));
 
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(starts));
@@ -125,20 +135,20 @@ Npoly = 43;
 assert(isequal(Npoly,length(polytopes))); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Load mapIndex = 2, the lower triangular flood plain
 figNum = 20002;
 titleString = sprintf('TEST case:  Load mapIndex = 2, the lower triangular flood plain');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapIndex = 2;
 add_boundary = 0;
 
 [polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex, (add_boundary), (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(starts));
@@ -153,13 +163,13 @@ Npoly = 3;
 assert(isequal(Npoly,length(polytopes))); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Load mapIndex = 3, the mustafar mining rig map (the comb)
 figNum = 20003;
 titleString = sprintf('TEST case:  Load mapIndex = 3, the mustafar mining rig map (the comb)');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapIndex = 3;
 add_boundary = 0;
@@ -167,7 +177,7 @@ add_boundary = 0;
 [polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex, (add_boundary), (figNum));
 
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(starts));
@@ -182,13 +192,13 @@ Npoly = 8;
 assert(isequal(Npoly,length(polytopes))); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Load mapIndex = 4, long river valleys
 figNum = 20004;
 titleString = sprintf('TEST case:  Load mapIndex = 4, long river valleys');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapIndex = 4;
 add_boundary = 0;
@@ -196,7 +206,7 @@ add_boundary = 0;
 [polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex, (add_boundary), (figNum));
 
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(starts));
@@ -211,13 +221,13 @@ Npoly = 4;
 assert(isequal(Npoly,length(polytopes))); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Load mapIndex = 5, bridge map, good for random edge deletion case
 figNum = 20005;
 titleString = sprintf('TEST case:  Load mapIndex = 5, bridge map, good for random edge deletion case');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapIndex = 5;
 add_boundary = 0;
@@ -225,7 +235,7 @@ add_boundary = 0;
 [polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex, (add_boundary), (figNum));
 
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(starts));
@@ -240,13 +250,13 @@ Npoly = 13;
 assert(isequal(Npoly,length(polytopes))); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Load mapIndex = 6, large map, good for dilation case, nearly fully tiled
 figNum = 20006;
 titleString = sprintf('TEST case:  Load mapIndex = 6, large map, good for dilation case, nearly fully tiled');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapIndex = 6;
 add_boundary = 0;
@@ -254,7 +264,7 @@ add_boundary = 0;
 [polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex, (add_boundary), (figNum));
 
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(starts));
@@ -269,13 +279,13 @@ Npoly = 30;
 assert(isequal(Npoly,length(polytopes))); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Load mapIndex = 7, generic polytope map
 figNum = 20007;
 titleString = sprintf('TEST case:  Load mapIndex = 7, generic polytope map');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapIndex = 7;
 add_boundary = 0;
@@ -283,7 +293,7 @@ add_boundary = 0;
 [polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex, (add_boundary), (figNum));
 
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(starts));
@@ -298,13 +308,13 @@ Npoly = 51;
 assert(isequal(Npoly,length(polytopes))); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Load mapIndex = 8, Josh's polytope map from 24 April 2024
 figNum = 20008;
 titleString = sprintf('TEST case:  Load mapIndex = 8, Josh''s polytope map from 24 April 2024');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapIndex = 8;
 add_boundary = 0;
@@ -312,7 +322,7 @@ add_boundary = 0;
 [polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex, (add_boundary), (figNum));
 
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(starts));
@@ -327,21 +337,21 @@ Npoly = 25;
 assert(isequal(Npoly,length(polytopes))); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% TEST case: Load mapIndex = 9, Halton set
 figNum = 20009;
 titleString = sprintf('TEST case:  Load mapIndex = 9, Halton set');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 mapIndex = 9;
 add_boundary = 0;
 
 [polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex, (add_boundary), (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(starts));
@@ -356,7 +366,40 @@ Npoly = 51;
 assert(isequal(Npoly,length(polytopes))); 
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
+
+%% TEST case: maps 5 to 9 with a boundary (B011)
+figNum = 20010;
+titleString = sprintf('TEST case: maps 5 to 9 with a boundary');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+for mapIndex = 5:9
+    polytopesNoBoundary = fcn_MapGen_loadTestMap(mapIndex, (0), (-1));
+    polytopes           = fcn_MapGen_loadTestMap(mapIndex, (1), (-1));
+
+    % The boundary is one more polytope, put first
+    assert(isequal(length(polytopesNoBoundary)+1,length(polytopes)));
+
+    % The boundary goes around all the other polytopes
+    boundaryVertices = polytopes(1).vertices;
+    otherVertices    = vertcat(polytopes(2:end).vertices);
+    assert(all(min(boundaryVertices)<=min(otherVertices)));
+    assert(all(max(boundaryVertices)>=max(otherVertices)));
+end
+
+%% TEST case: stored maps load from another folder (B009)
+figNum = 20011;
+titleString = sprintf('TEST case: stored maps load from another folder');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+startFolder = cd(tempdir); % for automatic testing only: go to another folder
+restoreFolder = onCleanup(@() cd(startFolder)); % and go back, even after an error
+expectedNpolys = [43 3 8 4 13 30 51 25 51];
+for mapIndex = 1:9
+    polytopes = fcn_MapGen_loadTestMap(mapIndex, (0), (-1));
+    assert(isequal(expectedNpolys(mapIndex),length(polytopes)));
+end
+clear restoreFolder
 
 
 %% Fast Mode Tests

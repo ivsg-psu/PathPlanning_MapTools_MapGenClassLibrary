@@ -9,9 +9,8 @@ function fcn_DebugTools_autoInstallRepos(...
 % For each repo, GitHub is queried to determine the latest version of that
 % repo. The Utilities folder, if it exists, is queried to determine if the
 % latest version is installed. If the folder name matches the latest
-% release, the installation is skipped. An optional input flag can be used
-% to force clearing and installation of previously installed repos, even if
-% these are the same version.
+% release, the installation is skipped. To install a repo again from
+% scratch, delete its folder in Utilities first.
 %
 % For all installations, by default, the DebugTools latest release is
 % always checked and installed if it is not the latest version. After
@@ -40,10 +39,10 @@ function fcn_DebugTools_autoInstallRepos(...
 % already and/or successfully installed, an error is thrown as these tools
 % are needed for the path creation.
 %
-% Finally, the code sets a global flag to indicate that the folders are
-% initialized so that, in this session, if the code is called again, then
-% the folders will not be installed. This global flag can be overwritten by
-% an optional flag input.
+% The code can be called again at any time, also after another repo was
+% used in the same MATLAB: it looks in this repo's Utilities folder each
+% time, installs only what is missing or out of date, and puts the folders
+% on the path (about 1 second when nothing is new).
 %
 % FORMAT:
 %
@@ -64,8 +63,8 @@ function fcn_DebugTools_autoInstallRepos(...
 %
 %      (OPTIONAL INPUTS)
 %
-%      flagForceInstalls: if any value other than zero, forces the
-%      install to occur even if the global flag is set.
+%      flagForceInstalls: no longer used; any value gives the same result.
+%      It is kept so that existing calls still work.
 %
 %      figNum: a figure number to plot results. If set to -1, skips any
 %      input checking or debugging, no figures will be generated, and sets
@@ -327,6 +326,53 @@ function fcn_DebugTools_autoInstallRepos(...
 %   % * thisInstallerRelease set to DebugTools_2026_12_11 for the release
 %   %   % of W048 (first set to 2026_12_10; the release was made after
 %   %   % midnight, so it carries the next day's date, Q124). No other change
+%
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - In fcn_DebugTools_autoInstallRepos (W039, Q128)
+%   % * Three line-level %#ok<NASGU> pragmas taken out of the INTERNAL copy
+%   %   % of isThisComputerOnline: the file-wide %#ok<*NASGU> already
+%   %   % covers them, and Code Analyzer reported them as no longer needed.
+%   %   % No change to the code
+%
+% 2026_12_12 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - In fcn_DebugTools_autoInstallRepos (W051)
+%   % * thisInstallerRelease set to DebugTools_2026_12_12, the release of
+%   %   % W051, W045 and W039. No other change
+%   % * thisInstallerRelease set to DebugTools_2026_12_12b for the release
+%   %   % of W054 (a document taken out of the repo). No other change
+%
+% 2026_12_14 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - In fcn_DebugTools_autoInstallRepos (W061, VertexSkeleton request W027)
+%   % * The global flag's name, built from the repo's folder name, is made
+%   %   % a valid MATLAB name with matlab.lang.makeValidName. A folder
+%   %   % name with hyphens (a fresh "git clone" of an IVSG repo) stopped
+%   %   % the installer with "Invalid use of operator"
+%   % * The same change in the INTERNAL copy of installDependencies
+%   % * thisInstallerRelease set to DebugTools_2026_12_14 for the release
+%   %   % of W061 and W060
+%
+% 2026_12_22 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - In fcn_DebugTools_autoInstallRepos
+%   % * thisInstallerRelease set to DebugTools_2026_12_22 for the release
+%   %   % of W058, W067, W068 and W069. No other change
+%
+% 2026_12_23 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - In fcn_DebugTools_autoInstallRepos (W063)
+%   % * Fixed bug (B022): in one MATLAB, a second repo that needed a library
+%   %   % release the first repo had just installed stopped with "Unable to
+%   %   % add directory". The inner install step no longer trusts its
+%   %   % global flag, which any repo may have set
+%   % * The "already installed" quick exit and its global flag, named after
+%   %   % the repo's folder, are gone: nothing ever set the flag. What is
+%   %   % installed is read from the Utilities folder each time
+%   % * flagForceInstalls did nothing but clear that flag. It is still
+%   %   % accepted, and the header says it is no longer used
+%   % * thisInstallerRelease set to DebugTools_2026_12_23 for the release
+%   %   % of W063, W056 and W069
+%   % * thisInstallerRelease set to DebugTools_2026_12_23b for the release
+%   %   % of W073, W074 and W075. No other change
+%   % * thisInstallerRelease set to DebugTools_2026_12_23c for the release
+%   %   % of W055. No other change
 
 % TO-DO:
 % - (Done in W012, 2026_12_04: the libraries each dependency needs are
@@ -406,14 +452,8 @@ if 0 == flag_max_speed
 	end
 end
 
-% Does user want to specify the flagForceInstalls input?
-flagForceInstalls = false; % Default is not to force installs
-if 3 <= nargin
-	temp = varargin{1};
-	if ~isempty(temp)
-		flagForceInstalls = temp;
-	end
-end
+% (The 3rd input, flagForceInstalls, is accepted but no longer used; see
+% the header, W063.)
 
 % Check to see if user specifies figNum?
 flag_do_plots = 0; % Default is to NOT show plots
@@ -424,32 +464,6 @@ if (0==flag_max_speed) && (MAX_NARGIN == nargin)
 		flag_do_plots = 1;
 	end
 end
-
-%% Set the global variables - need this for input checking
-% Create a variable name for our flag. Stylistically, global variables are
-% usually all caps.
-leftovers = pwd;
-keepGoing = 1;
-while keepGoing
-	shorterPath = leftovers;
-	leftovers = extractAfter(shorterPath,filesep);
-	if isempty(leftovers)
-		keepGoing = 0;
-	end
-end
-dependency_name = shorterPath;
-
-flag_varname = upper(cat(2,'flag_',dependency_name,'_Folders_Initialized'));
-
-% Make the variable global
-eval(sprintf('global %s',flag_varname));
-
-if nargin>=3
-	if flagForceInstalls
-		eval(sprintf('clear global %s',flag_varname));
-	end
-end
-
 
 %% Start of main code
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -463,11 +477,9 @@ end
 %See: http://patorjk.com/software/taag/#p=display&f=Big&t=Main
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
-% Check to see if this function should be skipped
-if exist(flag_varname,'var') && ~isempty(eval(flag_varname))
-	fprintf(1,'All dependency repos appear to have been previously installed.\n');
-	return
-end
+% What is already installed is decided by looking in this repo's own
+% Utilities folder, every time, never by a flag kept in memory: a flag
+% outlives a switch to another repo in the same MATLAB (W063, B022).
 
 % If user gives a string URL input, convert into cell array for consistency
 if ~iscell(dependencyURLs)
@@ -496,7 +508,7 @@ flag_runningInsideDebugTools = 2==exist(fullfile(root_directory_name,'Functions'
 % copy of this installer (for example, a repo's Installer folder) see that
 % a NEWER DebugTools has been installed, and hand the rest of the work to
 % that newer installer in the same run (see "Hand off" below).
-thisInstallerRelease = 'DebugTools_2026_12_11';
+thisInstallerRelease = 'DebugTools_2026_12_23c';
 
 % EDIT HERE: when GitHub says fewer than this many API requests are left
 % this hour (for this network address, shared by everyone on it), the
@@ -631,7 +643,10 @@ if flag_debugInstallNeeded
 		dependency_subfolders = {'Functions','Data'};
 		dependency_url        = cat(2,'https://github.com/ivsg-psu/Errata_Tutorials_DebugTools/archive/refs/tags/',...
 			latestDebugReleaseName,'.zip');
-		fcn_INTERNAL_installDependencies(latestDebugReleaseName, dependency_subfolders, dependency_url);
+		% The last input, 1, says to install whatever the global flag of an
+		% earlier install in this MATLAB says: the folder was looked for
+		% above and is not in this repo (B022)
+		fcn_INTERNAL_installDependencies(latestDebugReleaseName, dependency_subfolders, dependency_url, 1);
 
 		% Make sure it worked
 		expectedDirectory = fullfile(pwd,'Utilities',dependency_name);
@@ -875,7 +890,7 @@ while ~flag_useInstalledOnly && ith_repo < length(orderedListOfRequestedInstalls
 	% install or link.
 	if ~exist(expectedDirectory,'dir') 
 		fprintf(1,'\tAdding library: %s ...',dependency_name);
-		fcn_INTERNAL_installDependencies(dependency_name, dependency_subfolders, dependency_url);
+		fcn_INTERNAL_installDependencies(dependency_name, dependency_subfolders, dependency_url, 1); % 1: see B022 above
 
 		% Make sure it worked
 		if ~exist(expectedDirectory,'dir')
@@ -1148,8 +1163,9 @@ end
 
 %% Set the global variable - need this for input checking
 % Create a variable name for our flag. Stylistically, global variables are
-% usually all caps.
-flag_varname = upper(cat(2,'flag_',dependency_name,'_Folders_Initialized'));
+% usually all caps. makeValidName keeps the name valid whatever the
+% release is called (W061).
+flag_varname = matlab.lang.makeValidName(upper(cat(2,'flag_',dependency_name,'_Folders_Initialized')));
 
 % Make the variable global
 eval(sprintf('global %s',flag_varname));
@@ -2094,9 +2110,9 @@ end
 if flag_do_debug
     st = dbstack; %#ok<*UNRCH>
     fprintf(1,'STARTING function: %s, in file: %s\n',st(1).name,st(1).file);
-    debug_figNum = 999978; %#ok<NASGU>
+    debug_figNum = 999978;
 else
-    debug_figNum = []; %#ok<NASGU>
+    debug_figNum = [];
 end
 
 %% check input arguments
@@ -2152,7 +2168,7 @@ flag_do_plots = 0; % Default is to NOT show plots
 if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
     temp = varargin{end};
     if ~isempty(temp)
-        figNum = temp; %#ok<NASGU>
+        figNum = temp;
         flag_do_plots = 1;
     end
 end

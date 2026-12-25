@@ -79,6 +79,8 @@ Thus, a challenge when testing navigration algorithms is to generate polytope ma
 
 The most common usage of the maps from this repository is to generate maps for use in testing path planners and path following controllers.  This repository also includes tools for modifying generated maps such as changing obstalce traversal costs, obstacle size, and obstacle size distribution.  Finally, some obstacle field analysis tools are included as well.
 
+Note: MapGen's functions that shrink polytopes equally from each edge (the vertex skeleton method, such as fcn_MapGen_polytopeShrinkEvenly) are an older copy. The maintained version of this code is the [VertexSkeleton library](https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton) (functions fcn_VSkel_*), release VSkel_2026_12_15 or newer.
+
 * Inputs:
   * desired number of obstalces
   * obstacle size distribution
@@ -146,7 +148,7 @@ The following are the top level directories within the repository:
 
 * [PathPlanning_GeomTools_GeomClassLibrary](https://github.com/ivsg-psu/PathPlanning_GeomTools_GeomClassLibrary) - Geometry functions, such as fcn_geometry_findIntersectionOfSegments.
 
-DebugTools is always installed first. The other dependencies are listed in `dependencies.json` at the repo root; script_demo_MapGen installs them, and their own dependencies, into the Utilities folder (see <a href="#installation">Installation</a>).
+The dependencies are listed in `dependencies.json` at the repo root. DebugTools is always installed first; script_demo_MapGen installs all of them, and their own dependencies, into the Utilities folder (see <a href="#installation">Installation</a>).
 
 <a href="#pathplanning_maptools_mapgenclasslibrary">Back to top</a>
 
@@ -615,11 +617,32 @@ Distributed under the MIT License. See `LICENSE` for more information.
 
 This code is still in development (alpha testing)
 
-### In progress: IVSG template release v1.4
+### MapGenClass_v2026_12_24
 
-* Installs through the IVSG template's standard bootstrap: dependencies are listed in `dependencies.json` (PathClass and Geometry), and the newest release of each is installed into ./Utilities.
-* The demo scripts moved from Functions to the new DemoScripts folder, and script_demo_MapGen opens with a menu of them.
-* fcn_GridMapGen_generateRandomOccupancyMap: a seedMap matrix must now have 2 or more columns (a one-column seedMap was accepted before).
+MapGen now installs the libraries it needs, no longer stops at random on small or sparse maps, and loads its stored maps from any folder.
+
+What's new:
+
+* **Installs its own libraries.** DebugTools, PathClass and Geometry are listed in `dependencies.json`. script_demo_MapGen, or any repo that lists MapGen, installs the newest release of each into ./Utilities.
+* **A demo menu.** The demo scripts moved from Functions to the new DemoScripts folder, and script_demo_MapGen opens with a menu of them. Demos marked "not working yet" still stop with an error.
+* **Repeatable costs.** fcn_MapGen_polytopesFillFieldsFromVertices gives each polytope a random cost. The new option `'CostSeed', 5` (any whole number, 0 or larger), added after the other inputs, gives the same costs every time.
+* **Test scripts** for the 9 functions that had none.
+
+Fixed:
+
+* **fcn_MapGen_statsPolytopes** stopped at random with "Unexpected results found in overlap calculations" on small or sparse maps. A sample line that misses every polytope was counted as hitting one; it now counts as 0.
+* **fcn_MapGen_loadTestMap** found its stored maps only when MATLAB was in MapGen's own folder. It now finds them from any folder. Maps 6 and 8 can be loaded with a boundary.
+* **fcn_MapGen_polytopesPredictUnoccupancyRatio, fcn_MapGen_polytopesRadiusDistributions and fcn_MapGen_polytopesPredictLengthCostRatioStraightPath** stopped with "Unrecognized field name".
+* **fcn_MapGen_polytopesShrinkToGapSize** stopped when given a figure number.
+* **fcn_MapGen_plotPolytopes** always plots into the figure it is given.
+
+What may break:
+
+* **Sparse maps give lower numbers.** The experimental linear density from fcn_MapGen_statsPolytopes, and the predictions that use it, are lower than in earlier releases on maps where some sample lines miss every polytope. On maps too short for the usual margins at the top and bottom, the lines now stay inside the map.
+* **`maxSimilarPathWidth` is NaN** when no sample line hits a polytope.
+* **fcn_GridMapGen_generateRandomOccupancyMap** refuses a seedMap matrix with only one column.
+
+Known problems: script_demo_MapGen stops partway through its older demos, after the menu, with "Unrecognized function or variable 'trimmed_polytopes'". The install is finished by then, so the functions can be used.
 
 <a href="#pathplanning_maptools_mapgenclasslibrary">Back to top</a>
 

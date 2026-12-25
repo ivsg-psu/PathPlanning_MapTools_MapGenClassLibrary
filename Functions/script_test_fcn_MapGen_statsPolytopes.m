@@ -12,6 +12,10 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20001 to 20003: maps where sample lines miss every
+%   % polytope (B010)
 
 % TO-DO:
 % 
@@ -157,12 +161,75 @@ end
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
+
+%% TEST case: one flat polytope, every seed (B010)
+figNum = 20001;
+titleString = sprintf('TEST case: one flat polytope, every seed');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+clear polytopes
+polytopes(1).vertices = [0 0; 4 0; 4 1; 0 1; 0 0];
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1);
+
+% The function picks its sample lines at random, so try many seeds. Before
+% the fix, all 40 calls stopped with an error.
+for seed = 1:40
+    rng(seed);
+    polyMapStats = fcn_MapGen_statsPolytopes(polytopes, (-1));
+
+    % Every line inside this map crosses the one polytope
+    assert(isequal(polyMapStats.experimental_linear_density,ones(10,1)));
+    assert(isequal(polyMapStats.experimental_linear_density_mean,1));
+end
+
+%% TEST case: a line that misses every polytope counts as 0 (B010)
+figNum = 20002;
+titleString = sprintf('TEST case: a line that misses every polytope counts as 0');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two unit squares, with an empty band between them from y = 1 to y = 9
+clear polytopes
+polytopes(1).vertices = [0 0; 1 0; 1 1; 0 1; 0 0];
+polytopes(2).vertices = [0 9; 1 9; 1 10; 0 10; 0 9];
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1);
+
+for seed = 1:40
+    rng(seed);
+    polyMapStats = fcn_MapGen_statsPolytopes(polytopes, (-1));
+
+    % All the density lines are in the empty band: the margin is 2 radii,
+    % 1.41, at the top and the bottom
+    assert(all(polyMapStats.experimental_linear_density_ySampling>1));
+    assert(all(polyMapStats.experimental_linear_density_ySampling<9));
+    assert(isequal(polyMapStats.experimental_linear_density,zeros(10,1)));
+
+    % No line hits a polytope, so no path width can be found
+    assert(all(polyMapStats.ratio_overlaps==0));
+    assert(isnan(polyMapStats.maxSimilarPathWidth));
+end
+
+%% TEST case: some lines hit, some miss (B010)
+figNum = 20003;
+titleString = sprintf('TEST case: some lines hit, some miss');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% As above, with a third square in the middle, from y = 4 to y = 6
+clear polytopes
+polytopes(1).vertices = [0 0; 1 0; 1 1; 0 1; 0 0];
+polytopes(2).vertices = [0 9; 1 9; 1 10; 0 10; 0 9];
+polytopes(3).vertices = [0 4; 2 4; 2 6; 0 6; 0 4];
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1);
+
+for seed = 1:40
+    rng(seed);
+    polyMapStats = fcn_MapGen_statsPolytopes(polytopes, (-1));
+
+    % Work out the right answer for each line from its y value
+    yLines = polyMapStats.experimental_linear_density_ySampling;
+    expectedHits = double(yLines<=1) + double(yLines>=9) + double(yLines>=4 & yLines<=6);
+    assert(any(expectedHits==0) && any(expectedHits==1));
+    assert(isequal(polyMapStats.experimental_linear_density,expectedHits));
+end
 
 
 %% Fast Mode Tests

@@ -1,11 +1,12 @@
-# Handoff — 2026-12-11
-Was doing: B004 and B005 fixes (D009 ← Q008), on top of the unattended night's work: W003 migration + W004 (8cd8474), W007 (d0602e9), W006 nine test scripts (505ac14); B003 sent to the kit (W011, taken as Kit W079); kit request W078 answered.
-Branch: claude/2026-12-11-mapgen-template-v1.4 (stacked on the unmerged claude/2026-12-10-claude-md-fill: Sean merges only the newer pull request and closes the older one)
-Files touched (uncommitted): none after the commit
+# Handoff — 2026-12-24 23:38 ET
+Was doing: W012, the five mailbox requests (BoundedAStar W014, DebugTools W055, HighSpeedSteadyState W009 and W013, VertexSkeleton W037): taken, fixed, and the release MapGenClass_v2026_12_24 prepared (D011 to D014).
+Branch: claude/2026-12-24-mailbox-fixes, made from claude/2026-12-15-work-queue-cards (not merged), so it holds both: merge only the newer one.
+Files touched (uncommitted): `.claude/settings.json` was already changed before this session (the kit's settings update, not Claude's); it is left out of the commit.
 Running now: nothing
-Next step: after the merge, T001 (Sean); with Sean's OK, B006, B007, B008, B001, B002; W009 needs the list of repos that call fcn_GridMapGen_ functions. B001's two demos that failed on linear_density_mean may run now (not rechecked).
+Next step: after Sean merges and makes the release, add Done and Check lines to the five receipts (in the senders' mailboxes) and to REQ__Kit_W087's receipt (W011, 813ab82), then close card #1.
 Open questions: none numbered.
-Waiting on the user: the merge (MRG1); T001; the caller list for W009; OK to fix B001, B002, B006–B008.
-Gotchas found this session: ID ledger started at D001 though D001 was used; reading a folder outside the session prompts per file (add it to the session once); the Geometry release lacks fcn_geometry_findIntersectionOfSegments and fcn_geometry_checkInputsToFunctions; running several demos in one base workspace makes leftover variables break later demos; in hidden runs gcf jumps to an older figure at random (B003): check a figure by its number with findall, not with gcf; runtests runs each %% section on its own (no shared variables); fcn_MapGen_statsPolytopes' experimental_linear_density_mean is random (rng(1) in tests); fcn_MapGen_polytopesRadiusDistributions takes about 2 minutes per call, so its test takes about 12 minutes (the Bash call needs a long timeout or a background run).
+Waiting on the user: the merge and the release (card #1, W012); T001; the W009 caller list; the W008 naming OK; OK to fix B001, B002, B006 to B008.
+Gotchas found this session: test against the libraries a new user gets, not the older ones in this PC's `Utilities/`: copy the repo without `Utilities/` to a temporary folder and run the demo there (`scratch\claudeRun_W012install.m`, then `claudeRun_W012fresh(1)` to `(4)` in parallel for the whole suite); that split mixes sections of different scripts, so checks on open or current figures can fail there: rerun such a script alone with `claudeRun_W012alone` before calling it a bug (5 of 750 sections, all passed alone); MapGen's template release stays v1.4 (latest v1.10) until the demos are panels, though its bootstrap block is v1.8; in code run by evalc, do not name a variable after a function (`message`).
+Requests: the five above have Taken receipts, W012.
 Commit message files: C:\Users\snb10\Desktop\Claude\Project_MapGenClassLibrary\commits\MapGenClassLibrary\ (the kit's hook renames used ones COMMITTED_...)
 Context not carried over: none

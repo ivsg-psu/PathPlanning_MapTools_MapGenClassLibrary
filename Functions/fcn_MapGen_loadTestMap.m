@@ -112,6 +112,12 @@ function [polytopes, starts, finishes, resolution_scale, length_cost_weights, na
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The stored maps are found from this file's own location, not from
+%   % MATLAB's current folder, so they load from any folder (B009)
+% - Fixed bug where maps 6 and 8 with a boundary stopped with an error,
+%   % because the boundary and the map had different fields (B011)
 
 % TO-DO:
 % 
@@ -213,6 +219,11 @@ resolution_scale = 1; % default to 1 unless over written somewhere
 length_cost_weight = 1/6; % default to 1/6 unless over written somewhere
 navigated_portion = 0.4; % default to 40% unless over written somewhere
 
+% The stored maps are in this repo's Data folder, next to the Functions
+% folder that holds this file. It is found from this file's own location, so
+% the maps load no matter which folder MATLAB is in.
+dataFolder = fullfile(fileparts(fileparts(mfilename('fullpath'))),'Data');
+
 % load test fixtures for polytope map rather than creating it here
 switch mapIndex
     case 1 % generic canyon map
@@ -220,7 +231,7 @@ switch mapIndex
         % load distribution north of canyon
         % Steve's original code in BoundedAStar: load(strcat(pwd,'\..\Test_Fixtures\shrunk_polytopes1.mat'));
         fileName = 'DATA_fcn_MapGen_loadTestMap_shrunk_polytopes1.mat';
-        fullPath = fullfile(pwd,'Data',fileName);
+        fullPath = fullfile(dataFolder,fileName);
         if exist(fullPath, 'file')
             load(fullPath,'shrunk_polytopes1');
         else
@@ -239,7 +250,7 @@ switch mapIndex
         % Steve's original code in BoundedAStar: load(strcat(pwd,'\..\Test_Fixtures\canyon_polys_without_exterior.mat'));
         % these polytopes were manually defined
         fileName = 'DATA_fcn_MapGen_loadTestMap_canyon_polys_without_exterior.mat';
-        fullPath = fullfile(pwd,'Data',fileName);
+        fullPath = fullfile(dataFolder,fileName);
         if exist(fullPath, 'file')
             load(fullPath,'polytopes_manual_canyon');
         else
@@ -249,7 +260,7 @@ switch mapIndex
         % load distribution south of canyon
         % Steve's original code in BoundedAStar: load(strcat(pwd,'\..\Test_Fixtures\shrunk_polytopes2.mat'));
         fileName = 'DATA_fcn_MapGen_loadTestMap_shrunk_polytopes2.mat';
-        fullPath = fullfile(pwd,'Data',fileName);
+        fullPath = fullfile(dataFolder,fileName);
         if exist(fullPath, 'file')
             load(fullPath,'shrunk_polytopes2');
         else
@@ -292,7 +303,7 @@ switch mapIndex
         % the lower triangular flood plain
         % Steve's original code in BoundedAStar: load(strcat(pwd,'\..\Test_Fixtures\flood_plains\flood_plain_1.mat'));
         fileName = 'DATA_fcn_MapGen_loadTestMap_flood_plain_1.mat';
-        fullPath = fullfile(pwd,'Data',fileName);
+        fullPath = fullfile(dataFolder,fileName);
         if exist(fullPath, 'file')
             load(fullPath,'flood_plain_1');
             polytopes = flood_plain_1;
@@ -321,7 +332,7 @@ switch mapIndex
         % the mustafar mining rig map (the comb)
         % Steve's original code in BoundedAStar: % load(strcat(pwd,'\..\Test_Fixtures\flood_plains\flood_plain_2.mat'));
         fileName = 'DATA_fcn_MapGen_loadTestMap_flood_plain_2.mat';
-        fullPath = fullfile(pwd,'Data',fileName);
+        fullPath = fullfile(dataFolder,fileName);
         if exist(fullPath, 'file')
             load(fullPath,'flood_plain_2');
             polytopes = flood_plain_2;
@@ -354,7 +365,7 @@ switch mapIndex
         % long river valleys
         % Steve's original code in BoundedAStar: load(strcat(pwd,'\..\Test_Fixtures\flood_plains\flood_plain_3.mat'));
         fileName = 'DATA_fcn_MapGen_loadTestMap_flood_plain_3.mat';
-        fullPath = fullfile(pwd,'Data',fileName);
+        fullPath = fullfile(dataFolder,fileName);
         if exist(fullPath, 'file')
             load(fullPath,'flood_plain_3');
             polytopes = flood_plain_3;
@@ -384,7 +395,7 @@ switch mapIndex
 
         % Steve's original code in BoundedAStar: % load(strcat(pwd,'\..\Test_Fixtures\flood_plains\flood_plain_4.mat'));
         fileName = 'DATA_fcn_MapGen_loadTestMap_flood_plain_4.mat';
-        fullPath = fullfile(pwd,'Data',fileName);
+        fullPath = fullfile(dataFolder,fileName);
         if exist(fullPath, 'file')
             load(fullPath,'flood_plain_4');
             polytopes = flood_plain_4;
@@ -417,7 +428,7 @@ switch mapIndex
 
         % Steve's original code in BoundedAStar: load(strcat(pwd,'\..\Test_Fixtures\flood_plains\flood_plain_5.mat'));
         fileName = 'DATA_fcn_MapGen_loadTestMap_flood_plain_5.mat';
-        fullPath = fullfile(pwd,'Data',fileName);
+        fullPath = fullfile(dataFolder,fileName);
         if exist(fullPath, 'file')
             load(fullPath,'flood_plain_5');
             polytopes = flood_plain_5;
@@ -437,8 +448,11 @@ switch mapIndex
             % make a boundary around the polytope field
             boundary.vertices = [x y; x Y; X Y; X y];
             boundary.vertices = [boundary.vertices; boundary.vertices(1,:)]; % close the shape by repeating first vertex
-            boundary = fcn_MapGen_polytopesFillFieldsFromVertices(boundary,1); % fill polytope fields
-            polytopes = [boundary, polytopes]; % put the boundary polytope as the first polytope
+            % The stored map has other fields than a newly filled polytope,
+            % and MATLAB joins structures only if their fields match. So
+            % join only the vertices: the conversion to ENU below uses
+            % nothing else, and fills in all the other fields again.
+            polytopes = [boundary, struct('vertices',{polytopes.vertices})]; % put the boundary polytope as the first polytope
         end
         resolution_scale = 0.8;
 
@@ -532,7 +546,7 @@ switch mapIndex
         
         % Steve's original code in BoundedAStar: load(strcat(pwd,'\..\Test_Fixtures\april_24_example_josh.mat'));
         fileName = 'DATA_fcn_MapGen_loadTestMap_april_24_example_josh.mat';
-        fullPath = fullfile(pwd,'Data',fileName);
+        fullPath = fullfile(dataFolder,fileName);
         if exist(fullPath, 'file')
             load(fullPath,'polytopes');
         else
@@ -547,11 +561,7 @@ switch mapIndex
             boundary.vertices = [-5 -5; -5 105; 105 105; 105 -5];
             boundary.vertices = [boundary.vertices; boundary.vertices(1,:)]; % close the shape by repeating first vertex
             boundary = fcn_MapGen_polytopesFillFieldsFromVertices(boundary); % fill polytope fields
-            % boundary.parent_poly_id = nan; % ignore parend ID
-            boundary.cost_uncertainty = nan;
-            boundary.indv = nan;
-            boundary = rmfield(boundary,'mean_radius');
-            boundary = rmfield(boundary,'radii');
+            boundary = fcn_INTERNAL_matchFields(boundary, polytopes); % give it the same fields as the stored map
             polytopes = [boundary, polytopes]; % put the boundary polytope as the first polytope
         end
 
@@ -665,6 +675,22 @@ end % end function
 %
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
+
+%% fcn_INTERNAL_matchFields
+function matchedPolytope = fcn_INTERNAL_matchFields(polytope, polytopes)
+% Gives one polytope exactly the fields that the polytopes array has, so
+% that the two can be joined into one array. A field that only the polytope
+% has is left out; a field that only the array has is set to nan.
+fieldNames = fieldnames(polytopes);
+for ith_field = 1:length(fieldNames)
+    thisField = fieldNames{ith_field};
+    if isfield(polytope,thisField)
+        matchedPolytope.(thisField) = polytope.(thisField);
+    else
+        matchedPolytope.(thisField) = nan;
+    end
+end
+end % Ends fcn_INTERNAL_matchFields
 
 %% INTERNAL_WGSLLA2xyz
 function xyz = INTERNAL_WGSLLA2xyz(wlat, wlon, walt)

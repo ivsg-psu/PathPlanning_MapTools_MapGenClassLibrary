@@ -30,6 +30,11 @@
 %   % * Checks for warning, forbidden, and required strings
 %   % * Added commented out section to allow rapid serch for strings
 %   %   % and replacement.
+%
+% 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Replaced fcn_DebugTools_directoryStringQuery, which is leaving
+%   % DebugTools, with fcn_INTERNAL_directoryStringQuery at the end of this
+%   % file. It uses only MATLAB's own functions
 
 % TO-DO:
 % 
@@ -137,7 +142,7 @@ end
 for ith_string = 1:length(requiredStrings)
     thisString = requiredStrings{ith_string};
     fcn_DebugTools_cprintf('*blue','\tChecking that it contains "%s": ', thisString);
-    flagsStringWasFoundInFiles = fcn_DebugTools_directoryStringQuery(temp, thisString, (-1));
+    flagsStringWasFoundInFiles = fcn_INTERNAL_directoryStringQuery(temp, thisString, (-1));
 
     if flagsStringWasFoundInFiles
         fcn_DebugTools_cprintf('*Green','PASSED.\n');
@@ -166,10 +171,10 @@ forbiddenStrings = {
 
 for ith_forbidden = 1:length(forbiddenStrings)
     queryString = forbiddenStrings{ith_forbidden};
-    flagsStringWasFoundInFilesRaw = fcn_DebugTools_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, (-1));
+    flagsStringWasFoundInFilesRaw = fcn_INTERNAL_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, (-1));
     flagsStringWasFoundInFiles = fcn_INTERNAL_removeFromList(flagsStringWasFoundInFilesRaw, fileListFunctionsFolderNoDirectories,'script_test_all_functions');
     if sum(flagsStringWasFoundInFiles)>0
-        fcn_DebugTools_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, 1);
+        fcn_INTERNAL_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, 1);
         error('A "%s" forbidden string was found in one of the functions or scripts - see listing above. This needs to be fixed before continuing the testing.',queryString);
     end
 end
@@ -182,10 +187,10 @@ warningStrings = {
 
 for ith_forbidden = 1:length(warningStrings)
     queryString = warningStrings{ith_forbidden};
-    flagsStringWasFoundInFilesRaw = fcn_DebugTools_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, (-1));
+    flagsStringWasFoundInFilesRaw = fcn_INTERNAL_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, (-1));
     flagsStringWasFoundInFiles = fcn_INTERNAL_removeFromList(flagsStringWasFoundInFilesRaw, fileListFunctionsFolderNoDirectories,'script_test_all_functions');
     if sum(flagsStringWasFoundInFiles)>0
-        fcn_DebugTools_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, 1);
+        fcn_INTERNAL_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, 1);
         warning('A "%s" string was found in one of the functions or scripts - see listing above. This should be fixed to maintain compatibilty.',queryString);
     end
 end
@@ -275,9 +280,9 @@ for ith_file = 1:length(temp)
     temp(ith_file).name = extractAfter(temp(ith_file).name,'script_test_');
 end
 queryString = upper(repoShortName);
-flagsStringWasFoundInFiles = fcn_DebugTools_directoryStringQuery(temp, queryString, (-1));
+flagsStringWasFoundInFiles = fcn_INTERNAL_directoryStringQuery(temp, queryString, (-1));
 if ~all(flagsStringWasFoundInFiles)
-    fcn_DebugTools_directoryStringQuery(temp, queryString, 1);
+    fcn_INTERNAL_directoryStringQuery(temp, queryString, 1);
     warning('backtrace','on');
     warning('The global variable: %s is expected in every file, but was not found. See above listing.',queryString);
 end
@@ -328,10 +333,10 @@ if 1==1
     % Set a query string to search for. Separate it into parts so that this
     % file does not show up on search list! :-)
     queryString = cat(2,'fig_','num');
-    flagsStringWasFoundInFilesRaw = fcn_DebugTools_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, (-1));
+    flagsStringWasFoundInFilesRaw = fcn_INTERNAL_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, (-1));
     % flagsStringWasFoundInFiles = fcn_INTERNAL_removeFromList(flagsStringWasFoundInFilesRaw, fileListFunctionsFolderNoDirectories,'script_test_all_functions');
     if sum(flagsStringWasFoundInFilesRaw)>0
-        fcn_DebugTools_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, 1);
+        fcn_INTERNAL_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, 1);
         error('A "%s" was found in one of the functions - see listing above.', queryString);
     end
 
@@ -356,6 +361,17 @@ end
 %                                               
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
+
+%% fcn_INTERNAL_directoryStringQuery
+function flagsFound = fcn_INTERNAL_directoryStringQuery(fileList, queryString, figNum)
+% Finds which files contain queryString. fileList is a list of files as
+% given by dir. The result has one true or false per file. If figNum is 1,
+% the names of the files that contain the string are also printed.
+flagsFound = arrayfun(@(f) contains(fileread(fullfile(f.folder,f.name)), queryString), fileList);
+if isequal(figNum,1)
+    disp({fileList(flagsFound).name}');
+end
+end % Ends fcn_INTERNAL_directoryStringQuery
 
 %% fcn_INTERNAL_removeFromList
 function newFlags = fcn_INTERNAL_removeFromList(flagsToFix, fileList,fileToRemove)
