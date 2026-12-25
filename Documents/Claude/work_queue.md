@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q017 · S001 · W015 · D018 · T003 · B016 · L002 · R001**
+**ID ledger: next Q018 · S001 · W015 · D019 · T003 · B016 · L002 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
@@ -17,7 +17,7 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 02:07*
+*As of: 2026-12-25 02:17*
 
 ### #1 The 13 new demos are reviewed, merged and released
 *Claude built 13 demos as panels with a menu window, fixed bugs B001, B002, B006, B007 and B008, and removed the older demos they cover (decisions D015 to D017). All tests pass in hidden runs. No person has seen the demos on screen yet.*
@@ -28,11 +28,11 @@
 - **How:** `Documents/Documentation_MapGenClassLibrary_demos.md` has every panel of every demo in pictures, the test's steps, and what happened to the older demos.
 - **Then:** Claude changes what Sean asks for, and prepares the release notes (README.md has them, "In progress").
 - **Next by:** Sean
-- **Next:** Open the review file, or run `script_demo_MapGen`, starting with demo 1.
-- **Sean's part:** Light: about 15 minutes to look, 5 to merge.
-- **Duration:** Sean 20 min, Claude 30 min afterwards
+- **Next:** Judge the demos (T002), starting with demo 1. (Merged, Sean said on 2026-12-25 at 2:17 AM.)
+- **Sean's part:** Light: about 15 minutes to look.
+- **Duration:** Sean 15 min, Claude 30 min afterwards
 - **Can start:** now
-- **As of:** 2026-12-25 02:07
+- **As of:** 2026-12-25 02:17
 - **ID:** W008
 
 ### #2 The GridMapGen functions carry the repo's prefix, with every caller updated
@@ -52,20 +52,21 @@
 - **As of:** 2026-12-15 01:59
 - **ID:** W009
 
-### #3 Sean has decided on four faults that change what functions return
-*Found while the demos were built (bugs B012 to B015, below). Claude did not change them, because a fix changes numbers that other repos may use.*
-- **Status:** Now
+### #3 MapGen's bugs B012 to B015 are fixed
+*Found while the demos were built. Sean approved fixing all four on 2026-12-25 at 2:15 AM (decision D018), and said PAUSE in the same message. None is started.*
+- **Status:** Paused
 - **Goal:** G2
-- **What:** Decide, for each, whether to fix it: B012 cropping cells to a box fails for many seed points; B013 the sensor error bubble ignores distance; B014 some starts and finishes are not in the map's coordinates; B015 "expand evenly" scales instead.
+- **What:** Fix, in this order: B012 cropping cells to a box fails for many seed points; B015 "expand evenly" scales instead; B013 the sensor error bubble ignores distance; B014 some starts and finishes are not in the map's coordinates.
 - **Why:** B012 stops 44 of 200 random maps of 100 obstacles, and more for smaller maps. B013 and B015 make obstacles look smaller than is safe.
-- **How:** Claude asks each as a numbered question, B012 first; then a failing test, the fix, and the callers listed.
-- **Then:** The fixes go into a release, with a note to the repos that use these functions.
+- **How:** One at a time: a test that fails, the fix, the callers listed, the tests again. Notes for each are in `Documents/Claude/handoff.md`, "Plan for B012 to B015".
+- **Then:** Demos 6, 8 and 9 and their explanation files, which mention these bugs, are updated; the README's release notes say what may break; Sean merges, and releases if Sean wants.
 - **Next by:** Sean
-- **Next:** Say whether Claude may fix B012.
-- **Sean's part:** Light: four short decisions, about 10 minutes.
+- **Next:** Say RESUME; Claude then starts with B012 on a new branch from the merged main.
+- **Sean's part:** Light: RESUME now, one merge at the end.
 - **Duration:** Claude 2 h, Sean 10 min
-- **Can start:** now
-- **As of:** 2026-12-25 02:07
+- **Can start:** when Sean says RESUME
+- **Waits on:** Sean's RESUME
+- **As of:** 2026-12-25 02:17
 - **ID:** W014
 
 ## Someday
@@ -77,7 +78,7 @@
 *Only what is still undecided or untested; answered items come off as soon as they are read. A BUG answer closes the test and the fix moves to Next or Bugs.*
 ### Questions
 *Self-contained: files, items, options (recommended first), what each leads to.*
-- (none open; the choices for B012 to B015 are card #3)
+- (none open; Q017 answered 2026-12-25 02:15: fix B012 to B015, D018. PAUSED by Sean in the same message: start only after RESUME)
 
 ### Tests to run
 *T-step ranges and the design file they are in.*
