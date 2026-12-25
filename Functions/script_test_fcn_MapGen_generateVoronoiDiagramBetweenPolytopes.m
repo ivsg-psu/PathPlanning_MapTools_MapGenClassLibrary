@@ -11,6 +11,8 @@
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - B007 fixed: DEMO case 10001 checks that the figure holds the diagram,
 %   % and TEST case 20003 that nothing is drawn unless asked for
+% - Added TEST case 20004: the lines between two different polytopes cross
+%   % no polytope (B017)
 
 % TO-DO:
 %
@@ -214,6 +216,42 @@ assert(isempty(findall(groot,'Type','figure')));
 [~, ~, h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(squares, 0); % asked for: drawn, as voronoi does
 assert(all(isgraphics(h)));
 close all;
+
+%% TEST case: Lines between different polytopes cross no polytope (B017)
+figNum = 20004;
+titleString = sprintf('TEST case: Lines between different polytopes cross no polytope');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A square above the sharp tip of a triangle, as in the demo
+% script_demo_MapGen_voronoiBetweenObstacles, where a line between two
+% points of the triangle cut through its tip
+clear polytopes
+polytopes(1).vertices = [4.2 0.8; 6.4 1.2; 5.6 2.8; 4.2 0.8];
+polytopes(2).vertices = [4.6 4; 6.2 3.8; 6.6 5.2; 5.2 5.8; 4.6 4];
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1);
+
+% Points along the edges, each once, and the polytope each belongs to
+edgePoints = fcn_MapGen_polytopesIncreaseVertexCount(polytopes, 0.2, -1);
+pointOwner = [];
+for ith_poly = 1:2
+    thesePoints = uniquetol([polytopes(ith_poly).vertices; edgePoints(ith_poly).vertices], 1e-9, 'ByRows', true);
+    edgePoints(ith_poly).xv = thesePoints(:,1)';
+    edgePoints(ith_poly).yv = thesePoints(:,2)';
+    pointOwner = [pointOwner repmat(ith_poly, 1, size(thesePoints,1))]; %#ok<AGROW>
+end
+[vx, vy] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(edgePoints, 0, -1);
+
+% The two points nearest to the middle of each line are those it separates
+[~, nearestPoints] = mink(hypot(mean(vx)'-[edgePoints.xv], mean(vy)'-[edgePoints.yv]), 2, 2);
+isBetween = pointOwner(nearestPoints(:,1)) ~= pointOwner(nearestPoints(:,2));
+assert(any(isBetween));
+assert(any(~isBetween));
+for ith_line = find(isBetween)
+    for ith_poly = 1:2
+        insidePart = intersect(polyshape(polytopes(ith_poly).vertices(1:end-1,:)), [vx(:,ith_line) vy(:,ith_line)]);
+        assert(isempty(insidePart));
+    end
+end
 
 
 %% Fast Mode Tests

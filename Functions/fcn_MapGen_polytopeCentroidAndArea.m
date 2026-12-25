@@ -11,8 +11,9 @@ function [centroid, area] = fcn_MapGen_polytopeCentroidAndArea( vertices, vararg
 %     vertices: the list of verticies used to perform calculation, in 
 %     format [x y] where x and y are column vectors. X: x coordinates of 
 %     the polytope (with the same first and last point)  Y: y coordinates 
-%     of the polytope (with the same first and last point)
-% 
+%     of the polytope (with the same first and last point). The corners may
+%     be listed counter-clockwise or clockwise.
+%
 %     (optional inputs)
 %
 %     figNum: any number that acts as a figure number output, causing a 
@@ -22,8 +23,9 @@ function [centroid, area] = fcn_MapGen_polytopeCentroidAndArea( vertices, vararg
 % OUTPUTS:
 % 
 %     centroid: the calculated centroid of the polytope, given as 
-%     [x-coordinate y_coordinate]
-% 
+%     [x-coordinate y_coordinate]. If the area is zero (all corners on one
+%     line, or at one point), the average of the corners.
+%
 %     area: the unsigned area enclosed by the polytope
 % 
 % DEPENDENCIES:
@@ -72,6 +74,11 @@ function [centroid, area] = fcn_MapGen_polytopeCentroidAndArea( vertices, vararg
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The centroid is now also right for corners listed clockwise. Before, it
+%   % was then the plain average of the corners (B016)
+% - An area as small as rounding errors now counts as zero
 
 % TO-DO:
 % 
@@ -171,10 +178,16 @@ yip1 = vertices(2:end,2);
 % signed area
 A = sum(xi.*yip1 - xip1.*yi)/2; 
 
+% The area is positive if the corners are listed counter-clockwise, and
+% negative if clockwise; the centroid formula below holds for both. An area
+% that is no larger than rounding errors counts as zero: the corners are then
+% on one line, or all at one point, and dividing by it would give nonsense
+smallestArea = 10*eps*max(abs(vertices),[],'all')^2;
+
 % centroid calculation
-if A>0
+if abs(A)>smallestArea
     Cx = sum((xi+xip1).*(xi.*yip1 - xip1.*yi))/(6*A); % centroid x coordinate
-    Cy = sum((yi+yip1).*(xi.*yip1 - xip1.*yi))/(6*A); % centroid x coordinate
+    Cy = sum((yi+yip1).*(xi.*yip1 - xip1.*yi))/(6*A); % centroid y coordinate
     centroid = [Cx, Cy];
 else
     centroid = [mean(xi) mean(yi)];

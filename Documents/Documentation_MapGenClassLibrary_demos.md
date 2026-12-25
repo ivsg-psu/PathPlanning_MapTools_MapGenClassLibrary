@@ -8,7 +8,8 @@
 
 **(Claude to user)**
 - **T002, the stories and wording** (about 15 minutes): the pictures in section 2, or the demos themselves. Steps: "Tests for the user", below. Start with demo 1: the others are written the same way.
-- **Demo 6 has changed since the merge** (B015, section 4.2): way 1 is now worked out in the demo, and way 2 is `fcn_MapGen_polytopesExpandEvenly`.
+- **Demo 11 has changed** (B017, section 4.2): panels 4 to 6 have new lines, and panel 5 a new text.
+- **Demo 6 has changed** (B015, section 4.2): way 1 is now worked out in the demo, and way 2 is `fcn_MapGen_polytopesExpandEvenly`.
 
 ## 1. What it is for
 
@@ -134,6 +135,8 @@ Sean's decision D017: remove what a new demo covers. Git keeps every removed tex
 - **B013: the sensor error bubble ignores distance.** `fcn_MapGen_ugvSensorErrorBubble` uses the obstacle's side lengths as its distance. At 500 m, its bubble is 0.08 m where 0.40 m is right. **Now:** it uses each corner's distance and direction from the sensor. Demo 9 still makes its own bubbles, since its settings let the reader change the errors, and the function has one fixed set.
 - **B014: some starts and finishes are not on the map.** `fcn_MapGen_loadTestMap` returns them in longitude and latitude for maps 4 and 5, and for one pair of map 6. **Now:** they are in the coordinates of their map.
 - **B015: `fcn_MapGen_polytopesExpandEvenly` does not expand evenly.** It scales. Growing a 4 x 0.8 bar by 0.4 moves its long sides by only 0.08, so a planner that relies on it can hit the obstacle. **Now:** every edge moves by the whole distance.
+- **B016: a polytope with its corners listed clockwise got a wrong center and wrong radii** (D020). `fcn_MapGen_polytopesFillFieldsFromVertices` used the average of the corners as the center. **Now:** the center is the true one for either order, and agrees with MATLAB's own `centroid`.
+- **B017: demo 11 kept a line that cut through the tip of the triangle** (found by Sean, D020). The demo dropped only lines whose start, middle or end was in an obstacle. **Now:** it keeps a line only if it runs between points of two different obstacles. MATLAB's `polyshape` finds none of the 211 lines kept inside an obstacle. The points are also closer together (0.2), so the roads are smoother, and the dead end beside the L-shape is gone.
 
 ## 5. How it was checked
 
@@ -145,12 +148,14 @@ All in hidden runs, on 2026-12-25, MATLAB R2025b, with the newest libraries (Deb
 
 After the fixes of section 4.2 and the solid lines, the same day, on the repo itself with the same libraries: 886 of 886 sections in 53 test scripts passed (one new test was wrong in the first run; corrected and run again); the nine demos these changes touch played and passed the same checks.
 
+After the fixes of B016 and B017: 893 of 893 sections in 53 test scripts passed; demos 6 and 8 to 12 played and passed the same checks, and only demo 11's pictures changed.
+
 Not checked: how the demos look and feel on screen, with buttons, at normal speed.
 
 ## Plan
 
 1. Sean reviews (T002). Claude changes what Sean asks for.
-2. B012 to B015: done (D018).
+2. B012 to B015: done (D018). B016 and B017: done (D020).
 3. Demos of the grid maps (`GridMapGen/`), once their functions have their new names (W009).
 
 ## Tests for the user
@@ -179,3 +184,4 @@ Answer in the chat, for example "T002: demo 1 fine; demo 4 too fast; swap 7 and 
 - 2026-12-25, Sean Brennan (D015, D016, D017; answers to Q014, Q015, Q016): all 13 demos; fix the five bugs; remove what is covered. Built unattended by Claude the same night.
 - 2026-12-25, Sean Brennan (D018; answer to Q017): fix B012 to B015. Section 4.2 and demo 6 changed.
 - 2026-12-25, Sean Brennan (T002, D019): "Many of the demos use dotted lines. These should be avoided": demos 7, 10 and 13 now have solid lines. Demo 6 needs clearer pictures of the vehicle and the obstacle, before and after: later (W015).
+- 2026-12-25 12:08 PM, Sean Brennan (T002, D020): "demo 11 seems to have a bug where, in panel 5, it looks like there's a branch that goes through an obstacle that was kept. This is an error." Fixed: B017, section 4.2.

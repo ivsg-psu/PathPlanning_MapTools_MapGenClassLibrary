@@ -21,12 +21,12 @@ demoStartPanel = 4; script_demo_MapGen_voronoiBetweenObstacles
 | 2 of 6 | 7 obstacles. A Voronoi diagram draws lines midway between points, so the obstacles must first be turned into points. | No points yet, only shapes. |
 | 3 of 6 | With only the corners as points, the lines ignore the edges between them, and many run straight through obstacles. | Lines cross the obstacles, because a corner does not know about the edge next to it. |
 | 4 of 6 | With many points along every edge, the lines between obstacles run midway between them. Inside and near the obstacles there are many short lines, between points of the same obstacle. | The lines between obstacles are now smooth curves. |
-| 5 of 6 | Leave out the lines that touch an obstacle. What is left is a network of roads. | Every obstacle has roads around it. |
+| 5 of 6 | Leave out the lines between points of the same obstacle. What is left is a network of roads, each one between two different obstacles. | Every obstacle has roads around it. |
 | 6 of 6 | Along these roads, a vehicle is about equally far from the obstacles on either side. | Between two straight edges the road is straight; near a corner it bends. Where three roads meet, the vehicle is about equally far from three obstacles. |
 
 ## The idea
 
-The Voronoi diagram of a set of points draws the lines that are equally far from the two nearest points. An obstacle is not a point, but many points close together along its edges describe it well. With the second input set to 1, the function adds those points itself. The lines between points of different obstacles are then the paths that keep the largest distance to both.
+The Voronoi diagram of a set of points draws the lines that are equally far from the two nearest points. An obstacle is not a point, but many points close together along its edges describe it well. With the second input set to 1, the function adds such points itself. The demo places them itself instead, so that it knows which obstacle each point belongs to. Every line runs midway between two points. If these belong to different obstacles, the line is part of a road that keeps the largest distance to both. If they belong to the same obstacle, the line is left out: it may even cut through a sharp corner of that obstacle.
 
 ```matlab
 [vx, vy] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(obstacles, 1);

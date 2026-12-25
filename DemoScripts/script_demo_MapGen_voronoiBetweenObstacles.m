@@ -26,6 +26,8 @@
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - First write of the script. Takes over
 %   % script_demo_fcn_MapGen_generateVoronoiDiagramBetweenPolytopes
+% - Panel 5 keeps only the lines between two different obstacles. Before, it
+%   % kept one that cut through the tip of an obstacle (B017)
 
 % TO-DO:
 %
@@ -36,6 +38,7 @@
 %% Settings for this demo
 secondsPerStep = 4;  % how long each panel shows while playing
 mapBox = [0 0 10 8]; % the part of the map that is shown: [xmin ymin xmax ymax]
+pointSpacing = 0.2;  % the distance between the points placed along the obstacles' edges
 
 %% Check that this repo is set up
 % Demo scripts use the repo's functions, so the path must be set first.
@@ -74,25 +77,30 @@ obstacles(7).vertices = [7.4 4.8; 9.2 4.6; 8.8 7; 6.6 6.8; 7.4 4.8];
 isNonconvex = 1;
 obstacles = fcn_MapGen_polytopesFillFieldsFromVertices(obstacles, isNonconvex, -1);
 
-% The Voronoi diagram of the corners only, then of points placed closely
-% along all the edges. Each column of the results is one line segment
+% The Voronoi diagram of the corners only. Each column of the results is one
+% line segment
 [cornersX, cornersY] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(obstacles, 0, -1);
-[denseX, denseY]     = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(obstacles, 1, -1);
 
-% Segments that touch an obstacle lie between points of the same obstacle.
-% The others are the paths between obstacles
-touchesObstacle = false(1,size(denseX,2));
+% Points placed closely along all the edges, each one only once, and the
+% number of the obstacle that each point belongs to
+edgePoints = fcn_MapGen_polytopesIncreaseVertexCount(obstacles, pointSpacing, -1);
+pointOwner = [];
 for ith_obstacle = 1:numel(obstacles)
-    corners = obstacles(ith_obstacle).vertices;
-    middleX = mean(denseX);
-    middleY = mean(denseY);
-    [startInside, startOn]   = inpolygon(denseX(1,:), denseY(1,:), corners(:,1), corners(:,2));
-    [endInside, endOn]       = inpolygon(denseX(2,:), denseY(2,:), corners(:,1), corners(:,2));
-    [middleInside, middleOn] = inpolygon(middleX, middleY, corners(:,1), corners(:,2));
-    touchesObstacle = touchesObstacle | startInside | startOn | endInside | endOn | middleInside | middleOn;
+    thesePoints = uniquetol([obstacles(ith_obstacle).vertices; edgePoints(ith_obstacle).vertices], 1e-9, 'ByRows', true);
+    edgePoints(ith_obstacle).xv = thesePoints(:,1)';
+    edgePoints(ith_obstacle).yv = thesePoints(:,2)';
+    pointOwner = [pointOwner repmat(ith_obstacle, 1, size(thesePoints,1))]; %#ok<AGROW>
 end
-pathX = denseX(:,~touchesObstacle);
-pathY = denseY(:,~touchesObstacle);
+[denseX, denseY] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(edgePoints, 0, -1);
+
+% Each segment runs midway between two points: the two that are nearest to
+% its middle. If they belong to different obstacles, it is a road between
+% these obstacles
+distances = hypot(mean(denseX)' - [edgePoints.xv], mean(denseY)' - [edgePoints.yv]);
+[~, nearestPoints] = mink(distances, 2, 2);
+isRoad = pointOwner(nearestPoints(:,1)) ~= pointOwner(nearestPoints(:,2));
+pathX = denseX(:,isRoad);
+pathY = denseY(:,isRoad);
 
 % What the drawing function needs, in one structure
 sceneData.MapBox = mapBox;
@@ -117,7 +125,8 @@ panels = [ ...
     fcn_INTERNAL_makePanel({'Panel 4: with many points along every edge, the lines between obstacles run midway between them.'; ...
     'Inside and near the obstacles there are many short lines, between points of the same obstacle.'}, ...
     1, secondsPerStep, drawStage(3)); ...
-    fcn_INTERNAL_makePanel({'Panel 5: leave out the lines that touch an obstacle. What is left is a network of roads.'}, ...
+    fcn_INTERNAL_makePanel({'Panel 5: leave out the lines between points of the same obstacle.'; ...
+    'What is left is a network of roads, each one between two different obstacles.'}, ...
     1, secondsPerStep, drawStage(4)); ...
     fcn_INTERNAL_makePanel({'Panel 6 (summary): along these roads, a vehicle is about equally far from the obstacles on either side.'; ...
     'Notice: where three roads meet, the vehicle is about equally far from three obstacles.'; ...

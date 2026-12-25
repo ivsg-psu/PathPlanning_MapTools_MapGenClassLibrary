@@ -19,6 +19,10 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST case 20001: center and radii against MATLAB's own centroid
+%   % (B016)
 
 % TO-DO:
 % 
@@ -184,12 +188,26 @@ assert(isequal(get(gcf,'Number'),figNum));
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
+
+%% TEST case: center and radii agree with MATLAB's own centroid (B016)
+figNum = 20001;
+titleString = sprintf('TEST case: center and radii agree with MATLAB''s own centroid');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+clear polytopes
+polytopes(1).vertices = [1 0.5217; 1 0.5242; 0.93 0.6329; 0.8472 0.6479; 0.8921 0.5627; 1 0.5217]; % no inward corner
+polytopes(2).vertices = [0 0; 4 0; 4 1; 1 1; 1 3; 0 3; 0 0]; % an L-shape, with one inward corner
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 1, -1);
+
+expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytopes, 0.04, -1);
+for ith_poly = 1:length(expandedPolytopes)
+    corners = expandedPolytopes(ith_poly).vertices(1:end-1,:);
+    [centerX, centerY] = centroid(polyshape(corners));
+    expectedRadii = sqrt(sum((corners-[centerX centerY]).^2,2));
+    assert(max(abs(expandedPolytopes(ith_poly).mean-[centerX centerY]))<1e-9);
+    assert(max(abs(expandedPolytopes(ith_poly).radii-expectedRadii))<1e-9);
+    assert(isequal([expandedPolytopes(ith_poly).xv' expandedPolytopes(ith_poly).yv'],corners));
+end
 
 
 %% Fast Mode Tests

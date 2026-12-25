@@ -261,6 +261,9 @@
 %   % * every edge now moves by the whole distance (B015)
 % - In fcn_MapGen_ugvSensorErrorBubble
 %   % * the error now depends on the distance from the sensor (B013)
+% - In fcn_MapGen_polytopesFillFieldsFromVertices and
+%   % fcn_MapGen_polytopeCentroidAndArea
+%   % * center and radii are now right for corners listed clockwise (B016)
 % - In fcn_MapGen_loadTestMap
 %   % * the starts and finishes of maps 4, 5 and 6 are now in the map's own
 %   %   % coordinates (B014)

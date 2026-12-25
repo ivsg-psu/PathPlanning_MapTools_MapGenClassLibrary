@@ -19,6 +19,10 @@
 % 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Added DEMO case 10003 and TEST cases 20001 and 20002 for the 'CostSeed'
 %   % option
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20003 to 20005: corners listed clockwise, and a single
+%   % repeated point (B016)
 
 % TO-DO:
 % 
@@ -228,6 +232,59 @@ rng(1); noSeed    = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1)
 rng(1); emptySeed = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1, 'CostSeed', []);
 assert(isequal(expectedCosts,[noSeed.cost]));
 assert(isequal(expectedCosts,[emptySeed.cost]));
+
+%% TEST case: corners listed clockwise give the same polytope (B016)
+figNum = 20003;
+titleString = sprintf('TEST case: corners listed clockwise give the same polytope');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+clear counterClockwise clockwise
+counterClockwise.vertices = [0 0; 4 0; 4 1; 0 3; 0 0];
+clockwise.vertices = flipud(counterClockwise.vertices);
+
+for is_nonconvex = [0 1]
+    expected = fcn_MapGen_polytopesFillFieldsFromVertices(counterClockwise, is_nonconvex, -1, 'CostSeed', 5);
+    result   = fcn_MapGen_polytopesFillFieldsFromVertices(clockwise,        is_nonconvex, -1, 'CostSeed', 5);
+
+    % The corners are turned around, and every field agrees with them
+    assert(isequal(result,expected));
+    assert(isequal([result.xv' result.yv'],result.vertices(1:end-1,:)));
+
+    % The center of this trapezoid, by hand
+    assert(max(abs(result.mean-[5/3 13/12]))<1e-12);
+end
+
+%% TEST case: a shape with an inward corner, listed clockwise (B016)
+figNum = 20004;
+titleString = sprintf('TEST case: a shape with an inward corner, listed clockwise');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+clear lShape
+lShape.vertices = flipud([0 0; 4 0; 4 1; 1 1; 1 3; 0 3; 0 0]);
+result = fcn_MapGen_polytopesFillFieldsFromVertices(lShape, 1, -1);
+
+% The center, by hand, is [1.5 1]: see the test script of
+% fcn_MapGen_polytopeCentroidAndArea. The radii are measured from there
+assert(max(abs(result.mean-[1.5 1]))<1e-12);
+assert(abs(result.area-6)<1e-12);
+assert(max(abs(result.radii-sqrt(sum((lShape.vertices(1:end-1,:)-[1.5 1]).^2,2))))<1e-12);
+
+% The corners keep their order, and every field agrees with them
+assert(isequal(result.vertices,lShape.vertices));
+assert(isequal([result.xv' result.yv'],result.vertices(1:end-1,:)));
+
+%% TEST case: a polytope that is a single repeated point keeps its place
+figNum = 20005;
+titleString = sprintf('TEST case: a polytope that is a single repeated point keeps its place');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+clear onePoint
+onePoint.vertices = [2 3; 2 3; 2 3; 2 3];
+result = fcn_MapGen_polytopesFillFieldsFromVertices(onePoint, 0, -1);
+assert(isequal(result.mean,[2 3]));
+assert(isequal(result.area,0));
+assert(isequal(result.xv,[2 2 2]));
+assert(isequal(result.yv,[3 3 3]));
 
 
 %% Fast Mode Tests

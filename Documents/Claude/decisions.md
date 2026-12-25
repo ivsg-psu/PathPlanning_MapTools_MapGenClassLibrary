@@ -107,3 +107,9 @@ Affects: W014, B012, B013, B014, B015.
 "A: Only those three": demos 7, 10 and 13.  ← Q019
 Why: dotted lines are easy to mistake for thin objects in a row, with gaps (L002). Demo 6's refinement goes to Someday (W015).
 Affects: W014, W015, W016.
+
+## D020 · 2026-12-25 12:06 and 12:08 PM ET · Sean Brennan
+"Next, please fix B016": Claude fixes it on a new branch; returned centers and radii change for corners listed clockwise.  ← Q020
+"For T002, demo 11 seems to have a bug where, in panel 5, it looks like there's a branch that goes through an obstacle that was kept. This is an error.": recorded as B017 and fixed on the same branch.
+Why: (B016: no reason given) a road through an obstacle is wrong.
+Affects: W017, B016, B017, T002.

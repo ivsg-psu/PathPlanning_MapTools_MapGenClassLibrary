@@ -88,6 +88,11 @@ function [filled_polytopes] = fcn_MapGen_polytopesFillFieldsFromVertices(polytop
 % - Added the 'CostSeed' option, so that the same random costs can be made
 %   % again. Calls without it work as before
 % - Header now says that the cost field is random
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - For corners listed clockwise, all fields now agree with the corrected
+%   % order. Before, xv, yv, distances, mean and the radii came from the old
+%   % order, and mean and the radii were wrong (B016)
 
 % TO-DO:
 % 
@@ -221,6 +226,10 @@ end
 % Loop over each polytope, filling in data for each
 for ith_poly = 1:num_poly
 
+    % The corners that the other fields are calculated from. For a repeating
+    % point, below, the vertices field becomes NaN, but these stay as given
+    orderedVertices = polytopes(ith_poly).vertices;
+
     % check that verticies are counter-clockwise by calculating the angles.
     [angles, ~, ~] = fcn_MapGen_polytopeFindVertexAngles(...
         filled_polytopes(ith_poly).vertices, -1);
@@ -232,7 +241,8 @@ for ith_poly = 1:num_poly
             filled_polytopes(ith_poly).vertices = nan(length(filled_polytopes(ith_poly).vertices),2);
         elseif all(angles<=0)
             % Correct the ordering by flipping vertices 
-            filled_polytopes(ith_poly).vertices = flipud(filled_polytopes(ith_poly).vertices);
+            orderedVertices = flipud(orderedVertices);
+            filled_polytopes(ith_poly).vertices = orderedVertices;
         else
             if ~is_nonconvex
                 fprintf(1,'Verticies:\n');
@@ -250,16 +260,16 @@ for ith_poly = 1:num_poly
         end
     end
 
-    % adjust polytopes
-    filled_polytopes(ith_poly).xv        = (polytopes(ith_poly).vertices(1:end-1,1)');
-    filled_polytopes(ith_poly).yv        = (polytopes(ith_poly).vertices(1:end-1,2)');
+    % adjust polytopes. All fields use the corners in their corrected order
+    filled_polytopes(ith_poly).xv        = (orderedVertices(1:end-1,1)');
+    filled_polytopes(ith_poly).yv        = (orderedVertices(1:end-1,2)');
     filled_polytopes(ith_poly).distances = ...
-        sum((polytopes(ith_poly).vertices(1:end-1,:) - ...
-        polytopes(ith_poly).vertices(2:end,:)).^2,2).^0.5;
+        sum((orderedVertices(1:end-1,:) - ...
+        orderedVertices(2:end,:)).^2,2).^0.5;
 
     % Calculate the mean and area
     [filled_polytopes(ith_poly).mean,filled_polytopes(ith_poly).area] = ...
-        fcn_MapGen_polytopeCentroidAndArea(polytopes(ith_poly).vertices, -1);
+        fcn_MapGen_polytopeCentroidAndArea(orderedVertices, -1);
 
     % Find max radius
     radii = sum(...
