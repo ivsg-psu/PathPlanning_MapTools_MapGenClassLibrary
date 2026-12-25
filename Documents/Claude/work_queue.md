@@ -17,25 +17,12 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 14:44*
+*As of: 2026-12-25 14:46*
 
-### #1 The GridMapGen functions carry the repo's prefix, with every caller updated
-*The five functions have their new names, `fcn_MapGen_grid...` (D008, D024). The old names still work: they warn, then call the new ones. No public repo uses an old name (RepoCensus, W020).*
-- **Status:** Now
-- **Goal:** G3
-- **What:** Sean merges the renamed functions (W009).
-- **Why:** The IVSG naming rule says each repo's functions carry its own prefix; two prefixes in one repo confuse users and the path.
-- **How:** Built and tested in hidden runs on `claude/2026-12-25-close-w019`. The list of names is in `README.md`, "In progress".
-- **Then:** The new names go out with the next release. The old names stay for the repos that RepoCensus does not read (not public, or not on this computer); when Sean decides that they are no longer needed, `GridMapGen/DEPRECATED/` and its test can go.
-- **Next by:** Sean
-- **Next:** Review and merge the pull request.
-- **Sean's part:** Light: one merge.
-- **Duration:** Sean 10 min
-- **Can start:** now
-- **As of:** 2026-12-25 14:44
-- **ID:** W009
+(no open cards)
 
 ## Someday
+- Remove the old names of the grid map functions (`GridMapGen/DEPRECATED/` and `script_test_fcn_MapGen_gridOldNames`), when Sean decides that no repo needs them. They stay for the repos that RepoCensus does not read: not public, or not on this computer (W009, W020)
 - W015 (very minor, never a card: Sean, 2026-12-25 14:30) Refine demo 6, growing obstacles by the size of the vehicle (Sean, 2026-12-25 02:31): "the use of a circle in panel 5 of 7 is confusing, as it would make a rounded dilation. As well, it mixes vehicle representation as a point and as an object. Need clearer visualizations comparing before and after representations of the vehicle / object pairs"
 - W013 Move MapGen's callers of its old polytope-shrinking code to the VertexSkeleton library (`fcn_VSkel_*`, as a dependency), then retire the old copy (item 2 of request REQ_VertexSkeleton_W037; D011, 2026-12-24)
 - W010 Per-file `IVSG template: <kind> vX.Y` lines — SHOULD 3. Moved here 2026-12-11 03:00: 27 of 44 functions still use the old varargin layout, so a "function v1.0" line would claim a match that is not there; the lines go in with the Name=Value conversion
@@ -71,6 +58,7 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] W009 (card "The GridMapGen functions carry the repo's prefix, with every caller updated"): the five functions are `fcn_MapGen_grid...`, the old names warn and call them (D008, D024). Guard: `script_test_fcn_MapGen_gridOldNames`. Merged into main by Sean as pull request #17 (f677fad) (2026-12-25)
 - [x] W020 RepoCensus asked for the callers of the old grid map names (REQ_MapGenClassLibrary_W020; its W046): none in the 82 public repos searched; repos that are not public, or not cloned on this computer, were not looked at. No change request is needed. The folder name `GridMapGen` is used by three repos' installs: noted in `CLAUDE.md`, Gotchas (2026-12-25)
 - [x] B021 `script_demo_dilateCompareDilateByNSpeeds` stopped at its first call. Cause: the random map function takes its inputs as names and values since 2025_07_20, and this caller was not changed. Found while renaming (W009). Checked: runs to the end, 18 s (claude/2026-12-25-close-w019, 2026-12-25)
 - [x] W008 (card "The 13 new demos are reviewed, merged and released") and T002: "T002 is pass. Looks good overall." (Sean, 14:30, D023). Merged as pull request #13, corrected in #14 and #15, released in MapGenClass_v2026_12_25 (2026-12-25)

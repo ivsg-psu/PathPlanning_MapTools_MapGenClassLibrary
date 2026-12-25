@@ -1,11 +1,11 @@
-# Handoff — 2026-12-25 14:44 ET
-Was doing: W009, new names for the five grid map functions (D024): done, tested, waiting for Sean's merge. MapGenClass_v2026_12_25 is released (W019), without the new names.
-Branch: claude/2026-12-25-close-w019, started from main after pull request #16 (4e671d8): the records of the release, and W009.
+# Handoff — 2026-12-25 14:46 ET
+Was doing: nothing open. W009, the new names of the grid map functions, is merged (pull request #17, f677fad). MapGenClass_v2026_12_25 is released (W019), without the new names.
+Branch: claude/2026-12-25-close-w009, started from main after pull request #17: these records only. No merge needed on its own; start the next branch from it, or merge it with the next work.
 Files touched (uncommitted): none
 Running now: nothing
-Next step: check the merge, then close W009. RepoCensus found no public caller of the old names (W020), so no change requests. The new names wait for the next release; its notes so far: `README.md`, "In progress".
+Next step: none set; the Someday list is in the work queue (W013, the move to VertexSkeleton, is the most useful). RepoCensus found no public caller of the old names (W020), so no change requests. The new names wait for the next release; its notes so far: `README.md`, "In progress".
 Open questions: none
-Waiting on the user: the merge of this branch.
+Waiting on the user: nothing.
 
 ## What to know about the fixes
 - **B012:** `fcn_MapGen_verticesCropCellToAABB` is new. `fcn_MapGen_verticesRemoveInfinite`, the old step, is no longer called by any function here; it stays, with its test, since other repos may call it. `fcn_MapGen_verticesCropToAABB` also has no caller left in the two fixed functions.
