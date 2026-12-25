@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q018 · S001 · W015 · D019 · T003 · B016 · L002 · R001**
+**ID ledger: next Q020 · S001 · W017 · D020 · T003 · B017 · L003 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
@@ -17,22 +17,22 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 02:17*
+*As of: 2026-12-25 02:42*
 
 ### #1 The 13 new demos are reviewed, merged and released
-*Claude built 13 demos as panels with a menu window, fixed bugs B001, B002, B006, B007 and B008, and removed the older demos they cover (decisions D015 to D017). All tests pass in hidden runs. No person has seen the demos on screen yet.*
+*Claude built 13 demos as panels with a menu window, fixed bugs B001, B002, B006, B007 and B008, and removed the older demos they cover (decisions D015 to D017). All tests pass in hidden runs. Merged as pull request #13. Sean gave feedback on 2026-12-25 at 2:31 AM (W015, W016).*
 - **Status:** Now
 - **Goal:** G1
-- **What:** Sean judges the stories, wording and pace of the demos (test T002), then merges the branch `claude/2026-12-25-demo-panels`. A release follows if Sean wants one.
+- **What:** Sean judges the stories, wording and pace of the demos (test T002). A release follows if Sean wants one.
 - **Why:** Students learn the library from the demos; a test cannot judge whether a story reads well. All 13 are written in the same way, so a complaint about demo 1 probably holds for the others.
 - **How:** `Documents/Documentation_MapGenClassLibrary_demos.md` has every panel of every demo in pictures, the test's steps, and what happened to the older demos.
 - **Then:** Claude changes what Sean asks for, and prepares the release notes (README.md has them, "In progress").
 - **Next by:** Sean
-- **Next:** Judge the demos (T002), starting with demo 1. (Merged, Sean said on 2026-12-25 at 2:17 AM.)
+- **Next:** Say whether T002 is finished, or name what else should change; then decide on a release, after card #3 is merged.
 - **Sean's part:** Light: about 15 minutes to look.
 - **Duration:** Sean 15 min, Claude 30 min afterwards
 - **Can start:** now
-- **As of:** 2026-12-25 02:17
+- **As of:** 2026-12-25 02:42
 - **ID:** W008
 
 ### #2 The GridMapGen functions carry the repo's prefix, with every caller updated
@@ -52,24 +52,24 @@
 - **As of:** 2026-12-15 01:59
 - **ID:** W009
 
-### #3 MapGen's bugs B012 to B015 are fixed
-*Found while the demos were built. Sean approved fixing all four on 2026-12-25 at 2:15 AM (decision D018), and said PAUSE in the same message. None is started.*
-- **Status:** Paused
+### #3 The fixes of B012 to B015 and the solid lines are merged
+*Four wrong or failing functions are fixed (D018), and the demos draw no dotted or dashed lines (W016, rule L002).*
+- **Status:** Now
 - **Goal:** G2
-- **What:** Fix, in this order: B012 cropping cells to a box fails for many seed points; B015 "expand evenly" scales instead; B013 the sensor error bubble ignores distance; B014 some starts and finishes are not in the map's coordinates.
-- **Why:** B012 stops 44 of 200 random maps of 100 obstacles, and more for smaller maps. B013 and B015 make obstacles look smaller than is safe.
-- **How:** One at a time: a test that fails, the fix, the callers listed, the tests again. Notes for each are in `Documents/Claude/handoff.md`, "Plan for B012 to B015".
-- **Then:** Demos 6, 8 and 9 and their explanation files, which mention these bugs, are updated; the README's release notes say what may break; Sean merges, and releases if Sean wants.
+- **What:** Sean merges the branch `claude/2026-12-25-fix-b012-b015`.
+- **Why:** B012 stopped many random maps. B013 and B015 made obstacles look smaller than is safe.
+- **How:** Built and tested in hidden runs. What each fix changed is in `README.md`, "In progress", under "Fixed" and "What may break".
+- **Then:** A release, if Sean wants one: the numbers that other repos get from three functions change.
 - **Next by:** Sean
-- **Next:** Say RESUME; Claude then starts with B012 on a new branch from the merged main.
-- **Sean's part:** Light: RESUME now, one merge at the end.
-- **Duration:** Claude 2 h, Sean 10 min
-- **Can start:** when Sean says RESUME
-- **Waits on:** Sean's RESUME
-- **As of:** 2026-12-25 02:17
-- **ID:** W014
+- **Next:** Review and merge the pull request.
+- **Sean's part:** Light: one merge.
+- **Duration:** Sean 10 min
+- **Can start:** now
+- **As of:** 2026-12-25 02:42
+- **ID:** W014, W016
 
 ## Someday
+- W015 Refine demo 6, growing obstacles by the size of the vehicle (Sean, 2026-12-25 02:31): "the use of a circle in panel 5 of 7 is confusing, as it would make a rounded dilation. As well, it mixes vehicle representation as a point and as an object. Need clearer visualizations comparing before and after representations of the vehicle / object pairs"
 - W013 Move MapGen's callers of its old polytope-shrinking code to the VertexSkeleton library (`fcn_VSkel_*`, as a dependency), then retire the old copy (item 2 of request REQ_VertexSkeleton_W037; D011, 2026-12-24)
 - W010 Per-file `IVSG template: <kind> vX.Y` lines — SHOULD 3. Moved here 2026-12-11 03:00: 27 of 44 functions still use the old varargin layout, so a "function v1.0" line would claim a match that is not there; the lines go in with the Name=Value conversion
 - Name=Value options (both-form, KIT-D031); `fcn_MapGen_polytopeShrinkEvenly_FAST` underscore (C1); the demo's TO-DO list; fill `Documents/Documentation_MapGenClassLibrary_template.md`; the Geometry release has neither `fcn_geometry_findIntersectionOfSegments` (only in its TO_MOVE/OLD) nor `fcn_geometry_checkInputsToFunctions`, which two MapGen files name
@@ -78,7 +78,7 @@
 *Only what is still undecided or untested; answered items come off as soon as they are read. A BUG answer closes the test and the fix moves to Next or Bugs.*
 ### Questions
 *Self-contained: files, items, options (recommended first), what each leads to.*
-- (none open; Q017 answered 2026-12-25 02:15: fix B012 to B015, D018. PAUSED by Sean in the same message: start only after RESUME)
+- (none open; Q018 and Q019 answered 2026-12-25 02:33, D019)
 
 ### Tests to run
 *T-step ranges and the design file they are in.*
@@ -86,13 +86,11 @@
 
 ## Bugs (open)
 *Full B-items are kept here until closed (skill debugging). Fixing them waits on Sean's OK, one at a time (B004 and B005 fixed 2026-12-11, D009).*
-- B012 (found 2026-12-25 by Claude while building demos; not one of the five bugs of D016, so not fixed: needs Sean's OK) `fcn_MapGen_generatePolysFromVoronoiAABB` stops for many sets of seed points, or, less often, returns cells that leave part of the box uncovered. Measured with 200 sets of uniform random points in the unit box: fails for 162 sets of 10 points, 105 of 25, 63 of 50, 44 of 100. Halton points 1 to N fail for N = 5 to 16 and 24 to 27. Repro: `p = scramble(haltonset(2),'RR2'); s = p(1:25,:); [V,C] = voronoin(s); fcn_MapGen_generatePolysFromVoronoiAABB(s,V,C,[0 0 1 1],[1 1],-1)`. Actual: "Nonfinite endpoints or increment for colon operator in index" in `fcn_INTERNAL_addCorners` (line 506), or the warning "A single vertex polytope was encountered" from `fcn_MapGen_verticesRemoveInfinite` (line 299). Expected: cells that fill the box, for any seed points. Also reached through `fcn_MapGen_generatePolysFromTiling` and `fcn_MapGen_generatePolysFromSeedGeneratorNames` (for example Halton points 20 to 25); `fcn_MapGen_generatePolysFromVoronoiAABBWithTiling` does not have the problem. Cause: not looked for; both messages come from the code that handles cells that run off to infinity. Measured by `scratch\claudeRun_B012probe.m`
-- B013 (found 2026-12-25 by Claude; changes returned numbers, so written up and not changed, D016) `fcn_MapGen_ugvSensorErrorBubble` ignores how far away an obstacle is: it takes the obstacle's side lengths (`distances`, line 245) as the range to the sensor. A 1 m square at 500 m gets a bubble of 0.08 m; its true range gives 0.40 m (default errors). The comment at line 248 already asks whether this is right. It also mixes a column with rows, so `err.x` is a square table and not one value per corner
-- B014 (found 2026-12-25 by Claude; changes returned numbers, so written up and not changed, D016) `fcn_MapGen_loadTestMap` gives starts and finishes that are not in the map's coordinates: all of them for maps 4 and 5, and one of the 7 pairs for map 6. They stay in longitude and latitude (for example [-77.49 40.84]) while the map is converted to km; the first two outputs of the conversion are ignored (`[~, ~, polytopes] = ...`)
-- B015 (found 2026-12-25 by Claude; changes returned numbers, so written up and not changed, D016) `fcn_MapGen_polytopesExpandEvenly` does not expand evenly: it scales the obstacle about its center. Expanding a 4 x 0.8 bar by 0.4 moves its ends by 0.39 but its long sides by only 0.08, so a planner that relies on it can drive a vehicle into the obstacle. `fcn_MapGen_polytopesExpandEvenlyForConcave` moves every edge by the full 0.4, for convex shapes too
+- B016 (found 2026-12-25 by Claude while checking B015; changes returned numbers, so written up and not changed) `fcn_MapGen_polytopesFillFieldsFromVertices`, given corners listed clockwise, turns `vertices` around but fills `xv`, `yv`, `distances` and `mean` from the old order (lines 254 to 262 read `polytopes`, not `filled_polytopes`). `fcn_MapGen_polytopeCentroidAndArea` then gives the plain average of the corners, not the true center, so `mean` and all radii are off. The results of `fcn_MapGen_polytopesExpandEvenlyForConcave` have this fault, since MATLAB's `polybuffer` lists corners clockwise. Repro: `script_test_fcn_MapGen_polytopesExpandEvenly`'s DEMO polytope grown by 0.04 with `polybuffer`: largest radius 0.2016; with MATLAB's own `centroid`, 0.1848
 
 ## Rules learned (to place into the kit)
 *`L### (<who>, YYYY-MM-DD HH:MM) "<their words>" → proposed layer: global / skill / project`*
+- L002 (Sean, 2026-12-25 02:31) "Many of the demos use dotted lines. These should be avoided as it's easy to mistake these for objects that are very thin and aligned with each other, with gaps." → proposed layer: skill (demo rules, in the Templates repo). Applied in W016
 - L001 (Sean, 2026-12-11 02:05 and 02:09) "Please follow the template for questions like this one" / "Please post questions in clickable panels, with one option at end for "Other" being a textbox entry" → proposed layer: global (Questions from Claude). Why: at 2:05 AM Claude posted Q003–Q006 only as text (KIT-D008 shape plus the design file) and no clickable panel, though the global rule says "Clickable, always". The design file and the clickable panel both carry the question, with the same letters. (AskUserQuestion adds the "Other" textbox itself.)
 
 ## Item notes
@@ -106,6 +104,11 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] B012 Maps from many sets of seed points stopped, or did not fill the box. Cause: the steps that replaced corners at infinity by guesses. Fix: `fcn_MapGen_verticesCropCellToAABB` cuts the box by the halfway lines. 857 seed sets: none stops or leaves a gap now; every map that filled the box before is the same, but for one tiny edge that rounding had removed. Guard: its own test script, and TEST cases 20001 and 20002 of the two callers (claude/2026-12-25-fix-b012-b015, 2026-12-25)
+- [x] B013 The sensor error bubble ignored distance. Fix: distance and direction of each corner from the sensor at (0,0). Guard: TEST cases 20003 to 20005 (claude/2026-12-25-fix-b012-b015, 2026-12-25)
+- [x] B014 Starts and finishes of maps 4 and 5, and one pair of map 6, were not in the map's coordinates. Map 5's second pair was in the older coordinates and is converted too. Guard: TEST cases 20012 and 20013 (claude/2026-12-25-fix-b012-b015, 2026-12-25)
+- [x] B015 `fcn_MapGen_polytopesExpandEvenly` scaled. Fix: every edge moves by the whole distance; area and radius agree with MATLAB's `polybuffer`. Guard: TEST cases 20001 to 20003 (claude/2026-12-25-fix-b012-b015, 2026-12-25)
+- [x] W016 Dotted and dashed lines in demos 7, 10 and 13 are solid (L002; Q019: only those three) (claude/2026-12-25-fix-b012-b015, 2026-12-25)
 - [x] B001 Seven old demos stopped with an error. Six are replaced by new demos. The seventh, the length-cost study, reads the current field names and is beside its unfinished function in `Functions/SCRIPTS_comeBackLater/`; a shortened run (4 of its 510 maps) reaches the end (claude/2026-12-25-demo-panels, 2026-12-25)
 - [x] B002 `script_demo_MapGen` stopped partway. Cause: a renamed variable, in a section that a new demo now covers. Guard: hidden runs of the whole script in a fresh install, with the menu and with the short examples (claude/2026-12-25-demo-panels, 2026-12-25)
 - [x] B006 `fcn_MapGen_polytopesFlattenMap` failed for overlapping polytopes, or without a figure number. Fix: polytopes are cut into regions first, then into triangles. Guard: DEMO case 10002, TEST cases 20003 to 20006 (10 random maps with exact areas and costs; the 23 and 12 polytopes of the old demo) (claude/2026-12-25-demo-panels, 2026-12-25)

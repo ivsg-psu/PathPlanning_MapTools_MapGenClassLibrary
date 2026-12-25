@@ -253,6 +253,17 @@
 % - In fcn_MapGen_polytopesRadiusDistributions
 %   % * fixed the error with a figure number (B008), and made it about 40
 %   %   % times faster
+% - In fcn_MapGen_generatePolysFromVoronoiAABB and
+%   % fcn_MapGen_generatePolysFromTiling
+%   % * fixed the errors, and the gaps in the map, for many sets of seed
+%   %   % points (B012), with the new fcn_MapGen_verticesCropCellToAABB
+% - In fcn_MapGen_polytopesExpandEvenly
+%   % * every edge now moves by the whole distance (B015)
+% - In fcn_MapGen_ugvSensorErrorBubble
+%   % * the error now depends on the distance from the sensor (B013)
+% - In fcn_MapGen_loadTestMap
+%   % * the starts and finishes of maps 4, 5 and 6 are now in the map's own
+%   %   % coordinates (B014)
 
 
 % TO-DO:

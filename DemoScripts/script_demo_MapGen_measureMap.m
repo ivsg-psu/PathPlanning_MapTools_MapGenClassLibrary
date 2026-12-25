@@ -26,6 +26,7 @@
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - First write of the script. Takes over the fcn_MapGen_statsPolytopes
 %   % demos of script_demo_MapGen
+% - The average is a solid line, not a dashed one (Sean, T002)
 
 % TO-DO:
 %
@@ -164,7 +165,7 @@ mapStats = sceneData.MapStats;
 if 4 == stage
     barh(demoAxes, sceneData.LineHeights, sceneData.LineCounts, 0.6, 'FaceColor', metOrange, 'DisplayName', 'Obstacles met');
     averageCount = mapStats.experimental_linear_density_mean;
-    plot(demoAxes, averageCount*[1 1], mapBox([2 4]), 'k--', 'LineWidth', 2, 'DisplayName', sprintf('Average, %.1f', averageCount));
+    plot(demoAxes, averageCount*[1 1], mapBox([2 4]), 'k-', 'LineWidth', 2.5,'DisplayName', sprintf('Average, %.1f', averageCount));
     xlim(demoAxes, [0 max(sceneData.LineCounts)+1]);
     ylim(demoAxes, mapBox([2 4]));
     set(demoAxes, 'XTick', 0:max(sceneData.LineCounts)+1);

@@ -52,18 +52,17 @@ varargin...
 %
 % OUTPUTS:
 %
-%     polytopes: an array, N long, with each entry as a polytope
+%     polytopes: an array, N long, with each entry as a polytope. A seed
+%     point outside the AABB whose cell does not reach into the AABB gives
+%     no polytope, so the array is then shorter than N.
 %
 % DEPENDENCIES:
 %
 %     fcn_DebugTools_checkInputsToFunctions
 %     fcn_MapGen_polytopeFillEmptyPoly
-%     fcn_MapGen_verticesRemoveInfinite
 %     fcn_MapGen_AABBisWithin
+%     fcn_MapGen_verticesCropCellToAABB
 %     fcn_MapGen_polytopesFillFieldsFromVertices
-%     fcn_MapGen_AABBConvertToWalls
-%     fcn_Path_findSensorHitOnWall
-%     fcn_MapGen_verticesCropToAABB
 %     fcn_MapGen_plotPolytopes
 %
 % EXAMPLES:
@@ -105,6 +104,11 @@ varargin...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Fixed bug where many sets of seed points stopped with an error, or
+%   % left part of the box empty: cells that reach outside the box are now
+%   % cropped by fcn_MapGen_verticesCropCellToAABB (B012)
 
 % TO-DO:
 % 
@@ -202,7 +206,7 @@ num_poly = size(seedPoints,1);
 polytopes(num_poly)  = fcn_MapGen_polytopeFillEmptyPoly((-1));
 
 Npolys = length(polytopes);
-Nvertices_per_poly = 20; % Maximum estimate
+Nvertices_per_poly = max(20, max(cellfun(@numel,C))+1); % Room for the largest cell, closed
 Nvertices_per_map = Npolys*Nvertices_per_poly;
 polytopeVertices = nan(Nvertices_per_map,3);
 % all_neighbors = nan(Nvertices_per_map,1);
@@ -244,51 +248,23 @@ for ith_poly = 1:Npolys
 
 end
 
-%% Remove infinite vertices
-[bounded_vertices] = ...
-    fcn_MapGen_verticesRemoveInfinite(...
-    polytopeVertices,seedPoints,AABB,Nvertices_per_poly, -1);
-
-%% Crop vertices
-remove = 0; % keep track of how many cells to be removed
+%% Crop the cells to the box
+keepPolytope = true(num_poly,1); % which cells have a part inside the box
 for poly = 1:num_poly % pull each cell from the voronoi diagram
-    % Grab verticies
-    %     row_offset = (poly-1)*Nvertices_per_poly;
-    %     vertices = bounded_vertices(row_offset+1:row_offset+Nvertices,2:3);
-    %     vertices = vertices(~isnan(vertices(:,1)));
-    indices = bounded_vertices(:,1)==poly;
-    vertices = bounded_vertices(indices,2:3);
-    interior_point = seedPoints(poly,:);
+    % Grab this cell's corners
+    vertices = polytopeVertices(polytopeVertices(:,1)==poly,2:3);
 
-    %     % For debugging
-    %     tolerance = 0.001;
-    %     location = [0.02970 0.12467];
-    %     if (...
-    %             (interior_point(1,1)<location(1)+tolerance) && ...
-    %             (interior_point(1,1)>location(1)-tolerance) && ...
-    %             (interior_point(1,2)<location(2)+tolerance) && ...
-    %             (interior_point(1,2)>location(2)-tolerance))
-    %         disp('stop here');
-    %     end
-    %
-    %     if poly==50
-    %         disp('stop here');
-    %     end
-
-    % Are any vertices outside the AABB? If so, must crop them
+    % Are any corners outside the AABB, or at infinity? If so, must crop
     if ~all(fcn_MapGen_AABBisWithin(AABB,vertices,-1)==1)
-
-      % Crop vertices to allowable range
-        [cropped_vertices] = ...
-            fcn_MapGen_verticesCropToAABB(vertices, interior_point, AABB,-1);
+        cropped_vertices = fcn_MapGen_verticesCropCellToAABB(seedPoints, poly, AABB, FigNum=-1);
     else
         cropped_vertices = vertices;
     end
 
-    % Are polytopes not trivial in length? (This may not be needed)
-    if length(cropped_vertices(:,1))>2
-
-        % make sure cw
+    if isempty(cropped_vertices)
+        keepPolytope(poly) = false; % no part of this cell is inside the box
+    else
+        % make sure the corners are listed counter-clockwise
         vec1 = [cropped_vertices(2,:)-cropped_vertices(1,:),0]; % vector leading into point
         vec2 = [cropped_vertices(3,:)-cropped_vertices(2,:),0]; % vector leading out of point
         xing = cross(vec1,vec2); % cross product of two vectors
@@ -297,22 +273,12 @@ for poly = 1:num_poly % pull each cell from the voronoi diagram
         end
 
         % enter info into polytope structure
-        polytopes(poly-remove).vertices = cropped_vertices;
-        % polytopes(poly-remove).seed_point = interior_point;
-
-    else % if 2 or less points in cell
-        remove = remove+1; %#ok<NASGU> % skip cell and remove later
-        error('2 points or less found in a polytope, must exit');
+        polytopes(poly).vertices = cropped_vertices;
     end
 end
 
-
-
-% remove extra empty polytopes
-polytopes = polytopes(1:(num_poly-remove));
-
-% Check that all the wall corners are inside polytopes
-polytopes = fcn_INTERNAL_addCorners(polytopes,seedPoints,AABB);
+% remove the empty polytopes
+polytopes = polytopes(keepPolytope);
 
 % Apply the stretch
 num_poly = length(polytopes);
@@ -456,70 +422,3 @@ end % Ends the function
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
-%% fcn_INTERNAL_addCorners
-function polytopes_with_corners = fcn_INTERNAL_addCorners(polytopes,seedPoints,AABB)
-% This function loops through the corners of the AABB, and checks to see
-% that all are within polytopes. If they are not, it finds the closest
-% polytope to each missing corner (based on seed point location), finds the
-% wall of the polytope that needs to be added, adds the corner in, then
-% trims that polytope down to appropriate size with the corner included.
-
-% Check that all the wall corners are inside polytopes
-walls = fcn_MapGen_AABBConvertToWalls(AABB, -1);
-test_points = walls(1:4,:);
-all_found = zeros(length(test_points(:,1)),1); % keep track of which vertices are hit
-for poly = 1:length(polytopes)
-    vertices = polytopes(poly).vertices;
-    in_polytope = inpolygon(test_points(:,1),test_points(:,2),vertices(:,1),vertices(:,2));
-    all_found = all_found + in_polytope;
-end
-missing_vertices = test_points(all_found==0,:);
-
-
-% Loop through vertices that are NOT in polytopes, putting them in closest
-% one
-polytopes_with_corners = polytopes; % Initialize output
-for ith_missing = 1:length(missing_vertices(:,1))
-    missing_point = missing_vertices(ith_missing,:);
-
-    % Find closest seed point
-    distances_squared = sum((missing_point - seedPoints).^2,2);
-    [~,closest_poly] = min(distances_squared);
-    vertices = polytopes(closest_poly).vertices;
-    interior_point = seedPoints(closest_poly,:);
-
-    % Find the polytope wall that is closest to the missing point
-    [~, ~, wall_that_was_hit] = ...
-        fcn_Path_findSensorHitOnWall(...
-        vertices(1:end-1,:),...  % wall start
-        vertices(2:end,:),...    % wall end
-        missing_point,...        % sensor_vector_start
-        interior_point,...       % sensor_vector_end
-        (0), ...                 % (flag_search_return_type) -- 0 means first hit of any results,
-        (0), ...                 % (flag_search_range_type)  -- 0 means only if overlapping wall/sensor, ...
-        ([]),...                 % (tolerance) -- default is eps * 1000,
-        (-1));                   % (figNum) -- -1 means to use "fast mode")
-
-
-    % Put the point into the vertices
-    shoved_vertices = [...
-        vertices(1:wall_that_was_hit,:); ...
-        missing_point; ...
-        vertices(wall_that_was_hit+1:end,:)];
-
-    % Crop vertices to allowable range
-    [cropped_vertices] = ...
-        fcn_MapGen_verticesCropToAABB(shoved_vertices, interior_point, AABB, -1);
-
-    % make sure cw
-    vec1 = [cropped_vertices(2,:)-cropped_vertices(1,:),0]; % vector leading into point
-    vec2 = [cropped_vertices(3,:)-cropped_vertices(2,:),0]; % vector leading out of point
-    xing = cross(vec1,vec2); % cross product of two vectors
-    if sign(xing(3)) == -1 % points ordered in wrong direction
-        cropped_vertices = flipud(cropped_vertices);
-    end
-
-    % re-enter info into polytope structure
-    polytopes_with_corners(closest_poly).vertices = cropped_vertices;
-end
-end % Ends fcn_INTERNAL_addCorners

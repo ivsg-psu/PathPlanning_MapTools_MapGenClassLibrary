@@ -50,8 +50,10 @@ varargin...
 % INPUTS:
 % 
 %     Polytopes: an individual structure or structure array of 'polytopes' 
-%     type that stores the polytopes to be evaluated
-% 
+%     type that stores the polytopes to be evaluated, in meters, with the
+%     sensor at (0,0). If the sensor is elsewhere, first subtract its
+%     position from the polytopes.
+%
 %     Heading_Angle: is a singular value in degrees of the robot's heading 
 %     angle
 % 
@@ -68,8 +70,11 @@ varargin...
 % 
 % OUTPUTS:
 % 
-%     err: Error result
-% 
+%     err: Error result, a structure array with one entry per polytope:
+%         x, y: the error at each vertex in x and in y, 1 x (number of vertices)
+%         circ_x, circ_y: the points around the vertices
+%         bubble: which of those points, in order, go around the bubble
+%
 % DEPENDENCIES:
 % 
 %     fcn_DebugTools_checkInputsToFunctions
@@ -117,6 +122,12 @@ varargin...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Fixed bug where the lengths of a polytope's sides were used as its
+%   % distance from the sensor, so far obstacles got bubbles that were much
+%   % too small, and where vertices behind the sensor got the opposite
+%   % direction (B013)
 
 % TO-DO:
 % 
@@ -241,20 +252,16 @@ for ii=1:length(Polytopes)
     %% Determining Range and Distance
     % from polytope vertices
 
-    %R=sqrt(x.^2+y.^2);  % perceived distance
-    R = Polytopes(ii).distances;
-
-    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    %R may need to be updated to acknowledge sensor location in x,y grid %
-    %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-    % not sure if Polytopes.distances updates with that information
+    % The sensor is at (0,0), so each vertex's range is its distance from there
+    R = sqrt(x.^2+y.^2);
 
     % beta is our scanning angle for each laser pulse
     % there is normally a uniform spacing of laser points, but this assumes
     % that we only emit lasers directly at the vertices of polytopes
     % heading angle is subtracted out so scanning angle is always respective to
-    % where the vehicle is pointed
-    beta=rad2deg(atan(y./x))-kappa; 
+    % where the vehicle is pointed. atan2d gives the right direction all the
+    % way around, also for vertices behind the sensor
+    beta=atan2d(y,x)-kappa;
 
 
     %% Generating Error Values

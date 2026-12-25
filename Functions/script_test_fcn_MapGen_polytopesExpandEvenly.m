@@ -19,6 +19,11 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20001 to 20003: every edge moves by the whole
+%   % distance (B015). The expected area and radius in the DEMO and FAST
+%   % cases are those of moved edges, no longer those of a scaled shape
 
 % TO-DO:
 % 
@@ -103,8 +108,8 @@ assert(isfield(expandedPolytopes,'parent_poly_id'));
 assert(isequal(length(polytopes),length(expandedPolytopes))); 
 
 % Check variable values
-assert(isequal(round(expandedPolytopes.area,4),0.0150));
-assert(isequal(round(expandedPolytopes.max_radius,4),0.1445));
+assert(isequal(round(expandedPolytopes.area,4),0.0323)); % the same as MATLAB's polybuffer
+assert(isequal(round(expandedPolytopes.max_radius,4),0.1848));
 
 % Make sure plot opened up
 assert(isequal(get(gcf,'Number'),figNum));
@@ -184,12 +189,53 @@ assert(isequal(get(gcf,'Number'),figNum));
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
+
+%% TEST case: a bar grows by the same distance on every side (B015)
+figNum = 20001;
+titleString = sprintf('TEST case: a bar grows by the same distance on every side');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+bar4x08 = struct('vertices',[0 0; 4 0; 4 0.8; 0 0.8; 0 0]);
+bar4x08 = fcn_MapGen_polytopesFillFieldsFromVertices(bar4x08, 0, -1);
+grownBar = fcn_MapGen_polytopesExpandEvenly(bar4x08, 0.4, -1);
+
+% Each corner moves out by 0.4 in x and in y, and stays in its place in the list
+expectedVertices = [-0.4 -0.4; 4.4 -0.4; 4.4 1.2; -0.4 1.2; -0.4 -0.4];
+assert(max(abs(grownBar.vertices-expectedVertices),[],'all')<1e-12);
+assert(abs(grownBar.area-4.8*1.6)<1e-12);
+
+%% TEST case: every edge of every polytope moves by the whole distance (B015)
+figNum = 20002;
+titleString = sprintf('TEST case: every edge of every polytope moves by the whole distance');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 60], [0 0 1 1], [1 1], -1);
+expansionDistance = 0.02;
+expandedPolytopes = fcn_MapGen_polytopesExpandEvenly(polytopes, expansionDistance, -1);
+assert(isequal(length(polytopes),length(expandedPolytopes)));
+for ith_poly = 1:length(polytopes)
+    oldVertices = polytopes(ith_poly).vertices;
+    newVertices = expandedPolytopes(ith_poly).vertices;
+    assert(isequal(size(oldVertices),size(newVertices)));
+    for ith_edge = 1:size(oldVertices,1)-1
+        % The unit vector that points out of a counter-clockwise polytope
+        alongEdge = oldVertices(ith_edge+1,:)-oldVertices(ith_edge,:);
+        outward = [alongEdge(2) -alongEdge(1)]/norm(alongEdge);
+        movedBy = (newVertices(ith_edge+[0 1],:)-oldVertices(ith_edge,:))*outward';
+        assert(max(abs(movedBy-expansionDistance))<1e-7);
+    end
+end
+
+%% TEST case: corners listed clockwise also move outward (B015)
+figNum = 20003;
+titleString = sprintf('TEST case: corners listed clockwise also move outward');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+square = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[0 0; 0 1; 1 1; 1 0; 0 0]), 1, -1);
+square.vertices = [0 0; 0 1; 1 1; 1 0; 0 0]; % clockwise again: the line above turns them around
+grownSquare = fcn_MapGen_polytopesExpandEvenly(square, 0.5, -1);
+assert(max(abs(sortrows(grownSquare.vertices(1:4,:))-[-0.5 -0.5; -0.5 1.5; 1.5 -0.5; 1.5 1.5]),[],'all')<1e-12);
+assert(abs(grownSquare.area-4)<1e-12);
 
 
 %% Fast Mode Tests
@@ -263,8 +309,8 @@ assert(isfield(expandedPolytopes,'parent_poly_id'));
 assert(isequal(length(polytopes),length(expandedPolytopes))); 
 
 % Check variable values
-assert(isequal(round(expandedPolytopes.area,4),0.0150));
-assert(isequal(round(expandedPolytopes.max_radius,4),0.1445));
+assert(isequal(round(expandedPolytopes.area,4),0.0323)); % the same as MATLAB's polybuffer
+assert(isequal(round(expandedPolytopes.max_radius,4),0.1848));
 
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
@@ -324,8 +370,8 @@ assert(isfield(expandedPolytopes,'parent_poly_id'));
 assert(isequal(length(polytopes),length(expandedPolytopes))); 
 
 % Check variable values
-assert(isequal(round(expandedPolytopes.area,4),0.0150));
-assert(isequal(round(expandedPolytopes.max_radius,4),0.1445));
+assert(isequal(round(expandedPolytopes.area,4),0.0323)); % the same as MATLAB's polybuffer
+assert(isequal(round(expandedPolytopes.max_radius,4),0.1848));
 
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');

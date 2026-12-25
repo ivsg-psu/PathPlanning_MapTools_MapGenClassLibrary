@@ -529,7 +529,7 @@ Example non-convex and non-overlapping triangular polytopes:
 
 <img src=".\Images\fcn_MapGen_polytopesFlattenMap_3.png " alt="triangulated flattened polytopes">
 
-`fcn_MapGen_polytopesExpandEvenlyForConcave.m`: can be used as an alternative to `fcn_MapGen_polytopesExpandEvenly`.  The existing function works well for convex polytopes but unexpected behavior can occur with concave polytopes.  The new function uses Matlab's polyshape object and polybuffer method to create a buffer around the polytope that is robust to concave input polytopes.
+`fcn_MapGen_polytopesExpandEvenlyForConcave.m`: can be used as an alternative to `fcn_MapGen_polytopesExpandEvenly`.  The existing function moves every edge of a convex polytope outward by the same distance, but unexpected behavior can occur with concave polytopes.  The new function uses Matlab's polyshape object and polybuffer method to create a buffer around the polytope that is robust to concave input polytopes.
 
 ![image](https://github.com/ivsg-psu/PathPlanning_MapTools_MapGenClassLibrary/assets/82562987/501b21a1-d26e-45c0-b6ce-5d08b0839f35)
 
@@ -623,9 +623,14 @@ What's new:
 
 * **13 new demos** that play as panels in one figure, chosen from a menu window: building, comparing, tiling, moving, shrinking, expanding, measuring and loading maps; sensor error; repairing outlines; paths between obstacles; overlapping obstacles; and predicting free space. They replace the older demos of the same subjects (Documents/Documentation_MapGenClassLibrary_demos.md lists what went where).
 * **New functions** fcn_MapGen_demoPanels, fcn_MapGen_demoMenu and fcn_MapGen_demoIcon play the demos. They are copies from the IVSG template.
+* **New function** fcn_MapGen_verticesCropCellToAABB finds the part of one seed point's Voronoi cell that is inside a box.
 
 Fixed:
 
+* **Maps from any seed points.** fcn_MapGen_generatePolysFromVoronoiAABB and fcn_MapGen_generatePolysFromTiling, and the functions that use them, stopped with an error for many sets of seed points, or left part of the box empty. The cells now always fill the box, also when some seed points are outside it.
+* **fcn_MapGen_polytopesExpandEvenly** moves every edge outward by the whole distance. Before, it scaled the polytope: growing a 4 x 0.8 bar by 0.4 moved its long sides by only 0.08.
+* **fcn_MapGen_ugvSensorErrorBubble** uses the distance and direction of each corner from the sensor, which is at (0,0). Before, it used the lengths of the obstacle's sides, so the bubbles of far obstacles were much too small.
+* **fcn_MapGen_loadTestMap** gives the starts and finishes of maps 4 and 5, and the first pair of map 6, in the coordinates of the map. Before, they were far away from it.
 * **script_demo_MapGen** runs to its end.
 * **fcn_MapGen_polytopesFlattenMap** works for polytopes that overlap, and without a figure number. Where polytopes overlap, their costs add up exactly.
 * **fcn_MapGen_generateVoronoiDiagramBetweenPolytopes** shows its result in the figure it is given; the figure was left empty before.
@@ -635,8 +640,13 @@ What may break:
 
 * **fcn_MapGen_generateVoronoiDiagramBetweenPolytopes** no longer draws into the current figure when it is called without a figure number, unless its third output (the plot handles) is asked for. In fast mode (figure number -1) it never draws, and the third output is empty.
 * The older demo scripts are gone from DemoScripts.
+* **Expanded obstacles are larger.** fcn_MapGen_polytopesExpandEvenly returns larger polytopes than before, so gaps that were open may now be closed. A very sharp corner moves by much more than the distance asked for.
+* **Error bubbles are different.** The bubbles of far obstacles are larger, and the fields x and y of the result hold one value per corner, no longer a square table.
+* **Starts and finishes** of maps 4, 5 and 6 changed. Code that converted them itself must stop doing so.
+* **Cells at the edge of a map** list the same corners, but may start at another one. Their corners are no longer rounded to 6 decimals.
+* **Fewer polytopes than seed points** come back when a seed point is outside the box and no part of its cell is inside.
 
-Known problem: fcn_MapGen_generatePolysFromVoronoiAABB, and the functions that use it, stop with an error for some sets of seed points, most often small random ones. fcn_MapGen_generatePolysFromVoronoiAABBWithTiling does not have this problem.
+Known problem: when fcn_MapGen_polytopesFillFieldsFromVertices is given corners listed clockwise, the center (mean) it returns is the average of the corners, not the true center, and the radii are measured from there. This also holds for the results of fcn_MapGen_polytopesExpandEvenlyForConcave.
 
 ### MapGenClass_v2026_12_24
 

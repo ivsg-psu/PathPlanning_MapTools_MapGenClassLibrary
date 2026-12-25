@@ -23,14 +23,15 @@ demoStartPanel = 4; script_demo_MapGen_expandObstacles
 | 4 of 7 | So a vehicle whose center is just outside the scaled bar hits the real one. | The red vehicle overlaps the bar by most of its radius. |
 | 5 of 7 | Way 2 moves every edge outward by 0.4. Now the vehicle only just touches the bar. | The blue border has the same width on every side. |
 | 6 of 7 | Way 2 also works for an obstacle with a corner that points inward. | The vehicle touches both edges of the inward corner at once. |
-| 7 of 7 | To grow obstacles for a vehicle, use fcn_MapGen_polytopesExpandEvenlyForConcave. | Way 1's shape lies inside way 2's. Fcn_MapGen_polytopesExpandEvenly is way 1. It is close to way 2 only for nearly round obstacles. |
+| 7 of 7 | To grow obstacles for a vehicle, move their edges: fcn_MapGen_polytopesExpandEvenly. | Way 1's shape lies inside way 2's. With corners that point inward, use fcn_MapGen_polytopesExpandEvenlyForConcave instead. |
 
 ## The idea
 
 Planning a path for a point is much easier than for a vehicle with a size. If every obstacle is first grown by the vehicle's radius, a path for the vehicle's center that stays outside the grown obstacles keeps the whole vehicle clear. That only holds if every edge moves outward by the full radius. Scaling an obstacle about its center moves far edges a lot and near edges only a little.
 
 ```matlab
-grown = fcn_MapGen_polytopesExpandEvenlyForConcave(obstacles, vehicleRadius);
+grown = fcn_MapGen_polytopesExpandEvenly(obstacles, vehicleRadius);            % no inward corners
+grown = fcn_MapGen_polytopesExpandEvenlyForConcave(obstacles, vehicleRadius);  % any shape
 ```
 
 ## The last panel

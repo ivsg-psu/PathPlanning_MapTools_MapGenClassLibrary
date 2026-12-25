@@ -25,7 +25,7 @@ demoStartPanel = 3; script_demo_MapGen_loadStoredMaps
 
 ## The idea
 
-To compare two planners, both must be run on the same maps. These nine are stored with MapGen, or made in the same way each time, and load from any folder. The function also gives places to start and finish. For maps 4 and 5, and one pair of map 6, those are not yet in the map's own coordinates (MapGen's bug B014).
+To compare two planners, both must be run on the same maps. These nine are stored with MapGen, or made in the same way each time, and load from any folder. The function also gives places to start and finish.
 
 ```matlab
 polytopes = fcn_MapGen_loadTestMap(5);        % map 5

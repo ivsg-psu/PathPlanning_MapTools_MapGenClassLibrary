@@ -101,3 +101,9 @@ Affects: W008, B002, script_demo_MapGen.m, DemoScripts/.
 "Please fix B012 to B015", followed by "PAUSE": Claude may fix all four, and starts only after Sean says RESUME.  ← Q017
 Why: (no reason given)
 Affects: W014, B012, B013, B014, B015.
+
+## D019 · 2026-12-25 02:33 ET (answers seen) · Sean Brennan
+"A: Fixes and dotted lines (Recommended)": finish the checks of the B012 to B015 fixes, change the dotted lines in the demos (W016) on the same branch, commit and push.  ← Q018
+"A: Only those three": demos 7, 10 and 13.  ← Q019
+Why: dotted lines are easy to mistake for thin objects in a row, with gaps (L002). Demo 6's refinement goes to Someday (W015).
+Affects: W014, W015, W016.

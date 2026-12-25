@@ -118,6 +118,10 @@ function [polytopes, starts, finishes, resolution_scale, length_cost_weights, na
 %   % MATLAB's current folder, so they load from any folder (B009)
 % - Fixed bug where maps 6 and 8 with a boundary stopped with an error,
 %   % because the boundary and the map had different fields (B011)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Fixed bug where the starts and finishes of maps 4 and 5, and the first
+%   % pair of map 6, were not in the coordinates of their map (B014)
 
 % TO-DO:
 % 
@@ -383,7 +387,7 @@ switch mapIndex
             warning('boundary is not defined for mapIndex %i.\n Either define a boundary in fcn_MapGen_loadTestMap or set the add_boundary flag to 0.', mapIndex);
         end
 
-        [~, ~, polytopes] = fcn_INTERNAL_convertLLAtoENU(start, finish, polytopes, mapIndex);
+        [start, finish, polytopes] = fcn_INTERNAL_convertLLAtoENU(start, finish, polytopes, mapIndex);
 
         starts = start;
         finishes = finish;
@@ -415,10 +419,12 @@ switch mapIndex
             polytopes = [boundary, polytopes]; % put the boundary polytope as the first polytope
         end
 
-        [~, ~, polytopes] = fcn_INTERNAL_convertLLAtoENU(start, finish, polytopes, mapIndex);
+        [start, finish, polytopes] = fcn_INTERNAL_convertLLAtoENU(start, finish, polytopes, mapIndex);
 
-        starts = [start; 1037 -4712];
-        finishes = [finish; 1037 -4725];
+        % The second pair was defined in the coordinates that maps 2, 4 and 6
+        % use, so it is converted to those of this map
+        starts = [start; fcn_INTERNAL_convertXYZtoENU([1037 -4712])];
+        finishes = [finish; fcn_INTERNAL_convertXYZtoENU([1037 -4725])];
         length_cost_weights = length_cost_weight*ones(1, size(starts,1));
         navigated_portions = navigated_portion*ones(1, size(starts,1));
 
@@ -456,10 +462,11 @@ switch mapIndex
         end
         resolution_scale = 0.8;
 
-        [~, ~, polytopes] = fcn_INTERNAL_convertLLAtoENU(start, finish, polytopes, mapIndex);
+        [start, finish, polytopes] = fcn_INTERNAL_convertLLAtoENU(start, finish, polytopes, mapIndex);
 
         % for map 6 we can loop over many start goal pairs
-        % missions defined in the old enu
+        % missions defined in the old enu, which are the coordinates that
+        % this map still uses
         starts = [1015,-4704; 1000,-4722; 1017 -4721; 995, -4714; 1025, -4704; 1030, -4708];
         finishes = [1010, -4722 ; 1027, -4704; 1007 -4707; 1030, -4710; 1005, -4722; 995 -4720];
 
@@ -774,3 +781,31 @@ for i = 1:Npolys
 end
 polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(new_polytopes, 1);
 end % Ends fcn_INTERNAL_convertLLAtoENU
+
+%% fcn_INTERNAL_convertXYZtoENU
+function pointENU = fcn_INTERNAL_convertXYZtoENU(pointXY)
+% Converts a point from the coordinates of maps 2, 4 and 6 (the X and Y of
+% INTERNAL_WGSLLA2xyz, in km) to those of maps 3 and 5 (east and north of the
+% base station, in km). It goes by way of longitude and latitude, so it is
+% the inverse of INTERNAL_WGSLLA2xyz, followed by the same lla2enu call as in
+% fcn_INTERNAL_convertLLAtoENU.
+centre_co_avg_alt = 351.7392; % use average elevation
+lla0 = [40.765144 -77.87615 centre_co_avg_alt]; % approx cato base station location
+
+% The longitude is the direction of the point around the earth's axis
+longitude = atan2d(pointXY(2),pointXY(1));
+
+% The distance from the axis is (r_n + altitude)*cos(latitude), where r_n
+% itself changes a little with the latitude: repeat until it settles
+distanceFromAxis = 1000*sqrt(sum(pointXY.^2));
+flattening = 1/298.257223563;
+eccentricitySquared = (2-flattening)*flattening;
+latitude = lla0(1);
+for ith_repeat = 1:10
+    r_n = 6378137/sqrt(1 - eccentricitySquared*sind(latitude)^2);
+    latitude = acosd(distanceFromAxis/(r_n + centre_co_avg_alt));
+end
+
+pointENU = lla2enu([latitude longitude centre_co_avg_alt], lla0, 'flat');
+pointENU = pointENU(1:2)/1000;
+end % Ends fcn_INTERNAL_convertXYZtoENU

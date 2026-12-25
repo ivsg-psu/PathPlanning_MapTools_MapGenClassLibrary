@@ -27,6 +27,7 @@
 % - First write of the script. Takes over
 %   % script_demo_removalOfSelfIntersection. Its last check expected a point
 %   % that lies in the middle of a straight edge, so it always failed
+% - The lines of sight are solid lines, not dotted ones (Sean, T002)
 
 % TO-DO:
 %
@@ -177,7 +178,7 @@ if 4 == stage
     Ntargets = size(targets,1);
     sightX = reshape([insidePoint(1)*ones(1,Ntargets); targets(:,1)'; NaN(1,Ntargets)],[],1);
     sightY = reshape([insidePoint(2)*ones(1,Ntargets); targets(:,2)'; NaN(1,Ntargets)],[],1);
-    plot(demoAxes, sightX, sightY, ':', 'Color', [0.2 0.6 0.3], 'LineWidth', 1.5, 'DisplayName', 'Lines of sight');
+    plot(demoAxes, sightX, sightY, '-', 'Color', [0.55 0.8 0.6], 'LineWidth', 1.5, 'DisplayName', 'Lines of sight');
 end
 if 4 == stage || 5 == stage
     plot(demoAxes, sceneData.SeenPoints(:,1), sceneData.SeenPoints(:,2), 's', 'Color', keptBlue, 'MarkerFaceColor', keptBlue, 'MarkerSize', 8, ...

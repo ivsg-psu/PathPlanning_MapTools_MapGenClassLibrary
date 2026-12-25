@@ -7,19 +7,16 @@
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - first write of the test script (W006)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20003 to 20005: the bubble depends on the distance
+%   % and direction of each corner from the sensor (B013)
 
 % TO-DO:
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - The function draws nothing: a figure number only opens an empty
 %   % figure.
-% - Two things to check in the function (no error, so not BUG cases):
-%   % * It uses each polytope's side lengths (the distances field) as the
-%   %   % range R to each vertex.
-%   % * distances is a column and xv, yv are rows, so R.*cosd(beta...) in
-%   %   % fcn_MapGen_ugvSensorError makes an m-by-m matrix: err(ii).x and
-%   %   % err(ii).y come back m-by-m for a polytope with m vertices, and
-%   %   % only their first column is used for the bubble.
 
 
 %% Set up the workspace
@@ -175,6 +172,53 @@ assert(isequal(size(err.circ_y),[1 4*8]));
 assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 
 
+%% TEST case: The bubble grows with the distance from the sensor (B013)
+figNum = 20003;
+titleString = sprintf('TEST case: The bubble grows with the distance from the sensor');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+squares = fcn_INTERNAL_makeSquares([10 0; 100 0; 500 0], 1);
+err = fcn_MapGen_ugvSensorErrorBubble(squares, 0, 5, []);
+assert(max(err(1).y)<min(err(2).y));
+assert(max(err(2).y)<min(err(3).y));
+
+% One error for each corner, not a table
+assert(isequal(size(err(3).x),[1 4]));
+assert(isequal(size(err(3).y),[1 4]));
+
+% At 500 m, by hand: the heading error (0.04 degrees) moves a corner
+% sideways by 500*0.04*pi/180 = 0.349 m, the beam angle error (0.02 degrees)
+% by 0.175 m, and the position error is 0.08 m. Together:
+expectedError = sqrt(0.349^2 + 0.175^2 + 0.08^2);
+assert(abs(err(3).y(1)-expectedError)<0.001);
+
+%% TEST case: Each corner has the error of its own distance and direction (B013)
+figNum = 20004;
+titleString = sprintf('TEST case: Each corner has the error of its own distance and direction');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+headingAngle = 30;
+squares = fcn_INTERNAL_makeSquares([200 100; -300 50; -80 -400], 1);
+err = fcn_MapGen_ugvSensorErrorBubble(squares, headingAngle, 5, []);
+for ith_poly = 1:3
+    for ith_corner = 1:4
+        [cornerAngle, cornerRange] = cart2pol(squares(ith_poly).xv(ith_corner), squares(ith_poly).yv(ith_corner));
+        [errorX, errorY] = fcn_MapGen_ugvSensorError({cornerRange, cornerAngle*180/pi-headingAngle, headingAngle}, ...
+            {0.08, 0.08, 0.08}, {0.03, 0.03, 0.04}, {0.02, -0.05});
+        assert(abs(err(ith_poly).x(ith_corner)-errorX)<1e-9);
+        assert(abs(err(ith_poly).y(ith_corner)-errorY)<1e-9);
+    end
+end
+
+%% TEST case: A corner at the sensor itself gives a finite bubble (B013)
+figNum = 20005;
+titleString = sprintf('TEST case: A corner at the sensor itself gives a finite bubble');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+err = fcn_MapGen_ugvSensorErrorBubble(fcn_INTERNAL_makeSquares([0 0], 1), 0, 5, []);
+assert(all(isfinite([err.x err.y err.circ_x err.circ_y])));
+
+
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
@@ -239,7 +283,7 @@ assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 % close all;
 
 %% BUG
-% (none yet; see the TO-DO list for two things to check)
+% (none yet)
 
 %% Fail conditions
 if 1==0

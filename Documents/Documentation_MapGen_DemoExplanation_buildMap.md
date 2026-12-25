@@ -43,7 +43,7 @@ obstacles = fcn_MapGen_polytopesShrinkEvenly(tiledPolytopes, 0.02);
 ## Try this
 
 - Change `finalGap = 0.04` to `finalGap = 0.10`: the small cells shrink to almost nothing, and a large vehicle can pass.
-- Change `Nseeds = 40` to `Nseeds = 100`: more and smaller obstacles in the same box. (Some numbers of points stop with an error: MapGen's bug B012).
+- Change `Nseeds = 40` to `Nseeds = 100`: more and smaller obstacles in the same box.
 
 ## Where it is tested
 

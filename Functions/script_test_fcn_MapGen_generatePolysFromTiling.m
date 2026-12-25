@@ -12,6 +12,10 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST case 20001: the polytopes fill the box for any seed points,
+%   % also outside the box (B012)
 
 % TO-DO:
 % 
@@ -121,11 +125,42 @@ assert(isequal(get(gcf,'Number'),figNum));
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 
-% %% TEST case: This one returns nothing since there is no portion of the path in criteria
-% figNum = 20001;
-% titleString = sprintf('TEST case: This one returns nothing since there is no portion of the path in criteria');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
+%% TEST case: polytopes fill the box for any seed points (B012)
+figNum = 20001;
+titleString = sprintf('TEST case: polytopes fill the box for any seed points');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Three boxes: the second leaves some seed points outside, the third is far
+% from the origin and not square
+haltonPoints = scramble(haltonset(2),'RR2');
+randomStream = RandStream('mt19937ar','Seed',1);
+boxes = [0 0 1 1; 0.2 0.1 0.9 0.8; 1000 -4720 1030 -4705];
+for ith_box = 1:size(boxes,1)
+    AABB = boxes(ith_box,:);
+    boxArea = (AABB(3)-AABB(1))*(AABB(4)-AABB(2));
+    for ith_set = 1:30
+        if ith_set<=10
+            seed_points = haltonPoints(1:ith_set+4,:);
+        else
+            seed_points = rand(randomStream,25,2);
+        end
+        if 3==ith_box
+            seed_points = AABB(1:2) + seed_points.*(AABB(3:4)-AABB(1:2));
+        end
+        [V,C] = voronoin(seed_points);
+
+        % Polytopes cropped to the box: they fill it
+        polytopes = fcn_MapGen_generatePolysFromTiling(seed_points, V, C, AABB, [1 1], 0, (-1));
+        assert(abs(sum([polytopes.area])/boxArea-1)<1e-6);
+
+        % Edge polytopes removed: what is left is inside the box
+        if 25<=size(seed_points,1)
+            polytopes = fcn_MapGen_generatePolysFromTiling(seed_points, V, C, AABB, [1 1], 1, (-1));
+            assert(sum([polytopes.area])<boxArea);
+            assert(all(fcn_MapGen_AABBisWithin(AABB,vertcat(polytopes.vertices),-1)==1));
+        end
+    end
+end
 
 
 %% Fast Mode Tests
