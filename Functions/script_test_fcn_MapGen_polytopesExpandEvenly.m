@@ -1,6 +1,7 @@
 % script_test_fcn_MapGen_polytopesExpandEvenly
 % Tests: fcn_MapGen_polytopesExpandEvenly
-
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -24,6 +25,13 @@
 % - Added TEST cases 20001 to 20003: every edge moves by the whole
 %   % distance (B015). The expected area and radius in the DEMO and FAST
 %   % cases are those of moved edges, no longer those of a scaled shape
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases: the older form, both forms at once, and inputs
+%   % that are not allowed
+% - Checks each case's own figure, not the current one
+% - DEMO case 10002 draws into its own figure, not into figure 7
 
 % TO-DO:
 % 
@@ -56,7 +64,7 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: expansion of a single polytope');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 polytopes = fcn_MapGen_polytopeFillEmptyPoly(-1);
 
@@ -84,10 +92,13 @@ polytopes.max_radius = 0.1045;
 % delta = 0.01; % Set the delta value (what is this used for?)
 expansionDistance = 0.04; % Set the expansion distance
 
-% Call the function
-expandedPolytopes = fcn_MapGen_polytopesExpandEvenly(polytopes, expansionDistance, figNum);
+% The call, exactly as you would type it:
+%   polytopes         - the polytopes to expand
+%   expansionDistance - how far every edge moves outward
+%   FigNum            - the figure to plot into (omit it for no plot)
+expandedPolytopes = fcn_MapGen_polytopesExpandEvenly(polytopes, expansionDistance, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(expandedPolytopes));
@@ -111,21 +122,21 @@ assert(isequal(length(polytopes),length(expandedPolytopes)));
 assert(isequal(round(expandedPolytopes.area,4),0.0323)); % the same as MATLAB's polybuffer
 assert(isequal(round(expandedPolytopes.max_radius,4),0.1848));
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+% Make sure plot opened up: this case's figure has axes in it. (Do not
+% check gcf: in hidden runs MATLAB can make an earlier figure current.)
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% DEMO case: expansion of a polytope field
 figNum = 10002;
 titleString = sprintf('DEMO case: expansion of a polytope field');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 map_name = "HST 30 450 SQT 0 1 0 1 SMV 0.02 0.005 1e-6 1234";
 plot_flag = 1; disp_name = [1, 0.05 -0.05, 0.5 0.5 0.5, 10];
 line_style = '-'; line_width = 2; color = [0 0 1];
 axis_limits = [0 1 -0.1 1]; axis_style = 'square';
 fill_info = [1 1 0 1 0.5];
-figNum = 7;
 
 [polytopes,~] =fcn_MapGen_generatePolysFromName(...
     map_name,...
@@ -142,10 +153,13 @@ figNum = 7;
 % Set expansion parameters
 expansionDistance = 0.01; % Set the expansion distance
 
-% Call the function
-expandedPolytopes = fcn_MapGen_polytopesExpandEvenly(polytopes, expansionDistance, figNum);
+% The call, exactly as you would type it:
+%   polytopes         - the polytopes to expand
+%   expansionDistance - how far every edge moves outward
+%   FigNum            - the figure to plot into (omit it for no plot)
+expandedPolytopes = fcn_MapGen_polytopesExpandEvenly(polytopes, expansionDistance, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(expandedPolytopes));
@@ -168,8 +182,9 @@ assert(isequal(length(polytopes),length(expandedPolytopes)));
 % Check variable values
 % Too many values
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+% Make sure plot opened up: this case's figure has axes in it. (Do not
+% check gcf: in hidden runs MATLAB can make an earlier figure current.)
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -237,6 +252,97 @@ grownSquare = fcn_MapGen_polytopesExpandEvenly(square, 0.5, -1);
 assert(max(abs(sortrows(grownSquare.vertices(1:4,:))-[-0.5 -0.5; -0.5 1.5; 1.5 -0.5; 1.5 1.5]),[],'all')<1e-12);
 assert(abs(grownSquare.area-4)<1e-12);
 
+
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20004;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+polytopes = struct('vertices',{[0 0; 4 0; 4 2; 0 2; 0 0], [5 0; 8 0; 8 3; 5 3; 5 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+
+% The random numbers start the same before each call: some functions use them
+rng(1);
+[outByName{1:1}] = fcn_MapGen_polytopesExpandEvenly(polytopes, 0.3, FigNum=figNum);
+NdrawnByName = numel(findobj(figHandle,'Type','line'));
+
+clf(figHandle);
+rng(1);
+[outByPosition{1:1}] = fcn_MapGen_polytopesExpandEvenly(polytopes, 0.3, figNum);
+NdrawnByPosition = numel(findobj(figHandle,'Type','line'));
+
+assert(isequaln(outByPosition,outByName));
+assert(isequal(NdrawnByPosition,NdrawnByName));
+assert(NdrawnByName>0);
+
+% Without a plot, and in fast mode, the results are the same too
+for noPlot = {[], -1}
+    rng(1);
+    [outNoPlotByName{1:1}] = fcn_MapGen_polytopesExpandEvenly(polytopes, 0.3, FigNum=noPlot{1});
+    rng(1);
+    [outNoPlotByPosition{1:1}] = fcn_MapGen_polytopesExpandEvenly(polytopes, 0.3, noPlot{1});
+    assert(isequaln(outNoPlotByName,outByName));
+    assert(isequaln(outNoPlotByPosition,outByName));
+end
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20005;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+polytopes = struct('vertices',{[0 0; 4 0; 4 2; 0 2; 0 0], [5 0; 8 0; 8 3; 5 3; 5 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopesExpandEvenly(polytopes, 0.3, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopesExpandEvenly:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20006;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+polytopes = struct('vertices',{[0 0; 4 0; 4 2; 0 2; 0 0], [5 0; 8 0; 8 3; 5 3; 5 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+goodInputs = {polytopes, 0.3};
+
+% Which input is wrong, the wrong values to try, and the end of the error ID
+wrongInputs = {
+    1, {[], 5, 'text', struct()}, 'badPolytopes';
+    2, {[], [1 1], [1; 1], NaN, -1, 'a', true, {1}, struct()}, 'badExpansionDistance'};
+for ith_row = 1:size(wrongInputs,1)
+    wrongValues = wrongInputs{ith_row,2};
+    for ith_value = 1:numel(wrongValues)
+        theseInputs = goodInputs;
+        theseInputs{wrongInputs{ith_row,1}} = wrongValues{ith_value};
+        errorID = '';
+        try
+            fcn_MapGen_polytopesExpandEvenly(theseInputs{:});
+        catch ME
+            errorID = ME.identifier;
+        end
+        assert(strcmp(errorID,['MapGen:polytopesExpandEvenly:' wrongInputs{ith_row,3}]), ...
+            'input %.0f, value %.0f: error ID "%s"', wrongInputs{ith_row,1}, ith_value, errorID);
+    end
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

@@ -1,4 +1,4 @@
-function [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = fcn_MapGen_gridDilateByN(occupancyMatrix, dilationLevel, varargin)
+function [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = fcn_MapGen_gridDilateByN(occupancyMatrix, dilationLevel, leftDilationMultiplier, rightDilationMultiplier, figNum, options)
 % fcn_MapGen_gridDilateByN  dilates a matrix by N cells
 % 
 % given an N-by-M occupancyMatrix, returns an N-by-M dilatedMatrix which is
@@ -16,35 +16,39 @@ function [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = fcn_
 % processing toolbox.
 % 
 % FORMAT:
-% 
+%
 %     [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = ...
 %        fcn_MapGen_gridDilateByN(occupancyMatrix, dilationLevel, ...
-%        (leftDilationMultiplier), (rightDilationMultiplier), (fig_num));
-% 
+%        (LeftDilationMultiplier=leftDilationMultiplier), ...
+%        (RightDilationMultiplier=rightDilationMultiplier), ...
+%        (FigNum=figNum));
+%
+%     The older form, with the optional inputs by position
+%     (leftDilationMultiplier, rightDilationMultiplier, figNum), still
+%     works. It is kept for existing code, and will be removed some day.
+%
 % INPUTS:
 % 
 %     occupancyMatrix: N-by-M matrix
 %   
 %     dilationLevel: number of cells (or pixels) to dilate by
 % 
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     leftDilationMultiplier: an N-by-N matrix that is precalculated from
+%     LeftDilationMultiplier: an N-by-N matrix that is precalculated from
 %     prior calls to the function, passed in to speed up the code. This
 %     input supercedes any dilation level values. See outputs listed below.
 %
-%     rightDilationMultiplier: an M-by-M matrix that is precalculated from
+%     RightDilationMultiplier: an M-by-M matrix that is precalculated from
 %     prior calls to the function, passed in to speed up the code. This
 %     input supercedes any dilation level values. See outputs listed below.
 %     NOTE: both left and right multipliers must be entered for them to be
 %     used. Otherwise, the matrix is recalculated.
 %
-%     fig_num: a figure number to plot results. If set to -1, skips any
-%     input checking or debugging, no figures will be generated, and sets
-%     up code to maximize speed. As well, if given, this forces the
-%     variable types to be displayed as output and as well makes the input
-%     check process verbose.
-% 
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
+%
 % OUTPUTS:
 % 
 %     dilatedMatrix: a matrix where all elements of occupancyMatrix>=1 have
@@ -66,22 +70,24 @@ function [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = fcn_
 % 
 % DEPENDENCIES:
 % 
-%     fcn_DebugTools_checkInputsToFunctions
+%     (none outside base MATLAB)
 % 
 % EXAMPLES:
 %
 %     occupancyMatrix = rand(100,100)<0.1; % about 10 percent occupied
-%     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix*1.0, (28282));
+%     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, FigNum=28282);
 %     dilationLevel = 1;
-%     
+%
 %     % Call the function
-%     dilatedMatrix = fcn_MapGen_gridDilateByN(occupancyMatrix, dilationLevel, (fig_num));
+%     dilatedMatrix = fcn_MapGen_gridDilateByN(occupancyMatrix, dilationLevel, FigNum=1);
 %
 % See the script: script_test_fcn_MapGen_gridDilateByN
 % for a full test suite.
 % 
 % This function was written on 2008_10_18 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % 
 % REVISION HISTORY:
@@ -92,24 +98,68 @@ function [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = fcn_
 % -- imported into MapGen library with updates to formatting
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % -- renamed from fcn_GridMapGen_dilateByN (W009)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, such as FigNum=3; the older form, by
+%   % position, still works
+% - Checks its inputs with MATLAB's own functions, not with DebugTools
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
 
 % TO DO
 % -- none
 
+
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    occupancyMatrix
+    dilationLevel
+    leftDilationMultiplier = []             % OLD positional 3rd input, kept for existing callers
+    rightDilationMultiplier = []            % OLD positional 4th input
+    figNum = []                             % OLD positional 5th input
+    options.LeftDilationMultiplier = []     % From an earlier call, for speed; [] to calculate it
+    options.RightDilationMultiplier = []    % From an earlier call, for speed; [] to calculate it
+    options.FigNum = []                     % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant. An empty one counts as not given.
+if nargin==3 && isempty(options.RightDilationMultiplier)
+    % A call with 3 inputs by position gives a left multiplier without a
+    % right one. It is not used, as before.
+    leftDilationMultiplier = [];
+end
+if isempty(leftDilationMultiplier)
+    leftDilationMultiplier = options.LeftDilationMultiplier;
+elseif ~isempty(options.LeftDilationMultiplier)
+    error('MapGen:gridDilateByN:bothForms', ...
+        'The left multiplier was given twice, by position and as LeftDilationMultiplier=... Give it once, as LeftDilationMultiplier=...');
+end
+if isempty(rightDilationMultiplier)
+    rightDilationMultiplier = options.RightDilationMultiplier;
+elseif ~isempty(options.RightDilationMultiplier)
+    error('MapGen:gridDilateByN:bothForms', ...
+        'The right multiplier was given twice, by position and as RightDilationMultiplier=... Give it once, as RightDilationMultiplier=...');
+end
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:gridDilateByN:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the fig_num variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 5; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -124,7 +174,7 @@ end
 if flag_do_debug
     st = dbstack; %#ok<*UNRCH>
     fprintf(1,'STARTING function: %s, in file: %s\n',st(1).name,st(1).file);
-    debug_fig_num = 999978; %#ok<NASGU>
+    debug_figNum = 999978; %#ok<NASGU>
 end
 
 
@@ -144,58 +194,59 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(2,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
-        % Check the occupancyMatrix input, must be [2+ 2+] in size
-        fcn_DebugTools_checkInputsToFunctions(occupancyMatrix*1.0, 'positive_2orMorecolumn_of_numbers',[2 3]);
-
-        % Check the dilationLevel input, must be [1 1] integer
-        fcn_DebugTools_checkInputsToFunctions(dilationLevel, 'positive_1column_of_integers',[1 1]);
-        
-    end
-end
-
-% check variable argument mColumns
-flag_calculateMultipliers = 1;
-if 4 <= nargin
-    temp1 = varargin{1};
-    temp2 = varargin{2};
-    if flag_check_inputs
-        if ~isempty(temp1) && isempty(temp2)
-            error('The leftDilationMultiplier is specified but rightDilationMultiplier was not. Code will not continue with just one entry.')
+        % Check the occupancyMatrix input: 2 or more rows and columns of
+        % numbers (or true and false), 0 or larger
+        if ~(isnumeric(occupancyMatrix) || islogical(occupancyMatrix)) || ~ismatrix(occupancyMatrix) || any(size(occupancyMatrix)<2) ...
+                || any(isnan(occupancyMatrix),'all') || any(occupancyMatrix<0,'all')
+            error('MapGen:gridDilateByN:badOccupancyMatrix', ...
+                'occupancyMatrix must have 2 or more rows and 2 or more columns of numbers, 0 or larger, with no NaN.');
         end
-        if ~isempty(temp2) && isempty(temp1)
-            error('The rightDilationMultiplier is specified but leftDilationMultiplier was not. Code will not continue with just one entry.')
+
+        % Check the dilationLevel input: one whole number, 0 or larger
+        if ~isnumeric(dilationLevel) || ~isscalar(dilationLevel) || isnan(dilationLevel) || dilationLevel<0 || round(dilationLevel)~=dilationLevel
+            error('MapGen:gridDilateByN:badDilationLevel', ...
+                'dilationLevel must be one whole number, 0 or larger.');
         end
-    end
-    if ~isempty(temp1) && ~isempty(temp2)
-        leftDilationMultiplier = temp1;
-        rightDilationMultiplier = temp2;
-        flag_calculateMultipliers = 0;
-        if flag_check_inputs
-            % Check the inputs
+
+        % Check the multipliers: both or none
+        if ~isempty(leftDilationMultiplier) && isempty(rightDilationMultiplier)
+            error('MapGen:gridDilateByN:badRightDilationMultiplier', ...
+                'LeftDilationMultiplier was given, but RightDilationMultiplier was not. Give both, or none.');
+        end
+        if ~isempty(rightDilationMultiplier) && isempty(leftDilationMultiplier)
+            error('MapGen:gridDilateByN:badLeftDilationMultiplier', ...
+                'RightDilationMultiplier was given, but LeftDilationMultiplier was not. Give both, or none.');
+        end
+        if ~isempty(leftDilationMultiplier)
             nRows = size(occupancyMatrix,1);
             mColumns = size(occupancyMatrix,2);
-            assert(isequal(size(leftDilationMultiplier),[nRows nRows]));
-            fcn_DebugTools_checkInputsToFunctions(leftDilationMultiplier, 'positive_');
-            assert(isequal(size(rightDilationMultiplier),[mColumns mColumns]));
-            fcn_DebugTools_checkInputsToFunctions(rightDilationMultiplier, 'positive_');
-
+            if ~(isnumeric(leftDilationMultiplier) || islogical(leftDilationMultiplier)) ...
+                    || ~isequal(size(leftDilationMultiplier),[nRows nRows]) || any(leftDilationMultiplier<0,'all')
+                error('MapGen:gridDilateByN:badLeftDilationMultiplier', ...
+                    'LeftDilationMultiplier must be a square matrix of numbers, 0 or larger, with as many rows as occupancyMatrix.');
+            end
+            if ~(isnumeric(rightDilationMultiplier) || islogical(rightDilationMultiplier)) ...
+                    || ~isequal(size(rightDilationMultiplier),[mColumns mColumns]) || any(rightDilationMultiplier<0,'all')
+                error('MapGen:gridDilateByN:badRightDilationMultiplier', ...
+                    'RightDilationMultiplier must be a square matrix of numbers, 0 or larger, with as many columns as occupancyMatrix.');
+            end
         end
+
     end
 end
+
+% The multipliers are calculated below, unless both are given
+flag_calculateMultipliers = isempty(leftDilationMultiplier) || isempty(rightDilationMultiplier);
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        fig_num = temp;
-        figure(fig_num);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
+
 
 %% Start of main code
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -243,14 +294,18 @@ dilatedMatrix=leftDilationMultiplier*occupancyMatrix*rightDilationMultiplier;
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if flag_do_plots
-    figure(fig_num);
+    figHandle = figure(figNum);
+    axesHandle = figHandle.CurrentAxes;
+    if isempty(axesHandle)
+        axesHandle = axes('Parent',figHandle);
+    end
 
     % Display dialated on top of original by making testOccupancy
     % pixels have value of 3, dilated have values of 2, 1 otherwise
     % Then use a colormap to map 3 values to white, 2 to grey, 1 to
     % white
-    image(2*(occupancyMatrix>0) + 1.0*(dilatedMatrix>0) + 1);
-    colormap([1 1 1;0.5 0.5 0.5;0 0 0])
+    image(axesHandle,2*(occupancyMatrix>0) + 1.0*(dilatedMatrix>0) + 1);
+    colormap(figHandle,[1 1 1;0.5 0.5 0.5;0 0 0])
     
 end % Ends the flag_do_plot if statement
 

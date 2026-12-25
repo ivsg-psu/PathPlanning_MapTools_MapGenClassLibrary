@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_generatePolysFromVoronoiAABB
 % Tests: fcn_MapGen_generatePolysFromVoronoiAABB
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -16,6 +18,12 @@
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Added TEST cases 20001 and 20002: the cells fill the box for any seed
 %   % points, also outside the box (B012)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The DEMO cases show the new form of the call, with options by name
+% - Added TEST cases: the older form gives the same, both forms at once are
+%   % an error, and which inputs are refused
+% - Each plotting case checks its own figure, not gcf
 
 % TO-DO:
 % 
@@ -48,17 +56,22 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: basic demo filling polytopes from tiling');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 [seedPoints, V, C] = fcn_INTERNAL_loadExampleData;
 
 AABB = [0 0 1 1];
 stretch = [1 1];
 
-% Call the function
-polytopes = fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints,V,C,AABB, stretch, (figNum));
+% The call, exactly as you would type it:
+%   seedPoints - the scattered points, one [x y] in each row
+%   V, C       - their Voronoi cells, from [V,C] = voronoin(seedPoints)
+%   AABB       - the box that the map must fill, [xmin ymin xmax ymax]
+%   stretch    - how much to stretch the map in x and y
+%   FigNum     - the figure to plot into (omit it for no plot)
+polytopes = fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints, V, C, AABB, stretch, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -83,7 +96,7 @@ assert(isequal(Npolytopes,length(polytopes)));
 % (cannot check - random)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -148,6 +161,46 @@ polytopes = fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints,V,C,AABB, [1 1], 
 assert(length(polytopes)<60);
 assert(abs(sum([polytopes.area])-0.49)<1e-6); % the box is 0.7 by 0.7
 
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20003;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+[seedPoints, V, C] = fcn_INTERNAL_loadExampleData;
+rng(1);
+[byName, verticesByName] = fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints,V,C,[0 0 1 1], [2 1], FigNum=figNum);
+NlinesByName = numel(findobj(figHandle,'Type','line'));
+clf(figHandle);
+rng(1);
+[byPosition, verticesByPosition] = fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints,V,C,[0 0 1 1], [2 1], figNum);
+assert(isequaln(byName,byPosition));
+assert(isequaln(verticesByName,verticesByPosition));
+assert(isequal(NlinesByName,4)); % polytopes, cells, seed points and means
+assert(isequal(NlinesByName, numel(findobj(figHandle,'Type','line'))));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20004;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+[seedPoints, V, C] = fcn_INTERNAL_loadExampleData;
+fcn_INTERNAL_checkErrors({@() fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints,V,C,[0 0 1 1],[1 1],-1,FigNum=-1)}, {'bothForms'});
+
+%% TEST case: inputs that are refused
+figNum = 20005;
+titleString = sprintf('TEST case: inputs that are refused');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+[seedPoints, V, C] = fcn_INTERNAL_loadExampleData;
+badSeedPoints = {[]; 'text'; {0.5 0.5}; [seedPoints seedPoints]; [seedPoints; NaN 0]; seedPoints>0.5};
+badStretches  = {[]; 'ab'; {1 1}; [1 1 1]; [1; 1]; [1 NaN]; [true true]; [1 1; 1 1]};
+for ith_case = 1:numel(badSeedPoints)
+    fcn_INTERNAL_checkErrors({@() fcn_MapGen_generatePolysFromVoronoiAABB(badSeedPoints{ith_case},V,C,[0 0 1 1],[1 1])}, {'badSeedPoints'});
+end
+for ith_case = 1:numel(badStretches)
+    fcn_INTERNAL_checkErrors({@() fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints,V,C,[0 0 1 1],badStretches{ith_case})}, {'badStretch'});
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -348,3 +401,18 @@ seedPoints = points_scrambled(low_pt:high_pt,:);
 [V,C] = voronoin(seedPoints);
 
 end % Ends fcn_INTERNAL_loadExampleData
+
+%% fcn_INTERNAL_checkErrors
+function fcn_INTERNAL_checkErrors(functionCalls, errorNames)
+% Makes each call, and checks that it stops with the error of this name
+for ith_call = 1:numel(functionCalls)
+    errorID = '(no error)';
+    try
+        functionCalls{ith_call}();
+    catch ME
+        errorID = ME.identifier;
+    end
+    expectedID = ['MapGen:generatePolysFromVoronoiAABB:' errorNames{ith_call}];
+    assert(strcmp(errorID,expectedID), 'call %.0f: expected the error "%s", but it was "%s"', ith_call, expectedID, errorID);
+end
+end % Ends fcn_INTERNAL_checkErrors

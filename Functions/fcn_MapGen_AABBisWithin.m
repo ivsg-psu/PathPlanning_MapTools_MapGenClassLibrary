@@ -1,4 +1,4 @@
-function isInside = fcn_MapGen_AABBisWithin(AABB, testPoints, varargin)
+function isInside = fcn_MapGen_AABBisWithin(AABB, testPoints, figNum, options)
 % fcn_MapGen_AABBisWithin
 % Checks if the points are within the given axis-aligned bounding box,
 % AABB, returning a vector of 1' or 0's the same length as the nubmer of
@@ -7,7 +7,10 @@ function isInside = fcn_MapGen_AABBisWithin(AABB, testPoints, varargin)
 % 
 % FORMAT:
 % 
-%     isInside = fcn_MapGen_AABBisWithin(AABB, testPoints, (figNum))
+%     isInside = fcn_MapGen_AABBisWithin(AABB, testPoints, (FigNum=figNum))
+%
+%     The older form, fcn_MapGen_AABBisWithin(AABB, testPoints, (figNum)),
+%     still works. It is kept for existing code, and will be removed some day.
 % 
 % INPUTS:
 % 
@@ -17,13 +20,11 @@ function isInside = fcn_MapGen_AABBisWithin(AABB, testPoints, varargin)
 %     testPoints: the test points to check, in form of [x y] where x and 
 %     y are scalar or column vectors
 % 
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     figNum: a figure number to plot results. If set to -1, skips any
-%     input checking or debugging, no figures will be generated, and sets
-%     up code to maximize speed. As well, if given, this forces the
-%     variable types to be displayed as output and as well makes the input
-%     check process verbose.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 % 
 % OUTPUTS:
 % 
@@ -32,7 +33,7 @@ function isInside = fcn_MapGen_AABBisWithin(AABB, testPoints, varargin)
 % 
 % DEPENDENCIES:
 % 
-%     fcn_DebugTools_checkInputsToFunctions
+%     (none outside base MATLAB)
 % 
 % EXAMPLES:
 % 
@@ -41,6 +42,8 @@ function isInside = fcn_MapGen_AABBisWithin(AABB, testPoints, varargin)
 % 
 % This function was written on 2021_07_11 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 
 % REVISION HISTORY:
@@ -63,6 +66,11 @@ function isInside = fcn_MapGen_AABBisWithin(AABB, testPoints, varargin)
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs with MATLAB's own functions, so no library is needed
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
 
 % TO-DO:
 % 
@@ -70,21 +78,36 @@ function isInside = fcn_MapGen_AABBisWithin(AABB, testPoints, varargin)
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    AABB
+    testPoints
+    figNum = []            % OLD positional 3rd input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:AABBisWithin:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 3; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -119,27 +142,28 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(2,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
         % Check the AABB input, make sure it is 4 columns, 1 row
-        fcn_DebugTools_checkInputsToFunctions(AABB, '4column_of_numbers',1);
+        if ~isnumeric(AABB) || ~isequal(size(AABB),[1 4]) || any(isnan(AABB))
+            error('MapGen:AABBisWithin:badAABB', ...
+                'AABB must be 1 row of 4 numbers, [xmin ymin xmax ymax], with no NaN.');
+        end
 
-        % Check the testPoints input, make sure it is 2 coluns
-        fcn_DebugTools_checkInputsToFunctions(testPoints, '2column_of_numbers');
+        % Check the testPoints input, make sure it is 2 columns
+        if ~isnumeric(testPoints) || ~ismatrix(testPoints) || size(testPoints,2)~=2 || isempty(testPoints) || any(isnan(testPoints),'all')
+            error('MapGen:AABBisWithin:badTestPoints', ...
+                'testPoints must be 1 or more rows of 2 numbers, [x y], with no NaN.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 %% Start of main code
@@ -176,26 +200,22 @@ isInside = (testPoints(:,1)>AABB(1,1))  & ...
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if flag_do_plots
-    figure(figNum);
-    clf;
-    hold on;
-    
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes('Parent',figHandle);
+    hold(axesHandle,'on');
+
     % Convert axis-aligned bounding box to wall format
     walls = [AABB(1,1) AABB(1,2); AABB(1,3) AABB(1,2); AABB(1,3) AABB(1,4); AABB(1,1) AABB(1,4); AABB(1,1) AABB(1,2)];
-    
+
     % Plot the walls
-    plot(walls(:,1),walls(:,2),'k-');
-    
+    plot(axesHandle,walls(:,1),walls(:,2),'k-');
+
     % Plot the testPoints
-    
-    % plot(...
-    %     [testPoints(:,1); testPoints(1,1)],...
-    %     [testPoints(:,2); testPoints(1,2)],...
-    %     '.-');
-    plot(testPoints(:,1), testPoints(:,2),'k.');
-    
+    plot(axesHandle,testPoints(:,1), testPoints(:,2),'k.');
+
     % Plot the interior points with green
-    plot(testPoints(isInside,1),testPoints(isInside,2),'go');
+    plot(axesHandle,testPoints(isInside,1),testPoints(isInside,2),'go');
     
 end % Ends the flag_do_plot if statement
 

@@ -1,36 +1,45 @@
 function h_plot = fcn_MapGen_plotPolytopes(polytopes, varargin)
-%fcn_MapGen_plotPolytopes    plots XY data with user-defined formatting strings
-% 
+% fcn_MapGen_plotPolytopes
+% Plots polytopes, as outlines or filled, with user-defined formatting
+%
 % FORMAT:
 %
+%      h_plot = fcn_MapGen_plotPolytopes(polytopes, ...
+%          (PlotFormat=plotFormat), (FillFormat=fillFormat), (FigNum=figNum))
+%
+%      The older form, by position, still works. It is kept for existing
+%      code, and will be removed some day:
 %      h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat), (fillFormat), (figNum))
 %
-% INPUTS:  
+% INPUTS:
 %
-%     polytopes: an individual structure or structure array of 'polytopes'
-%     type that stores the polytopes to be filled. See
-%     fcn_MapGen_polytopeFillEmptyPoly for structure details.
-%      
-%      (OPTIONAL INPUTS)
+%      polytopes: an individual structure or a 1-by-N structure array of
+%      polytopes. Only the vertices field is needed, and the cost field if
+%      they are filled. See fcn_MapGen_polytopeFillEmptyPoly for details.
 %
-%      plotFormat: one of the following:
-%      
-%          * a format string, e.g. 'b-', that dictates the plot style
+%      (OPTIONAL INPUTS, given as Name=Value pairs)
+%
+%      PlotFormat: one of the following. Default is 'k', a black line.
+%
+%          * a format text of 1 to 4 characters, e.g. 'b-', that dictates
+%            the plot style
 %          * a [1x3] color vector specifying the RGB ratios from 0 to 1
-%          * a structure whose subfields for the plot properties to change, for example:
+%          * a structure whose subfields are the plot properties to change,
+%            for example:
 %            plotFormat.LineWidth = 3;
 %            plotFormat.MarkerSize = 10;
 %            plotFormat.Color = [1 0.5 0.5];
 %            A full list of properties can be found by examining the plot
 %            handle, for example: h_plot = plot(1:10); get(h_plot)
 %
-%      fillFormat: a 1-by-5 vector to specify wether or not there is fill,
-%      the color of fill, and the opacity of the fill 
-%      in the form: [Y/N, R, G, B, alpha]. Default is [0 0 0 0 0];
+%      FillFormat: a 1-by-5 vector to specify whether or not there is fill,
+%      and the color of the fill, in the form [Y/N, R, G, B, alpha].
+%      Default is [0 0 0 0 0]. Note: alpha is not used. The opacity of each
+%      polytope is its cost.
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed.
+%      FigNum: a figure number to plot results. Default is [], the current
+%      figure (or a new one, if there is none). If set to -1, debug mode is
+%      off; the plot still goes to the current figure.
 %
 % OUTPUTS:
 %
@@ -38,18 +47,23 @@ function h_plot = fcn_MapGen_plotPolytopes(polytopes, varargin)
 %
 % DEPENDENCIES:
 %
-%      (none)
+%      fcn_MapGen_plotFormatFromText
 %
 % EXAMPLES:
 %
+%       % Plot a triangle with a thick blue line
+%       triangle.vertices = [0 0; 4 2; 2 4; 0 0];
+%       plotFormat.LineWidth = 3;
+%       plotFormat.Color = [0 0 1];
+%       h_plot = fcn_MapGen_plotPolytopes(triangle, PlotFormat=plotFormat, FigNum=1);
+%
 %       See the script:
-% 
-%       script_test_fcn_MapGen_plotPolytopes.m 
-%  
-%       for a full test suite.
+%       script_test_fcn_MapGen_plotPolytopes for a full test suite.
 %
 % This function was written on 2021_06_06 by Sean Brennan
 % Questions or comments? sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 % 
@@ -101,6 +115,12 @@ function h_plot = fcn_MapGen_plotPolytopes(polytopes, varargin)
 %   % figure's axes by their handle instead of using gca, so the plot
 %   % always goes to figure figNum (IVSG style MUST 11)
 %
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, such as FigNum=3; the older form, by
+%   % position, still works
+% - A plot format alone, without the other options, now works
+% - Text formats are read by fcn_MapGen_plotFormatFromText, so DebugTools
+%   % is no longer needed. A format that is wrong opens no figure
 
 % TO-DO:
 % 
@@ -108,27 +128,54 @@ function h_plot = fcn_MapGen_plotPolytopes(polytopes, varargin)
 % - fill in to-do items here.
 
 
+% The inputs are read here, and not in an arguments block, because a plot
+% format such as 'p' or 'f' would there be taken for the start of an option
+% name. Everything before the first full option name is the older form.
+optionNames = {'PlotFormat','FillFormat','FigNum'};
+NoldInputs = numel(varargin);
+for ith_input = 1:numel(varargin)
+    thisInput = varargin{ith_input};
+    if (ischar(thisInput) || isStringScalar(thisInput)) && any(strcmpi(thisInput,optionNames))
+        NoldInputs = ith_input-1;
+        break
+    end
+end
+if NoldInputs>numel(optionNames)
+    error('MapGen:plotPolytopes:tooManyInputs', ...
+        'Too many inputs: expected polytopes, and at most a plot format, a fill format and a figure number.');
+end
+options = fcn_INTERNAL_readOptions(varargin{NoldInputs+1:end});
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant. An empty one counts as not given.
+for ith_input = 1:NoldInputs
+    thisName = optionNames{ith_input};
+    if ~isempty(varargin{ith_input})
+        if ~isempty(options.(thisName))
+            error('MapGen:plotPolytopes:bothForms', ...
+                '%s was given twice, by position and as %s=... Give it once, as %s=...', thisName, thisName, thisName);
+        end
+        options.(thisName) = varargin{ith_input};
+    end
+end
+plotFormat = options.PlotFormat;
+fillFormat = options.FillFormat;
+figNum     = options.FigNum;
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 4; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
-    flag_check_inputs = 0; % Flag to perform input checking
-    flag_max_speed = 1;
+% Fast mode, with a figure number of -1, only turns debugging off: this
+% function's work is the plot, so it always plots
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
+    figNum = []; % Use the current figure
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
-    flag_check_inputs = 1; % Flag to perform input checking
+    flag_do_debug = 0; % Flag to plot the results for debugging
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
     if ~isempty(MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS) && ~isempty(MATLABFLAG_MAPGEN_FLAG_DO_DEBUG)
         flag_do_debug = str2double(MATLABFLAG_MAPGEN_FLAG_DO_DEBUG);
-        flag_check_inputs  = str2double(MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS);
     end
 end
 
@@ -154,67 +201,31 @@ end
 % See: http://patorjk.com/software/taag/#p=display&f=Big&t=Inputs
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-if (0==flag_max_speed)
-    if 1 == flag_check_inputs
-
-        % Are there the right number of inputs?
-        narginchk(1,MAX_NARGIN);
-
-        % Check the polytopes input
-        % fcn_DebugTools_checkInputsToFunctions(polytopes, 'polytopes');
-
-    end
-end
-
 % Set plotting defaults
-plotFormat = 'k';
-
-% formatting_type type is an integer to save the type of formatting. 
-% The numbers refer to 1: a string is given or 2: a color is given, or 3: a structure is given
-formatting_type = 1;  
-
-% Check to see if user specifies plotFormat?
-if 2 <= nargin
-    input = varargin{1};
-    if ~isempty(input)
-        plotFormat = input;
-        if ischar(plotFormat) && length(plotFormat)<=4
-            formatting_type = 1;
-        elseif isnumeric(plotFormat)  % Numbers are a color style
-            formatting_type = 2;
-        elseif isstruct(plotFormat)  % Structures give properties
-            formatting_type = 3;
-        else
-            warning('on','backtrace');
-            warning('An unkown input format is detected - throwing an error.')
-            error('Unknown plotFormat input detected')
-        end
-    end
+if isempty(plotFormat)
+    plotFormat = 'k';
+end
+if isempty(fillFormat)
+    fillFormat = [0 0 0 0 0];
 end
 
-% Set fillFormat defaults
-fillFormat = [0 0 0 0 0]; % initialize empty values
-if 2 <= nargin
-    temp = varargin{2};
-    if ~isempty(temp)
-        fillFormat = temp;
-    end
+% Turn the plot format into a structure of plot properties
+if ischar(plotFormat) && length(plotFormat)<=4 % Text
+    finalPlotFormat = fcn_MapGen_plotFormatFromText(plotFormat, 'plotPolytopes');
+elseif isnumeric(plotFormat)  % Numbers are a color
+    finalPlotFormat = struct('Color',plotFormat);
+elseif isstruct(plotFormat)  % Structures give properties
+    finalPlotFormat = plotFormat;
+else
+    error('MapGen:plotPolytopes:badPlotFormat', ...
+        'PlotFormat must be a text of 1 to 4 characters, such as ''b-'', a color as [red green blue], or a structure of plot properties.');
 end
 
-% Does user want to show the plots?
-flag_do_plots = 1; % Default is to show plots
-figNum = []; % Empty by default
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        flag_do_plots = 1;
-    end
-end
-
+% Which figure to plot into?
+flag_do_plots = 1; % This function always plots
 if isempty(figNum)
-    temp = gcf;
-    figNum = temp.Number;
+    currentFigure = gcf;
+    figNum = currentFigure.Number;
 end
 
 
@@ -271,15 +282,8 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 if flag_do_plots
 
-    % % check whether the figure already has data
-    % temp_h = figure(figNum);
-    % flag_rescale_axis = 0; 
-    % if isempty(get(temp_h,'Children'))
-    %     flag_rescale_axis = 0; % Set to 1 to force rescaling
-    % end        
 
-
-    % check whether the figure already has data. The figure's current
+    % Check whether the figure already has data. The figure's current
     % axes are named by their handle from here on, so every call below
     % acts on this figure even if another figure becomes current
     figHandle = figure(figNum);
@@ -301,19 +305,6 @@ if flag_do_plots
 
     xlabel(axesHandle,'X [m]');
     ylabel(axesHandle,'Y [m]');
-
-    % make plots
-    if formatting_type==1
-        finalPlotFormat = fcn_DebugTools_extractPlotFormatFromString(plotFormat, (-1));
-    elseif formatting_type==2
-        finalPlotFormat.Color = plotFormat;
-    elseif formatting_type==3        
-        finalPlotFormat = plotFormat;
-    else
-        warning('on','backtrace');
-        warning('An unkown input format is detected in the main code - throwing an error.')
-        error('Unknown plot type')
-    end
 
     % If plotting only one point, make sure point style is filled
     NplotPoints = length(polytope_plot_data_x(:,1));
@@ -380,5 +371,13 @@ end % Ends main function
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
-
-
+%% fcn_INTERNAL_readOptions
+function options = fcn_INTERNAL_readOptions(options)
+% Reads the options given by name. An option name that does not exist is an
+% error.
+arguments
+    options.PlotFormat = []  % Text, color or structure; [] for a black line
+    options.FillFormat = []  % [Y/N, R, G, B, alpha]; [] for no fill
+    options.FigNum = []      % Figure to plot in; [] for the current one
+end
+end % Ends fcn_INTERNAL_readOptions

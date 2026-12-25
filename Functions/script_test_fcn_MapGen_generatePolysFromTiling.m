@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_generatePolysFromTiling
 % Tests: fcn_MapGen_generatePolysFromTiling
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -16,6 +18,12 @@
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Added TEST case 20001: the polytopes fill the box for any seed points,
 %   % also outside the box (B012)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The DEMO cases show the new form of the call, with options by name
+% - Added TEST cases: the older form gives the same, both forms at once are
+%   % an error, and which inputs are refused
+% - Each plotting case checks its own figure, not gcf
 
 % TO-DO:
 % 
@@ -48,7 +56,7 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: basic call to function');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % Fill in seed points, V, and C
 [seed_points, V, C] = fcn_INTERNAL_loadExampleData;
@@ -56,10 +64,16 @@ figure(figNum); clf;
 % fill polytopes from tiling
 AABB = [0 0 1 1];
 stretch = [1 1];
-flag_removeEdgePolytopes = []; % Use defaults
-polytopes = fcn_MapGen_generatePolysFromTiling(seed_points, V, C, AABB, stretch, (flag_removeEdgePolytopes), (figNum));
 
-sgtitle(titleString, 'Interpreter','none');
+% The call, exactly as you would type it:
+%   seed_points - the scattered points, one [x y] in each row
+%   V, C        - their Voronoi cells, from [V,C] = voronoin(seed_points)
+%   AABB        - the box that the map must fill, [xmin ymin xmax ymax]
+%   stretch     - how much to stretch the map in x and y
+%   FigNum      - the figure to plot into (omit it for no plot)
+polytopes = fcn_MapGen_generatePolysFromTiling(seed_points, V, C, AABB, stretch, FigNum=figNum);
+
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -72,13 +86,13 @@ assert(isequal(Npolys,length(polytopes)));
 % assert(isequal(2,min(cell_array_of_lap_indices{1})));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% DEMO case: showing use of flag_removeEdgePolytopes
 figNum = 10002;
 titleString = sprintf('DEMO case: showing use of flag_removeEdgePolytopes');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % Fill in seed points, V, and C
 [seed_points, V, C] = fcn_INTERNAL_loadExampleData;
@@ -86,11 +100,12 @@ figure(figNum); clf;
 % fill polytopes from tiling
 AABB = [0 0 1 1];
 stretch = [1 1];
-flag_removeEdgePolytopes = 1; % do NOT fill in polytopes to edge
 
-polytopes = fcn_MapGen_generatePolysFromTiling(seed_points, V, C, AABB, stretch, (flag_removeEdgePolytopes), (figNum));
+% The call, exactly as you would type it. FlagRemoveEdgePolytopes=1 leaves
+% out the polytopes that cross the edge of the box, instead of cropping them
+polytopes = fcn_MapGen_generatePolysFromTiling(seed_points, V, C, AABB, stretch, FlagRemoveEdgePolytopes=1, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polytopes));
@@ -103,7 +118,7 @@ assert(isequal(Npolys,length(polytopes)));
 % assert(isequal(2,min(cell_array_of_lap_indices{1})));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% Test cases start here. These are very simple, usually trivial
@@ -162,6 +177,53 @@ for ith_box = 1:size(boxes,1)
     end
 end
 
+%% TEST case: the older form, with the options by position, gives the same
+figNum = 20002;
+titleString = sprintf('TEST case: the older form, with the options by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+[seed_points, V, C] = fcn_INTERNAL_loadExampleData;
+for flag_removeEdgePolytopes = [0 1]
+    clf(figHandle);
+    rng(1);
+    [byName, verticesByName] = fcn_MapGen_generatePolysFromTiling(seed_points, V, C, [0 0 1 1], [2 1], ...
+        FlagRemoveEdgePolytopes=flag_removeEdgePolytopes, FigNum=figNum);
+    NlinesByName = numel(findobj(figHandle,'Type','line'));
+    clf(figHandle);
+    rng(1);
+    [byPosition, verticesByPosition] = fcn_MapGen_generatePolysFromTiling(seed_points, V, C, [0 0 1 1], [2 1], ...
+        flag_removeEdgePolytopes, figNum);
+    assert(isequaln(byName,byPosition));
+    assert(isequaln(verticesByName,verticesByPosition));
+    assert(isequal(NlinesByName,4)); % polytopes, cells, seed points and means
+    assert(isequal(NlinesByName, numel(findobj(figHandle,'Type','line'))));
+end
+
+%% TEST case: an option given both ways is an error
+figNum = 20003;
+titleString = sprintf('TEST case: an option given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+[seed_points, V, C] = fcn_INTERNAL_loadExampleData;
+fcn_INTERNAL_checkErrors({
+    @() fcn_MapGen_generatePolysFromTiling(seed_points,V,C,[0 0 1 1],[1 1],0,FlagRemoveEdgePolytopes=0);
+    @() fcn_MapGen_generatePolysFromTiling(seed_points,V,C,[0 0 1 1],[1 1],[],-1,FigNum=-1)}, {'bothForms'; 'bothForms'});
+
+%% TEST case: inputs that are refused
+figNum = 20004;
+titleString = sprintf('TEST case: inputs that are refused');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+[seed_points, V, C] = fcn_INTERNAL_loadExampleData;
+badSeedPoints = {[]; 'text'; {0.5 0.5}; [seed_points seed_points]; [seed_points; NaN 0]; seed_points>0.5};
+badStretches  = {[]; 'ab'; {1 1}; [1 1 1]; [1; 1]; [1 NaN]; [true true]; [1 1; 1 1]};
+for ith_case = 1:numel(badSeedPoints)
+    fcn_INTERNAL_checkErrors({@() fcn_MapGen_generatePolysFromTiling(badSeedPoints{ith_case},V,C,[0 0 1 1],[1 1])}, {'badSeedPoints'});
+end
+for ith_case = 1:numel(badStretches)
+    fcn_INTERNAL_checkErrors({@() fcn_MapGen_generatePolysFromTiling(seed_points,V,C,[0 0 1 1],badStretches{ith_case})}, {'badStretch'});
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -348,3 +410,18 @@ seed_points = points_scrambled(low_pt:high_pt,:);
 [V,C] = voronoin(seed_points);
 % V = V.*stretch;
 end % Ends fcn_INTERNAL_loadExampleData
+
+%% fcn_INTERNAL_checkErrors
+function fcn_INTERNAL_checkErrors(functionCalls, errorNames)
+% Makes each call, and checks that it stops with the error of this name
+for ith_call = 1:numel(functionCalls)
+    errorID = '(no error)';
+    try
+        functionCalls{ith_call}();
+    catch ME
+        errorID = ME.identifier;
+    end
+    expectedID = ['MapGen:generatePolysFromTiling:' errorNames{ith_call}];
+    assert(strcmp(errorID,expectedID), 'call %.0f: expected the error "%s", but it was "%s"', ith_call, expectedID, errorID);
+end
+end % Ends fcn_INTERNAL_checkErrors

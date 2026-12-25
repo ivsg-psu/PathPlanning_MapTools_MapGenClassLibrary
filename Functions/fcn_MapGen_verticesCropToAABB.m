@@ -1,10 +1,5 @@
-function [croppedVertices] = ...
-    fcn_MapGen_verticesCropToAABB(...
-    vertices, ...
-    interiorPoint,...
-    AABB,...
-    varargin...
-    )
+function croppedVertices = fcn_MapGen_verticesCropToAABB(...
+    vertices, interiorPoint, AABB, figNum, options)
 % fcn_MapGen_verticesCropToAABB
 % crops the given vertices of a polytope to an axis-aligned bounding box
 %
@@ -15,8 +10,11 @@ function [croppedVertices] = ...
 %     vertices, ...
 %     interiorPoint,...
 %     AABB,...
-%    (figNum) ...
-%    )
+%     (FigNum=figNum) ...
+%     )
+%
+%    The older form, with (figNum) by position, still works. It is kept for
+%    existing code, and will be removed some day.
 %
 % INPUTS:
 %
@@ -30,14 +28,12 @@ function [croppedVertices] = ...
 %     [xmin ymin xmax ymax], wherein the resulting polytopes must be
 %     bounded.
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
-%
+%     FigNum: a figure number to plot results; the plot is added to what is
+%     in the figure already. Default is [] (no figure). If set to -1, skips
+%     any input checking or debugging, no figures will be generated, and
+%     sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -46,7 +42,7 @@ function [croppedVertices] = ...
 %
 % DEPENDENCIES:
 %
-%     fcn_DebugTools_checkInputsToFunctions
+%     fcn_MapGen_AABBsnapTo
 %     fcn_MapGen_AABBConvertToWalls
 %     fcn_MapGen_polytopeProjectVerticesOntoWalls
 %     fcn_MapGen_polytopeRemoveColinearVertices
@@ -59,6 +55,8 @@ function [croppedVertices] = ...
 %
 % This function was written on 2021_07_11 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 %
 % REVISION HISTORY:
@@ -88,28 +86,52 @@ function [croppedVertices] = ...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - An interior point on or outside the box is moved just inside the given
+%   % box. It was moved to about 0 or 1, right only for the unit square (B026)
 
 % TO-DO:
-% 
+%
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
-% - allow user to enter the allowable range (hard-coded now to 0 to 1)
 % - check that interior point is actually inside vertices!
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    vertices
+    interiorPoint
+    AABB
+    figNum = []            % OLD positional 4th input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:verticesCropToAABB:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 4; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -144,30 +166,34 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(3,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
         % Check the vertices input, only can have 2 columns
-        fcn_DebugTools_checkInputsToFunctions(vertices, '2column_of_numbers');
+        if ~isnumeric(vertices) || ~ismatrix(vertices) || size(vertices,2)~=2 || isempty(vertices) || any(isnan(vertices),'all')
+            error('MapGen:verticesCropToAABB:badVertices', ...
+                'vertices must be 1 or more rows of 2 numbers, [x y], with no NaN.');
+        end
 
         % Check the interiorPoint input, 2 columns with 1 row
-        fcn_DebugTools_checkInputsToFunctions(interiorPoint, '2column_of_numbers',1);
+        if ~isnumeric(interiorPoint) || ~isequal(size(interiorPoint),[1 2]) || any(isnan(interiorPoint))
+            error('MapGen:verticesCropToAABB:badInteriorPoint', ...
+                'interiorPoint must be 1 row of 2 numbers, [x y], with no NaN.');
+        end
 
         % Check the AABB input, 4 columns with 1 row
-        fcn_DebugTools_checkInputsToFunctions(AABB, '4column_of_numbers',1);
+        if ~isnumeric(AABB) || ~isequal(size(AABB),[1 4]) || any(isnan(AABB))
+            error('MapGen:verticesCropToAABB:badAABB', ...
+                'AABB must be 1 row of 4 numbers, [xmin ymin xmax ymax], with no NaN.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 
@@ -192,25 +218,26 @@ walls = fcn_MapGen_AABBConvertToWalls(AABB, -1);
 
 % Open the figure if doing debugging
 if flag_do_debug
-    figure(debug_figNum);
-    clf;
-    hold on;
+    debugFigure = figure(debug_figNum);
+    clf(debugFigure);
+    debugAxes = axes('Parent',debugFigure);
+    hold(debugAxes,'on');
 
     % Set the axis
     scale = max(AABB,[],'all') - min(AABB,[],'all');
     new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
-    axis(new_axis);
+    axis(debugAxes,new_axis);
 
     % Plot the original vertices as quiver
     vertexLoop = [vertices; vertices(1,:)];    
     arrowMagnitudes = diff(vertexLoop,1,1);
-    quiver(vertices(:,1), vertices(:,2), arrowMagnitudes(:,1), arrowMagnitudes(:,2),1,'-','LineWidth',3);    
+    quiver(debugAxes,vertices(:,1), vertices(:,2), arrowMagnitudes(:,1), arrowMagnitudes(:,2),1,'-','LineWidth',3);    
 
     % Plot the walls
-    plot(walls(:,1),walls(:,2),'k-','LineWidth',3);
+    plot(debugAxes,walls(:,1),walls(:,2),'k-','LineWidth',3);
 
     % Plot the interior point
-    plot(interiorPoint(:,1),interiorPoint(:,2),'ro');
+    plot(debugAxes,interiorPoint(:,1),interiorPoint(:,2),'ro');
 
 end
 
@@ -220,8 +247,7 @@ interiorPoint = ...
 
 if flag_do_debug
     % Plot the new interior point
-    figure(debug_figNum);
-    plot(interiorPoint(:,1),interiorPoint(:,2),'ro');
+    plot(debugAxes,interiorPoint(:,1),interiorPoint(:,2),'ro');
 
 end
 
@@ -240,9 +266,8 @@ if any(isinf(vertices(:,1)))
 
     if flag_do_debug
         % Plot the snap points
-        figure(debug_figNum);
-        plot(pointBeforeInf(:,1),pointBeforeInf(:,2),'g.','MarkerSize',30);
-        plot(pointAfterInf(:,1),pointAfterInf(:,2),'r.','MarkerSize',30);
+        plot(debugAxes,pointBeforeInf(:,1),pointBeforeInf(:,2),'g.','MarkerSize',30);
+        plot(debugAxes,pointAfterInf(:,1),pointAfterInf(:,2),'r.','MarkerSize',30);
     end
 
     if indexBefore<indexAfter
@@ -260,9 +285,8 @@ end
 
 if flag_do_debug
     % Plot the vertices_no_infinite as a vertex loop
-    figure(debug_figNum);
     verticesLooped = [vertices_no_infinite; vertices_no_infinite(1,:)];
-    plot(verticesLooped(:,1),verticesLooped(:,2),'c.-','MarkerSize',10);
+    plot(debugAxes,verticesLooped(:,1),verticesLooped(:,2),'c.-','MarkerSize',10);
 end
 
 
@@ -273,9 +297,8 @@ end
     fcn_INTERNAL_findAllPoints(vertices_no_infinite, walls);
 
 if flag_do_debug
-    figure(debug_figNum);
     % Plot the all_points locations
-    plot(all_points(:,1),all_points(:,2),'r.-','MarkerSize',30);
+    plot(debugAxes,all_points(:,1),all_points(:,2),'r.-','MarkerSize',30);
 end
 
 % Check for the enclosing case where the polytope goes completely around
@@ -304,9 +327,8 @@ else
     projected_points = unique(round(projected_points_raw,6),'rows','stable');
 
     if flag_do_debug
-        figure(debug_figNum);
         % Plot the projected_points locations
-        plot(projected_points(:,1),projected_points(:,2),'go-');
+        plot(debugAxes,projected_points(:,1),projected_points(:,2),'go-');
     end
 
 
@@ -348,25 +370,30 @@ end % Ends if statement to check if all points are enclosed
 
 
 if flag_do_plots
-    figure(figNum);
-    hold on;
+    % The plot is added to the axes of the figure, if there are any
+    figHandle = figure(figNum);
+    axesHandle = get(figHandle,'CurrentAxes');
+    if isempty(axesHandle)
+        axesHandle = axes('Parent',figHandle);
+    end
+    hold(axesHandle,'on');
 
     % Plot the input interiorPoint
-    plot(interiorPoint(:,1),interiorPoint(:,2),'g.','MarkerSize', 30, 'DisplayName','Input: interiorPoint');
+    plot(axesHandle,interiorPoint(:,1),interiorPoint(:,2),'g.','MarkerSize', 30, 'DisplayName','Input: interiorPoint');
 
     % Plot the original vertices
-    plot(...
+    plot(axesHandle,...
         [vertices(:,1); vertices(1,1)],...
         [vertices(:,2); vertices(1,2)],...
         '.-', 'LineWidth',5, 'DisplayName','Input: vertices');
 
     % Plot the AABB
-    plot(walls(:,1),walls(:,2),'k.-','LineWidth',3,'DisplayName','Input: AABB');
+    plot(axesHandle,walls(:,1),walls(:,2),'k.-','LineWidth',3,'DisplayName','Input: AABB');
 
     % Plot the croppedVertices locations
-    plot(croppedVertices(:,1),croppedVertices(:,2),'mo-','LineWidth',1, 'DisplayName','Output: croppedVertices');
+    plot(axesHandle,croppedVertices(:,1),croppedVertices(:,2),'mo-','LineWidth',1, 'DisplayName','Output: croppedVertices');
 
-    legend('Interpreter','none');
+    legend(axesHandle,'Interpreter','none');
 
 end % Ends the flag_do_plot if statement
 
@@ -455,19 +482,27 @@ end % Ends fcn_INTERNAL_findAllPoints
 %% fcn_INTERNAL_nudgeInteriorPointInward
 function interiorPoint = fcn_INTERNAL_nudgeInteriorPointInward(interiorPoint,box)
 % If the interior point is on the edge of the box, or even outside, this
-% nudges the interior point to the true interior.
+% nudges the interior point to the true interior: just inside the wall that
+% it is on or beyond. x (column 1) and y (column 2) are done one by one.
 
-nudge = 1e-8;
+box = double(box);
+for ith_axis = 1:2
+    lowWall  = box(1,ith_axis);
+    highWall = box(1,ith_axis+2);
 
-if interiorPoint(1,1)<=box(1,1)
-    interiorPoint(1,1) = nudge;
-elseif interiorPoint(1,1)>=box(1,3)
-    interiorPoint(1,1) = 1 - nudge;
-end
-if interiorPoint(1,2)<=box(1,2)
-    interiorPoint(1,2) = nudge;
-elseif interiorPoint(1,2)>=box(1,4)
-    interiorPoint(1,2) = 1 - nudge;
+    % "Just inside" is 1e-8 from the wall, or less for a box smaller than 1.
+    % Far from the origin, such as UTM meters, numbers are too coarse for
+    % that, so there it is 1000 times their spacing (eps); but never beyond
+    % the middle of the box.
+    boxSize = highWall - lowWall;
+    lowNudge  = min(max(1e-8*min(1,boxSize), 1000*eps(lowWall)),  boxSize/2);
+    highNudge = min(max(1e-8*min(1,boxSize), 1000*eps(highWall)), boxSize/2);
+
+    if interiorPoint(1,ith_axis)<=lowWall
+        interiorPoint(1,ith_axis) = lowWall + lowNudge;
+    elseif interiorPoint(1,ith_axis)>=highWall
+        interiorPoint(1,ith_axis) = highWall - highNudge;
+    end
 end
 end % Ends fcn_INTERNAL_nudgeInteriorPointInward
 

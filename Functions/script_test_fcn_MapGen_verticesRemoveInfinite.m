@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_verticesRemoveInfinite
 % Tests: fcn_MapGen_verticesRemoveInfinite
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -12,6 +14,12 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demo shows the new form of the call, with FigNum=
+% - Added TEST cases 20101 to 20103: the older form, both forms at once,
+%   % and inputs that are not allowed
+% - Checks each case's own figure, not the current one
 
 % TO-DO:
 % 
@@ -44,16 +52,16 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: Remove infinite vertices');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 rng(1);
 
 [all_vertices, seed_points, AABB, Nvertices_per_poly] = fcn_INTERNAL_loadExampleData;
 
 % Call the function
-boundedVertices = fcn_MapGen_verticesRemoveInfinite(all_vertices, seed_points, AABB, Nvertices_per_poly, (figNum));
+boundedVertices = fcn_MapGen_verticesRemoveInfinite(all_vertices, seed_points, AABB, Nvertices_per_poly, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(boundedVertices));
@@ -67,7 +75,7 @@ assert(size(boundedVertices,2)==3);
 assert(~any(isinf(boundedVertices),'all'));
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -87,12 +95,75 @@ assert(isequal(get(gcf,'Number'),figNum));
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20101;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+rng(1);
+[all_vertices, seed_points, AABB, Nvertices_per_poly] = fcn_INTERNAL_loadExampleData;
+
+boundedByName = fcn_MapGen_verticesRemoveInfinite(all_vertices, seed_points, AABB, Nvertices_per_poly, FigNum=figNum);
+assert(any(isinf(all_vertices),'all') && ~any(isinf(boundedByName),'all'));
+assert(isequal(numel(findobj(figHandle,'Type','line')),4));
+
+sameCalls = {{figNum}, {}, {[]}, {-1}, {'FigNum',-1}, {'FigNum',[]}};
+for ith_case = 1:numel(sameCalls)
+    boundedVertices = fcn_MapGen_verticesRemoveInfinite(all_vertices, seed_points, AABB, Nvertices_per_poly, sameCalls{ith_case}{:});
+    assert(isequaln(boundedVertices,boundedByName), 'case %.0f', ith_case);
+end
+assert(isequal(numel(findobj(figHandle,'Type','line')),4));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20102;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+% One triangle, with no corner at infinity
+all_vertices = [1 0 0; 1 1 0; 1 0 1; 1 0 0];
+errorID = '';
+try
+    fcn_MapGen_verticesRemoveInfinite(all_vertices, [0.2 0.2], [0 0 1 1], 4, -1, FigNum=figNum);
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:verticesRemoveInfinite:bothForms'));
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: inputs that are not allowed
+figNum = 20103;
+titleString = sprintf('TEST case: inputs that are not allowed');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% One triangle, with no corner at infinity, is returned as it is
+goodVertices = [1 0 0; 1 1 0; 1 0 1; 1 0 0];
+goodSeed = [0.2 0.2];
+goodBox = [0 0 1 1];
+assert(isequal(fcn_MapGen_verticesRemoveInfinite(goodVertices, goodSeed, goodBox, 4),goodVertices));
+
+badInputs = {
+    [0 0; 1 1],    goodSeed,            goodBox,     4,     'badAllVertices';     % two columns
+    [],            goodSeed,            goodBox,     4,     'badAllVertices';     % nothing
+    goodVertices,  [goodSeed; 0.5 0.5], goodBox,     4,     'badSeedPoints';      % two seeds, one polytope
+    goodVertices,  [NaN 0.2],           goodBox,     4,     'badSeedPoints';      % a NaN
+    goodVertices,  goodSeed,            [0 0 1],     4,     'badAABB';            % three numbers
+    goodVertices,  goodSeed,            [0 0 NaN 1], 4,     'badAABB';            % a NaN
+    goodVertices,  goodSeed,            goodBox,     [4 4], 'badNverticesPerPoly';% two numbers
+    goodVertices,  goodSeed,            goodBox,     NaN,   'badNverticesPerPoly'};% NaN
+for ith_case = 1:size(badInputs,1)
+    errorID = '';
+    try
+        fcn_MapGen_verticesRemoveInfinite(badInputs{ith_case,1:4});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:verticesRemoveInfinite:' badInputs{ith_case,5}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
 
 
 %% Fast Mode Tests

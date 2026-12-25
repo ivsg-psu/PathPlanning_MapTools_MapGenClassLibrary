@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_gridGenerateRandomOccupancyMap
 % Tests: fcn_MapGen_gridGenerateRandomOccupancyMap
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 %
 % REVISION HISTORY:
@@ -12,6 +14,12 @@
 % -- added TEST case 20008: a one-column seedMap matrix is refused (D003)
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % -- renamed, with the function it tests (W009)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, such as MapSize=[50 50]
+% - Added TEST cases 20009 to 20011: the older form, a matrix SeedMap
+%   % together with a MapSize, and inputs that are refused
+% - Checks each case's own figure, not gcf
 
 %% Set up the workspace
 close all
@@ -38,29 +46,24 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 fig_num = 10001;
 titleString = sprintf('DEMO case: occupancyMap using all defaults blank');
 fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
-figure(fig_num); clf;
+figHandle = figure(fig_num); clf(figHandle);
 
-% Set input arguments
-mapSize = [];
-occupancyRatio = [];
-dilationLevel = [];
-seedMap = [];
+% The call, exactly as you would type it:
+%   FigNum - the figure to plot into (omit it for no plot)
+[occupancyMatrix, randomMatrixDilated, optimizedThreshold] = fcn_MapGen_gridGenerateRandomOccupancyMap(FigNum=fig_num);
 
-% Call the function
+sgtitle(figHandle, titleString, 'Interpreter','none','Fontsize',10);
+
+% For automatic testing only: check the results
+fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, [], []);
+
+% Make sure plot opened up: this case's figure has two axes in it
+assert(isequal(numel(findobj(figHandle,'Type','axes')),2));
+
+% Options that are empty give the same defaults
 [occupancyMatrix, randomMatrixDilated, optimizedThreshold] = ...
-    fcn_MapGen_gridGenerateRandomOccupancyMap(...
-    'mapSize', (mapSize), ...
-    'occupancyRatio',(occupancyRatio), ...
-    'dilationLevel',(dilationLevel), ...
-    'seedMap', (seedMap), ...
-    'figNum',(fig_num));
-
-sgtitle(titleString, 'Interpreter','none','Fontsize',10);
-
-fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, mapSize, occupancyRatio);
-
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),fig_num));
+    fcn_MapGen_gridGenerateRandomOccupancyMap(MapSize=[], OccupancyRatio=[], DilationLevel=[], SeedMap=[]);
+fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, [], []);
 
 
 %% DEMO case: occupancyMap from no input arguments (no figure opens)
@@ -69,22 +72,10 @@ titleString = sprintf('DEMO case: occupancyMap from no input arguments (no figur
 fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
 figure(fig_num); close(fig_num);
 
-% Set input arguments
-mapSize = [];
-mColumns = [];
-occupancyRatio = [];
-
-% Call the function
+% The call, exactly as you would type it
 [occupancyMatrix, randomMatrixDilated, optimizedThreshold]  = fcn_MapGen_gridGenerateRandomOccupancyMap;
-% (...
-%     (mapSize), ...
-%     (mColumns), ...
-%     (occupancyRatio), ...
-%     (dilationLevel), ...
-%     (seedMap), ...
-%     (fig_num));
 
-fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, mapSize, occupancyRatio);
+fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, [], []);
 
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
@@ -95,29 +86,20 @@ assert(~any(figHandles==fig_num));
 fig_num = 10003;
 titleString = sprintf('DEMO case: huge smoothing (dilationLevel = 40)');
 fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
-figure(fig_num); clf;
+figHandle = figure(fig_num); clf(figHandle);
 
-% Set input arguments
-mapSize = [];
-occupancyRatio = [];
-dilationLevel = 40;
-seedMap = [];
-
-% Call the function
+% The call, exactly as you would type it:
+%   DilationLevel - how smooth the map is: 1 to 3 is usual, 40 is very smooth
 [occupancyMatrix, randomMatrixDilated, optimizedThreshold] = ...
-    fcn_MapGen_gridGenerateRandomOccupancyMap(...
-    'mapSize', (mapSize), ...
-    'occupancyRatio',(occupancyRatio), ...
-    'dilationLevel',(dilationLevel), ...
-    'seedMap', (seedMap), ...
-    'figNum',(fig_num));
+    fcn_MapGen_gridGenerateRandomOccupancyMap(DilationLevel=40, FigNum=fig_num);
 
-sgtitle(titleString, 'Interpreter','none','Fontsize',10);
+sgtitle(figHandle, titleString, 'Interpreter','none','Fontsize',10);
 
-fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, mapSize, occupancyRatio);
+% For automatic testing only: check the results
+fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, [], []);
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),fig_num));
+% Make sure plot opened up: this case's figure has two axes in it
+assert(isequal(numel(findobj(figHandle,'Type','axes')),2));
 
 
 %% Test cases start here. These are very simple, usually trivial
@@ -143,7 +125,7 @@ fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 fig_num = 20001;
 titleString = sprintf('TEST case: occupancyMap using all inputs specified to defaults');
 fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
-figure(fig_num); clf;
+figHandle = figure(fig_num); clf(figHandle);
 
 % Set input arguments
 mapSize = [100 100];
@@ -172,14 +154,14 @@ sgtitle(titleString, 'Interpreter','none','Fontsize',10);
 
 fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, mapSize, occupancyRatio);
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),fig_num));
+% Make sure plot opened up: this case's figure has two axes in it
+assert(isequal(numel(findobj(figHandle,'Type','axes')),2));
 
 %% TEST case: mapSize specified, producing 50x50 map
 fig_num = 20002;
 titleString = sprintf('TEST case: occupancyMap with mapSize specified, mColumns empty so inherets mapSize value producing 50x50 map');
 fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
-figure(fig_num); clf;
+figHandle = figure(fig_num); clf(figHandle);
 
 % Set input arguments
 mapSize = [50 50];
@@ -201,14 +183,14 @@ sgtitle(titleString, 'Interpreter','none','Fontsize',10);
 fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, mapSize, occupancyRatio);
 
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),fig_num));
+% Make sure plot opened up: this case's figure has two axes in it
+assert(isequal(numel(findobj(figHandle,'Type','axes')),2));
 
 %% TEST case: mapSize and mColumns specified differently, producing 50x100 map
 fig_num = 20003;
 titleString = sprintf('TEST case: mapSize and mColumns specified differently, producing 50x100 map');
 fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
-figure(fig_num); clf;
+figHandle = figure(fig_num); clf(figHandle);
 
 % Set input arguments
 mapSize = [50 100];
@@ -229,14 +211,14 @@ sgtitle(titleString, 'Interpreter','none','Fontsize',10);
 
 fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, mapSize, occupancyRatio);
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),fig_num));
+% Make sure plot opened up: this case's figure has two axes in it
+assert(isequal(numel(findobj(figHandle,'Type','axes')),2));
 
 %% TEST case: mapSize not specified, but mColumns specified differently, producing 100x50 map
 fig_num = 20004;
 titleString = sprintf('TEST case: mapSize and mColumns specified differently, producing 100x50 map');
 fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
-figure(fig_num); clf;
+figHandle = figure(fig_num); clf(figHandle);
 
 % Set input arguments
 mapSize = [];
@@ -258,14 +240,14 @@ sgtitle(titleString, 'Interpreter','none','Fontsize',10);
 fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, mapSize, occupancyRatio);
 
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),fig_num));
+% Make sure plot opened up: this case's figure has two axes in it
+assert(isequal(numel(findobj(figHandle,'Type','axes')),2));
 
 %% TEST case: occupancyRatio increased to 0.4
 fig_num = 20005;
 titleString = sprintf('TEST case: occupancyRatio increased to 0.4');
 fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
-figure(fig_num); clf;
+figHandle = figure(fig_num); clf(figHandle);
 
 % Set input arguments
 mapSize = [];
@@ -287,14 +269,14 @@ sgtitle(titleString, 'Interpreter','none','Fontsize',10);
 fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, mapSize, occupancyRatio);
 
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),fig_num));
+% Make sure plot opened up: this case's figure has two axes in it
+assert(isequal(numel(findobj(figHandle,'Type','axes')),2));
 
 %% TEST case: seedMap given as a seed gives repeatedly same map
 fig_num = 20006;
 titleString = sprintf('TEST case: seedMap given as a seed gives repeatedly same map');
 fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
-figure(fig_num); clf;
+figHandle = figure(fig_num); clf(figHandle);
 
 % Set input arguments
 mapSize = [];
@@ -316,14 +298,14 @@ sgtitle(titleString, 'Interpreter','none','Fontsize',10);
 fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, mapSize, occupancyRatio);
 
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),fig_num));
+% Make sure plot opened up: this case's figure has two axes in it
+assert(isequal(numel(findobj(figHandle,'Type','axes')),2));
 
 %% TEST case: seedMap given as a matrix gives repeatedly same map
 fig_num = 20007;
 titleString = sprintf('TEST case: seedMap given as a matrix gives repeatedly same map');
 fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
-figure(fig_num); clf;
+figHandle = figure(fig_num); clf(figHandle);
 
 % Set input arguments
 mapSize = [];
@@ -359,8 +341,8 @@ fcn_INTERNAL_checkData(occupancyMatrix2, randomMatrixDilated, optimizedThreshold
 
 assert(isequal(occupancyMatrix,occupancyMatrix2));
 
-% Make sure plot opened up
-assert(isequal(get(gcf,'Number'),fig_num));
+% Make sure plot opened up: this case's figure has two axes in it
+assert(isequal(numel(findobj(figHandle,'Type','axes')),2));
 
 %% TEST case: a one-column seedMap matrix is refused by the input check
 % The matrix seedMap must have 2 or more columns (MapGen D003). Uses no
@@ -383,6 +365,74 @@ catch
 end
 assert(flagErrorThrown, 'A one-column seedMap should have been refused by the input check.');
 
+%% TEST case: the older form, with names in small letters, gives the same
+fig_num = 20009;
+titleString = sprintf('TEST case: the older form, with names in small letters, gives the same');
+fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
+figHandle = figure(fig_num); clf(figHandle);
+
+[mapA, dilatedA, thresholdA, leftA, rightA] = fcn_MapGen_gridGenerateRandomOccupancyMap( ...
+    MapSize=[30 40], OccupancyRatio=0.3, DilationLevel=3, SeedMap=7, FigNum=fig_num);
+clf(figHandle);
+[mapB, dilatedB, thresholdB, leftB, rightB] = fcn_MapGen_gridGenerateRandomOccupancyMap( ...
+    'mapSize',[30 40], 'occupancyRatio',0.3, 'dilationLevel',3, 'seedMap',7, 'figNum',fig_num);
+assert(isequal({mapA,dilatedA,thresholdA,leftA,rightA},{mapB,dilatedB,thresholdB,leftB,rightB}));
+
+% The same map again from its multipliers and its threshold, in fast mode
+mapC = fcn_MapGen_gridGenerateRandomOccupancyMap(MapSize=[30 40], OccupancyRatio=0.3, DilationLevel=3, SeedMap=7, ...
+    LeftDilationMultiplier=leftA, RightDilationMultiplier=rightA, ThresholdForced=thresholdA, FlagSkipThresholdOptimization=1, FigNum=-1);
+assert(isequal(mapA,mapC));
+
+%% TEST case: a matrix SeedMap gives the size of the map, also with a MapSize
+fig_num = 20010;
+titleString = sprintf('TEST case: a matrix SeedMap gives the size of the map, also with a MapSize');
+fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
+
+rng(1); seedMap = rand(30,50);
+expected = fcn_MapGen_gridGenerateRandomOccupancyMap(SeedMap=seedMap);
+assert(isequal(size(expected),[30 50]));
+
+% Whichever of the two is given last, and in fast mode too
+assert(isequal(expected,fcn_MapGen_gridGenerateRandomOccupancyMap(MapSize=[20 20], SeedMap=seedMap)));
+assert(isequal(expected,fcn_MapGen_gridGenerateRandomOccupancyMap(SeedMap=seedMap, MapSize=[20 20])));
+assert(isequal(expected,fcn_MapGen_gridGenerateRandomOccupancyMap(SeedMap=seedMap, MapSize=[20 20], FigNum=-1)));
+
+%% TEST case: inputs that are not allowed are errors, and open no figure
+fig_num = 20011;
+titleString = sprintf('TEST case: inputs that are not allowed are errors, and open no figure');
+fprintf(1,'Figure %.0f: %s\n',fig_num, titleString);
+figure(fig_num); close(fig_num);
+
+badCalls = {
+    'MapSize',        {20; [20;30]; [0 5]; [1.5 5]; [NaN 5]; [20 30 2]; 'ab'; {20 30}; [true true]};
+    'OccupancyRatio', {0; -1; NaN; [0.1 0.2]; 'a'; {0.2}; true};
+    'DilationLevel',  {0; -1; 1.5; NaN; [1 2]; 'a'; {1}; true};
+    'SeedMap',        {-1; NaN; rand(5,1); rand(1,5); -rand(4); [1 NaN; 1 1]; ['ab';'cd']; {1 2;3 4}; rand(3)>0.5; rand(3,3,2)}};
+for ith_name = 1:size(badCalls,1)
+    thisName = badCalls{ith_name,1};
+    for ith_case = 1:numel(badCalls{ith_name,2})
+        errorID = '';
+        try
+            fcn_MapGen_gridGenerateRandomOccupancyMap(thisName, badCalls{ith_name,2}{ith_case}, 'FigNum', fig_num);
+        catch ME
+            errorID = ME.identifier;
+        end
+        assert(strcmp(errorID,['MapGen:gridGenerateRandomOccupancyMap:bad' thisName]), '%s, case %.0f: error ID "%s"', thisName, ith_case, errorID);
+    end
+end
+
+% A name that does not exist
+flagErrorThrown = false;
+try
+    fcn_MapGen_gridGenerateRandomOccupancyMap(NumberOfRows=20);
+catch
+    flagErrorThrown = true;
+end
+assert(flagErrorThrown);
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==fig_num));
 
 
 %% Fast Mode Tests
@@ -417,11 +467,7 @@ seedMap = 234;
 % Call the function
 [occupancyMatrix, randomMatrixDilated, optimizedThreshold] = ...
     fcn_MapGen_gridGenerateRandomOccupancyMap(...
-    'mapSize', (mapSize), ...
-    'occupancyRatio',(occupancyRatio), ...
-    'dilationLevel',(dilationLevel), ...
-    'seedMap', (seedMap), ...
-    'figNum',([]));
+    MapSize=mapSize, OccupancyRatio=occupancyRatio, DilationLevel=dilationLevel, SeedMap=seedMap, FigNum=[]);
 
 fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, mapSize, occupancyRatio);
 
@@ -444,11 +490,7 @@ seedMap = 234;
 % Call the function
 [occupancyMatrix, randomMatrixDilated, optimizedThreshold] = ...
     fcn_MapGen_gridGenerateRandomOccupancyMap(...
-    'mapSize', (mapSize), ...
-    'occupancyRatio',(occupancyRatio), ...
-    'dilationLevel',(dilationLevel), ...
-    'seedMap', (seedMap), ...
-    'figNum',(-1));
+    MapSize=mapSize, OccupancyRatio=occupancyRatio, DilationLevel=dilationLevel, SeedMap=seedMap, FigNum=-1);
 
 fcn_INTERNAL_checkData(occupancyMatrix, randomMatrixDilated, optimizedThreshold, mapSize, occupancyRatio);
 
@@ -518,7 +560,7 @@ for ith_test = 1:Niterations
         'seedMap', (seedMap),... % [1x1] integer to be a random seed or NxM matrix of random numbers
         'leftDilationMultiplier', (leftDilationMultiplier),... %  [nRows nRows], ...
         'rightDilationMultiplier', (rightDilationMultiplier),... % [mCols mCols], ...
-        'threshold', (threshold), ... % [1x1] scalar
+        'thresholdForced', (threshold), ... % [1x1] scalar
         'flagSkipThresholdOptimization',(flagSkipThresholdOptimization),...% [1x1] scalar
         'figNum',(-1));
 end
@@ -589,7 +631,9 @@ assert(~any(figHandles==fig_num));
 
 %% Fail conditions
 if 1==0
-    %
+
+    %% Fails because the map size is one number
+    fcn_MapGen_gridGenerateRandomOccupancyMap(MapSize=20);
 
 end
 

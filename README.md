@@ -79,7 +79,7 @@ Thus, a challenge when testing navigration algorithms is to generate polytope ma
 
 The most common usage of the maps from this repository is to generate maps for use in testing path planners and path following controllers.  This repository also includes tools for modifying generated maps such as changing obstalce traversal costs, obstacle size, and obstacle size distribution.  Finally, some obstacle field analysis tools are included as well.
 
-Note: MapGen's functions that shrink polytopes equally from each edge (the vertex skeleton method, such as fcn_MapGen_polytopeShrinkEvenly) are an older copy. The maintained version of this code is the [VertexSkeleton library](https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton) (functions fcn_VSkel_*), release VSkel_2026_12_15 or newer.
+Note: MapGen's functions that shrink polytopes equally from each edge (the vertex skeleton method, such as fcn_MapGen_polytopeShrinkEvenly) use the [VertexSkeleton library](https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton) (functions fcn_VSkel_*), release VSkel_2026_12_16b or newer, which is installed with MapGen.
 
 * Inputs:
   * desired number of obstalces
@@ -103,7 +103,7 @@ To get a local copy up and running follow these simple steps.
 
 ### Installation
 
-1. Make sure to run MATLAB 2020b or higher. Why? The "digitspattern" command used in the DebugTools utilities, one that is used for argument checking in many functions, was released late 2020. And this command is used heavily in the Debug routines. If debugging is shut off, then earlier MATLAB versions will likely work, and this has been tested back to 2018 releases.
+1. Make sure to run MATLAB R2021a or higher. Why? The demos and test scripts give options by name, such as `FigNum=3`, and MATLAB reads that way of writing since R2021a.
 
 2. Clone the repo
 
@@ -142,11 +142,13 @@ The following are the top level directories within the repository:
 
 ### Dependencies
 
-* [Errata_Tutorials_DebugTools](https://github.com/ivsg-psu/Errata_Tutorials_DebugTools) - The DebugTools repo is used for the initial automated folder setup, and for input checking and general debugging calls within subfunctions. The repo can be found at: [https://github.com/ivsg-psu/Errata_Tutorials_DebugTools](https://github.com/ivsg-psu/Errata_Tutorials_DebugTools)
+* [Errata_Tutorials_DebugTools](https://github.com/ivsg-psu/Errata_Tutorials_DebugTools) - The DebugTools repo is used for the initial automated folder setup, and by the two scripts that run all tests. The functions themselves do not need it. The repo can be found at: [https://github.com/ivsg-psu/Errata_Tutorials_DebugTools](https://github.com/ivsg-psu/Errata_Tutorials_DebugTools)
 
 * [PathPlanning_PathTools_PathClassLibrary](https://github.com/ivsg-psu/PathPlanning_PathTools_PathClassLibrary) - Path functions, such as fcn_Path_findSensorHitOnWall, used by many MapGen functions.
 
-* [PathPlanning_GeomTools_GeomClassLibrary](https://github.com/ivsg-psu/PathPlanning_GeomTools_GeomClassLibrary) - Geometry functions, such as fcn_geometry_findIntersectionOfSegments.
+* [PathPlanning_GeomTools_GeomClassLibrary](https://github.com/ivsg-psu/PathPlanning_GeomTools_GeomClassLibrary) - Geometry functions. Installed with MapGen, but no MapGen function calls them now.
+
+* [ivsg-psu-PathPlanning_MapTools_VertexSkeleton](https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton) - Shrinks polytopes, for fcn_MapGen_polytopeShrinkEvenly and the functions that use it.
 
 The dependencies are listed in `dependencies.json` at the repo root. DebugTools is always installed first; script_demo_MapGen installs all of them, and their own dependencies, into the Utilities folder (see <a href="#installation">Installation</a>).
 
@@ -268,7 +270,7 @@ There are several functions build to generate polytope fields.
 
 #### fcn_MapGen_generatePolysFromVoronoiAABB
 
-The function  **fcn_MapGen_generatePolysFromVoronoiAABB** calculates a polytope field given a set of seed points by calculating the Voronoi diagram and manually bounding it. This is an older method, and one prone to error as there are known edge cases where this fails. Also, it tends to be a slow process. The method's steps are illustrated by the following figure:
+The function  **fcn_MapGen_generatePolysFromVoronoiAABB** calculates a polytope field given a set of seed points by calculating the Voronoi diagram and manually bounding it. The method's steps are illustrated by the following figure:
 
 <pre align="center">
     <img src=".\Images\MapGenProgression.png " alt="typical progression of map generation" width="960" height="450">
@@ -621,7 +623,7 @@ This code is still in development (alpha testing)
 
 What's new:
 
-* **New names for the five grid map functions**, so that every function of this library starts with fcn_MapGen_. The old names still work: each prints a warning that gives the new name, then calls the new function with the same inputs. To turn the warning off: `warning('off','MapGen:renamedFunction')`.
+* **New names for the five grid map functions**, so that every function of this library starts with fcn_MapGen_. **The old names are gone:** code that calls one stops with an error, and must change to the new name. The inputs and outputs are the same.
 
 | Old name | New name |
 |---|---|
@@ -631,9 +633,36 @@ What's new:
 | fcn_GridMapGen_dilateOccupancyByN | fcn_MapGen_gridDilateOccupancyByN |
 | fcn_GridMapGen_dilateOccupancyStats | fcn_MapGen_gridDilateOccupancyStats |
 
+* **The demo on growing obstacles** (script_demo_MapGen_expandObstacles) shows the vehicle and the obstacle side by side: one shrinks to a point while the other grows by the same distance, half the vehicle's diagonal, which is safe also when the vehicle spins in place.
+
+* **Options by name.** Every function takes its options by name, such as `fcn_MapGen_AABBConvertToWalls(AABB, FigNum=3)`. The older calls, with options by position, still work.
+* **The functions no longer need DebugTools:** they check their inputs with MATLAB's own functions. Two new functions help: fcn_MapGen_checkPolytopes and fcn_MapGen_plotFormatFromText.
+* **Shrinking uses the VertexSkeleton library**, with a choice of method in fcn_MapGen_polytopeShrinkEvenly, fcn_MapGen_polytopesShrinkEvenly and fcn_MapGen_polytopesShrinkToGapSize. `SkeletonMethod='convex'`, the default, gives the same results as before. `SkeletonMethod='nonconvex'` also shrinks obstacles with corners that point inward; one obstacle can then become several, or none, and parent_poly_id tells which obstacle each piece came from.
+* **fcn_MapGen_polytopeShrinkEvenly_FAST** still works, and warns once per MATLAB session to use fcn_VSkel_polytopeShrinkFromEdges_fast instead.
+
 Fixed:
 
 * **script_demo_dilateCompareDilateByNSpeeds**, in GridMapGen, runs again.
+* **fcn_MapGen_polytopesShrinkToRadius** ran forever when minRadius was larger than desiredRadius, and in some other cases. It now ends, with an error if the radius cannot be reached.
+* **fcn_MapGen_statsPolytopes** works for all nine stored test maps, and for polytopes with any number of corners.
+* **fcn_MapGen_statsConvexHullOverlapRatio** plots three or more polytopes, and accepts a single one.
+* **fcn_MapGen_verticesCropToAABB** crops correctly in boxes other than the unit square when the interior point is on or outside the box.
+* **fcn_MapGen_AABBprojectVectorTo** returns the wall number also for snap type 1 with a start point inside the box.
+* **fcn_MapGen_verticesTiling** accepts a single point.
+* **fcn_MapGen_generatePolysFromSeedGeneratorNames** accepts a list of names without boxes and stretches.
+* **fcn_MapGen_gridDilateDerivativeByN** accepts its own multipliers when they are given back to it.
+* **fcn_MapGen_generatePolysFromName** uses its axis limits and axis style, which it ignored before.
+
+What may break:
+
+* The old names of the grid map functions (table above).
+* Wrong inputs give new error identifiers, `MapGen:<function>:bad<Input>`. Some wrong inputs that used to slip through are now refused: 3D arrays, and text or true/false in place of numbers.
+* Calls of fcn_MapGen_generatePolysFromName that gave axis limits or a style now get them in the plot.
+
+Known problems:
+
+* fcn_MapGen_statsPolytopes gives a wrong average_vertex_angle on stored maps 2, 3, 5, 6 and 8.
+* fcn_MapGen_verticesCropToAABB can lose corners in very small boxes, about 0.01 wide or less.
 
 ### MapGenClass_v2026_12_25
 

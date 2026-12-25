@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_statsPolytopes
 % Tests: fcn_MapGen_statsPolytopes
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -16,6 +18,13 @@
 % 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Added TEST cases 20001 to 20003: maps where sample lines miss every
 %   % polytope (B010)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases: the older form, both forms at once, and inputs that
+%   % are not allowed
+% - Added TEST cases 20007 and 20008: every stored map (B029), and debug
+%   % mode (B030)
 
 % TO-DO:
 % 
@@ -48,14 +57,14 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: statistics on Halton set [200 220]');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 polytopes = fcn_INTERNAL_loadExampleData([200 220]);
 
 % Call the function
-polyMapStats = fcn_MapGen_statsPolytopes(polytopes, (figNum));
+polyMapStats = fcn_MapGen_statsPolytopes(polytopes, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polyMapStats));
@@ -67,14 +76,14 @@ assert(isstruct(polyMapStats));
 % Too many
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% DEMO case: statistics on Halton set [200 220] with radial shrinkage
 figNum = 10002;
 titleString = sprintf('DEMO case: statistics on Halton set [200 220] with shrinkage');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 polytopes = fcn_INTERNAL_loadExampleData([200 220]);
 
@@ -91,9 +100,9 @@ for ith_poly = 1:length(polytopes)
 end
 
 % Call the function
-polyMapStats = fcn_MapGen_statsPolytopes(shrunkPolytopes, (figNum));
+polyMapStats = fcn_MapGen_statsPolytopes(shrunkPolytopes, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(polyMapStats));
@@ -105,13 +114,13 @@ assert(isstruct(polyMapStats));
 % Too many
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% DEMO case: statistics on Halton set [200 301] with shrinkage from edge
 figNum = 10003;
 titleString = sprintf('DEMO case: statistics on Halton set [200 220] with shrinkage');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % Commented out b/c Vskel is being deprecated (temporarily)
 if 1==0
@@ -126,9 +135,9 @@ if 1==0
     end
 
     % Call the function
-    polyMapStats = fcn_MapGen_statsPolytopes(shrunkPolytopes, (figNum));
+    polyMapStats = fcn_MapGen_statsPolytopes(shrunkPolytopes, FigNum=figNum);
 
-    sgtitle(titleString, 'Interpreter','none');
+    sgtitle(figHandle, titleString, 'Interpreter','none');
 
     % Check variable types
     assert(isstruct(polyMapStats));
@@ -140,7 +149,7 @@ if 1==0
     % Too many
 
     % Make sure plot opened up
-    assert(isequal(get(gcf,'Number'),figNum));
+    assert(~isempty(findobj(figHandle,'Type','axes')));
 end
 
 %% Test cases start here. These are very simple, usually trivial
@@ -231,6 +240,141 @@ for seed = 1:40
     assert(isequal(polyMapStats.experimental_linear_density,expectedHits));
 end
 
+
+%% TEST case: the older form, with the options by position, gives the same
+figNum = 20004;
+titleString = sprintf('TEST case: the older form, with the options by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.02, -1);
+clear byName byNameFast byPosition byPositionFast
+rng(1); % the same random numbers for each call
+[byName{1:1}] = fcn_MapGen_statsPolytopes(polytopes, FigNum=figNum);
+assert(isgraphics(figHandle));
+rng(1);
+[byPosition{1:1}] = fcn_MapGen_statsPolytopes(polytopes, figNum);
+rng(1);
+[byNameFast{1:1}] = fcn_MapGen_statsPolytopes(polytopes, FigNum=-1);
+rng(1);
+[byPositionFast{1:1}] = fcn_MapGen_statsPolytopes(polytopes, -1);
+assert(isequaln(byPosition,byName));
+assert(isequaln(byNameFast,byName));
+assert(isequaln(byPositionFast,byName));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20005;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.02, -1);
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_statsPolytopes(polytopes, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:statsPolytopes:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20006;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.02, -1);
+badCalls = {
+    {5}, 'badPolytopes'; % not a structure
+    {[]}, 'badPolytopes'; % nothing
+    {rmfield(polytopes,'area')}, 'badPolytopes'; % no areas
+    };
+for ith_case = 1:size(badCalls,1)
+    errorID = '';
+    try
+        fcn_MapGen_statsPolytopes(badCalls{ith_case,1}{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:statsPolytopes:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+
+%% TEST case: every stored map has statistics (B029)
+% Before the fix, maps 2 to 5 stopped (they have polytopes with more than 20
+% vertices), and map 8 (it has no fields radii and mean_radius)
+figNum = 20007;
+titleString = sprintf('TEST case: every stored map has statistics');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+for mapIndex = 1:9
+    polytopes = fcn_MapGen_loadTestMap(mapIndex, [], -1);
+    polyMapStats = fcn_MapGen_statsPolytopes(polytopes, FigNum=-1);
+
+    % The same numbers, worked out from the vertices alone
+    Nvertices = 0;
+    perimeter = 0;
+    lowestY   = zeros(1,numel(polytopes));
+    highestY  = zeros(1,numel(polytopes));
+    for ith_poly = 1:numel(polytopes)
+        sides = diff(polytopes(ith_poly).vertices);
+        Nvertices = Nvertices + size(sides,1);
+        perimeter = perimeter + sum(sqrt(sum(sides.^2,2)));
+        lowestY(ith_poly)  = min(polytopes(ith_poly).vertices(:,2));
+        highestY(ith_poly) = max(polytopes(ith_poly).vertices(:,2));
+    end
+    assert(isequal(polyMapStats.NtotalVertices,Nvertices), 'map %.0f', mapIndex);
+    assert(isequal(polyMapStats.Nangles,Nvertices), 'map %.0f', mapIndex);
+    assert(abs(polyMapStats.total_perimeter-perimeter)<1e-6*perimeter, 'map %.0f', mapIndex);
+
+    % A level line crosses a polytope if it is between its lowest and its
+    % highest vertex
+    yLines = polyMapStats.experimental_linear_density_ySampling;
+    expectedHits = sum(yLines>=lowestY & yLines<=highestY, 2);
+    assert(isequal(polyMapStats.experimental_linear_density,expectedHits), 'map %.0f', mapIndex);
+end
+
+%% TEST case: debug mode runs to its end (B030)
+figNum = 20008;
+titleString = sprintf('TEST case: debug mode runs to its end');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+polytopes = fcn_INTERNAL_loadExampleData([1 5]);
+rng(1);
+normalStats = fcn_MapGen_statsPolytopes(polytopes, FigNum=-1);
+
+% Debug mode is set from outside, and put back also if the call fails
+oldFlags = {getenv('MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS'), getenv('MATLABFLAG_MAPGEN_FLAG_DO_DEBUG')};
+setenv('MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS','1');
+setenv('MATLABFLAG_MAPGEN_FLAG_DO_DEBUG','1');
+debugError = [];
+rng(1);
+try
+    debugStats = fcn_MapGen_statsPolytopes(polytopes, FigNum=figNum);
+catch debugError
+end
+setenv('MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS',oldFlags{1});
+setenv('MATLABFLAG_MAPGEN_FLAG_DO_DEBUG',oldFlags{2});
+if ~isempty(debugError)
+    rethrow(debugError);
+end
+assert(isequaln(debugStats,normalStats));
+
+% Its three debug figures have something in them
+for debugNumber = 999978:999980
+    debugHandle = findall(groot,'Type','figure','Number',debugNumber);
+    assert(isscalar(debugHandle) && ~isempty(findobj(debugHandle,'Type','axes')));
+    close(debugHandle);
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

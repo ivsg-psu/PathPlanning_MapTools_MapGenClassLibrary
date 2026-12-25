@@ -1,5 +1,5 @@
 function [convexHullOverlapRatio, areaOverlap, areaOccupied] = ...
-    fcn_MapGen_statsConvexHullOverlapRatio(polytopes, varargin)
+    fcn_MapGen_statsConvexHullOverlapRatio(polytopes, figNum, options)
 
 % fcn_MapGen_statsConvexHullOverlapRatio
 % calculates the convex hull of every obstacle, then uses this to find the
@@ -9,20 +9,21 @@ function [convexHullOverlapRatio, areaOverlap, areaOccupied] = ...
 % FORMAT:
 %
 %     [convexHullOverlapRatio, areaOverlap, areaOccupied] = ...
-%     fcn_MapGen_statsConvexHullOverlapRatio( polytopes, (figNum))
+%     fcn_MapGen_statsConvexHullOverlapRatio( polytopes, (FigNum=figNum))
+%
+% The older form, with the figure number by position, still works. It is kept
+% for existing code, and will be removed some day.
 %
 % INPUTS:
 %
 %     polytopes: the structure of 'polytopes' type that stores the
 %     polytopes to be expanded. 
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
+%      FigNum: a figure number to plot results. Default is [] (no figure).
+%      If set to -1, skips any input checking or debugging, no figures will
+%      be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -34,7 +35,7 @@ function [convexHullOverlapRatio, areaOverlap, areaOccupied] = ...
 %
 % DEPENDENCIES:
 %
-%     fcn_DebugTools_checkInputsToFunctions
+%     fcn_MapGen_checkPolytopes
 %     MATLAB's polyshape object and union object function (method)
 %
 % EXAMPLES:
@@ -44,6 +45,8 @@ function [convexHullOverlapRatio, areaOverlap, areaOccupied] = ...
 %
 % This function was written 2024_02_23 by Steve Harnett
 % Questions or comments? contact sjharnett@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 %
 % REVISION HISTORY:
@@ -72,6 +75,12 @@ function [convexHullOverlapRatio, areaOverlap, areaOccupied] = ...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Every plotting command names its figure or axes
+% - Plots three or more polytopes, and works for one polytope (B028)
 
 % TO-DO:
 % 
@@ -80,14 +89,29 @@ function [convexHullOverlapRatio, areaOverlap, areaOccupied] = ...
 
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    polytopes
+    figNum = []            % OLD positional 2nd input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:statsConvexHullOverlapRatio:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 2; % The largest Number of argument inputs to the function
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
 flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
+if isequal(figNum,-1)
     flag_do_debug = 0; % % % % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
@@ -128,23 +152,20 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(1,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
-        % Check the polytopes input, make sure it is 'polytopes' type
-        fcn_DebugTools_checkInputsToFunctions(polytopes, 'polytopes');
+        % Check the polytopes input
+        fcn_MapGen_checkPolytopes(polytopes, 'statsConvexHullOverlapRatio');
+
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    figure(figNum);
+    flag_do_plots = 1;
 end
 
 
@@ -185,7 +206,7 @@ end
 
 % Look at overlap by intersecting the convex hulls with each other
 NumOverlaps = ((Npolytopes-1)+1)/2 * (Npolytopes-1);
-overlap_polyshapes(NumOverlaps) = polyshape;
+overlap_polyshapes = repmat(polyshape,1,NumOverlaps); % empty for one polytope
 Noverlaps = 0;
 for ith_polytope = 1:Npolytopes-1
     % if we checked 1,2 we don't need to check 2,1 so ignore j<i
@@ -217,23 +238,27 @@ convexHullOverlapRatio = areaOverlap/areaOccupied;
 if flag_do_plots
 
     % Prep the figure
-    figure(figNum); 
-    hold on; 
-    box on;
+    figHandle = figure(figNum);
+    axesHandle = get(figHandle,'CurrentAxes');
+    if isempty(axesHandle)
+        axesHandle = axes('Parent',figHandle);
+    end
+    hold(axesHandle,'on');
+    box(axesHandle,'on');
  
     % Loop through the polytopes, shading them
     for ith_polytope = 1:Npolytopes
         this_polytope = polytopes(ith_polytope); % look at one polytope
         this_conv_hull_polyshape = conv_hull_polyshapes(ith_polytope);
 
-        h_fill = fill(this_polytope.vertices(:,1)',this_polytope.vertices(:,2),[0 0 1],'FaceAlpha',1);
+        h_fill = fill(axesHandle, this_polytope.vertices(:,1)',this_polytope.vertices(:,2),[0 0 1],'FaceAlpha',1);
         if ith_polytope == 1
             set(h_fill,'DisplayName',sprintf('Obstacles, Area: %.3f',areaOccupied));
         else
             set(h_fill,'HandleVisibility','off');
         end
 
-        h_plot = plot(this_conv_hull_polyshape,'FaceColor','green','FaceAlpha',0.2);
+        h_plot = plot(axesHandle, this_conv_hull_polyshape,'FaceColor','green','FaceAlpha',0.2);
         if ith_polytope == 1
             set(h_plot,'DisplayName','Convex hull of obstacles'); 
         else
@@ -243,7 +268,7 @@ if flag_do_plots
     end
 
     for ith_overlap = 1:length(overlap_polyshapes)
-        h_overlap = plot(overlap_polyshape(ith_overlap),'FaceColor','red');
+        h_overlap = plot(axesHandle, overlap_polyshapes(ith_overlap),'FaceColor','red');
         if 1==ith_overlap
             set(h_overlap,'DisplayName',sprintf('Overlap, Area: %.3f, ratio: %.3f',areaOverlap,convexHullOverlapRatio));
         else
@@ -251,7 +276,7 @@ if flag_do_plots
         end
     end
 
-    legend('Interpreter','none');
+    legend(axesHandle, 'Interpreter','none');
 
 end
 

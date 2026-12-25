@@ -17,10 +17,21 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %
 % 3. Convert the resulting verticies into the standard polytope form.
 %
-% NOTE: this is MapGen's older copy of the polytope-shrinking code. The
-% maintained version is the VertexSkeleton library (functions fcn_VSkel_*),
-% release VSkel_2026_12_15 or newer:
+% NOTE: this function is kept only for existing code, and gives a warning at
+% its first call in a MATLAB session. Use fcn_VSkel_polytopeShrinkFromEdges_fast of the VertexSkeleton
+% library instead:
 % https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton
+% It does the same job, but its outputs differ:
+%   - outputs here:  [shrunkPolytope, newVertices, newProjectionVectors, cutDistance]
+%     outputs there: [shrunk_polytopes, cut_distance, vertexSkeleton]
+%     and a skeleton from here cannot be used there;
+%   - here there is always one polytope. There, a polytope that splits gives
+%     several, and one of which nothing is left gives none (isempty);
+%   - there, inward corners and holes are allowed. Here they are not.
+% To get all the fields of a polytope, use fcn_MapGen_polytopeShrinkEvenly.
+%
+% To turn off the warning:
+%   warning('off','MapGen:polytopeShrinkEvenly_FAST:useVertexSkeleton')
 %
 % FORMAT:
 %
@@ -50,7 +61,7 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %
 %    [precalcVertices, precalcProjectionVectors, precalcCutDistance] :
 %    outputs from the function:
-%    fcn_MapGen_polytopeFindVertexSkeleton(vertices,figNum) 
+%    fcn_VSkel_polytopeFindVertexSkeleton_2DConvex(vertices)
 %    or outputs from previous calls, used to speed up code since this
 %    skeleton calculation is by far the slowest code and only needs to be
 %    calculated once per polytope.
@@ -63,32 +74,25 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %
 % OUTPUTS:
 %
-%     shrunkPolytopeS: a 1-by-n seven field structure of shrunken polytopes,
-%     where n <= number of polytopes with fields:
+%     shrunkPolytope: the shrunken polytope, a structure with, for speed,
+%     only one field:
 %       vertices: a m+1-by-2 matrix of xy points with row1 = rowm+1, where m is
 %         the number of the individual polytope vertices
-%       xv: a 1-by-m vector of vertice x-coordinates
-%       yv: a 1-by-m vector of vertice y-coordinates
-%       distances: a 1-by-m vector of perimeter distances from one point to the
-%         next point, distances(i) = distance from vertices(i) to vertices(i+1)
-%       mean: centroid xy coordinate of the polytope
-%       area: area of the polytope
-%       max_radius: distance from the mean to the farthest vertex
 %
 %    [newVertices, newProjectionVectors, cutDistance] : outputs from
-%    the function: fcn_MapGen_polytopeFindVertexSkeleton(vertices,figNum)
+%    the function: fcn_VSkel_polytopeFindVertexSkeleton_2DConvex(vertices)
 %    or outputs from previous calls, used to speed up code since this
 %    skeleton calculation is by far the slowest part.
 %
 % DEPENDENCIES:
 %
-%     fcn_DebugTools_checkInputsToFunctions
-%     fcn_MapGen_polytopeFindVertexAngles
-%     fcn_MapGen_fillPolytopeFieldsFromVertices
+%     fcn_VSkel_polytopeFindVertexSkeleton_2DConvex (VertexSkeleton library)
+%     fcn_MapGen_checkPolytopes
+%     fcn_MapGen_plotPolytopes
 %
 % % EXAMPLES:
 %
-% For additional examples, see: script_test_fcn_MapGen_polytopeShrinkEvenly
+% For additional examples, see: script_test_fcn_MapGen_polytopeShrinkEvenly_FAST
 %
 % This function was written on 2021_08_02 by S. Brennan
 % Questions or comments? sbrennan@psu.edu
@@ -118,13 +122,32 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %
 % 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Header names VertexSkeleton as the maintained version of this code
-
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Gives a warning to use fcn_VSkel_polytopeShrinkFromEdges_fast instead
+% - The skeleton now comes from the VertexSkeleton library, not from
+%   % MapGen's older copy. The results are the same
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Header: the output has only the vertices field
 
 % TO-DO:
 % 
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - fill in to-do items here.
 
+
+% Warn once in a MATLAB session (until "clear functions"). A warning at every
+% call would make this function about 3 times slower when a skeleton is given,
+% even if the warning is turned off
+persistent flagHasWarned
+if isempty(flagHasWarned)
+    flagHasWarned = true;
+    warning('MapGen:polytopeShrinkEvenly_FAST:useVertexSkeleton', ...
+        ['fcn_MapGen_polytopeShrinkEvenly_FAST is kept only for existing code. ' ...
+        'Use fcn_VSkel_polytopeShrinkFromEdges_fast of the VertexSkeleton library instead. ' ...
+        'Its outputs differ: [shrunk_polytopes, cut_distance, vertexSkeleton], with several polytopes ' ...
+        'if the shape splits, and none if nothing is left. (This warning is given once.)']);
+end
 
 %% Debugging and Input checks
 
@@ -178,12 +201,13 @@ if (0==flag_max_speed)
         narginchk(2,MAX_NARGIN);
 
         % Check the unshrunkPolytope input
-        fcn_DebugTools_checkInputsToFunctions(...
-            unshrunkPolytope, 'polytopes');
+        fcn_MapGen_checkPolytopes(unshrunkPolytope, 'polytopeShrinkEvenly_FAST');
 
-        % Check the edgeCut input
-        fcn_DebugTools_checkInputsToFunctions(...
-            edgeCut, 'positive_1column_of_numbers',1);
+        % Check the edgeCut input: 1 number, zero or more
+        if ~isnumeric(edgeCut) || ~isscalar(edgeCut) || isnan(edgeCut) || edgeCut<0
+            error('MapGen:polytopeShrinkEvenly_FAST:badEdgeCut', ...
+                'edgeCut must be 1 number, zero or more.');
+        end
 
     end
 end
@@ -199,10 +223,6 @@ if  3 < nargin % Only way this happens is if user specifies skeleton
         newVertices = varargin{1};
         newProjectionVectors = varargin{2};
         cutDistance = varargin{3};
-
-        % Check the cutDistance input
-        % fcn_DebugTools_checkInputsToFunctions(...
-        %     newVertices, '1column_of_numbers');
 
         flag_use_user_skeleton = 1;
     end
@@ -238,7 +258,7 @@ vertices = unshrunkPolytope.vertices;
 % Do we need to calculate skeleton values?
 if 0 == flag_use_user_skeleton
     [newVertices, newProjectionVectors, cutDistance] = ...
-        fcn_MapGen_polytopeFindVertexSkeleton(vertices, -1);
+        fcn_VSkel_polytopeFindVertexSkeleton_2DConvex(vertices, -1);
 end
 
 %% STEP 2. Using the cut distance, find the template

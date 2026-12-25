@@ -1,6 +1,7 @@
 % script_test_fcn_MapGen_statsConvexHullOverlapRatio
 % Tests: fcn_MapGen_statsConvexHullOverlapRatio
-
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -16,6 +17,13 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases: the older form, both forms at once, and inputs that
+%   % are not allowed
+% - Added TEST cases 20004 and 20005: three polytopes with a plot (it was
+%   % BUG case 90001), and one polytope (B028)
 
 % TO-DO:
 % 
@@ -48,7 +56,7 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: basic polytope case, convex obstacles');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 polytopes(1).vertices = [0 0; 10 0; 10 1; 0 1; 0 0];
 polytopes(2).vertices = polytopes(1).vertices+[8,0];
@@ -57,9 +65,9 @@ polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes,(is_nonconvex),
 
 % Call the function
 [convexHullOverlapRatio, areaOverlap, areaOccupied] = ...
-    fcn_MapGen_statsConvexHullOverlapRatio( polytopes, (figNum));
+    fcn_MapGen_statsConvexHullOverlapRatio( polytopes, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(convexHullOverlapRatio));
@@ -77,13 +85,13 @@ assert(isequal(2                 ,round(areaOverlap,4)))
 assert(isequal(20                ,round(areaOccupied,4)))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% DEMO case: more complicated demo, non-convex obstacles
 figNum = 10002;
 titleString = sprintf('DEMO case: more complicated demo, non-convex obstacles');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 polytopes(1).vertices = [0 0; 5 0; 7, 0.5; 5 1; 0 1; 0 0];
 polytopes(2).vertices = [6 0; 10 0; 10 1; 6 1; 8 0.5; 6 0];
@@ -92,9 +100,9 @@ polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes,(is_nonconvex),
 
 % Call the function
 [convexHullOverlapRatio, areaOverlap, areaOccupied] = ...
-    fcn_MapGen_statsConvexHullOverlapRatio( polytopes, (figNum));
+    fcn_MapGen_statsConvexHullOverlapRatio( polytopes, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(convexHullOverlapRatio));
@@ -112,7 +120,7 @@ assert(isequal(0.25              ,round(areaOverlap,4)))
 assert(isequal(9                 ,round(areaOccupied,4)))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -132,13 +140,123 @@ assert(isequal(get(gcf,'Number'),figNum));
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
 
+
+%% TEST case: the older form, with the options by position, gives the same
+figNum = 20001;
+titleString = sprintf('TEST case: the older form, with the options by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+clear polytopes
+polytopes(1).vertices = [0 0; 10 0; 10 1; 0 1; 0 0];
+polytopes(2).vertices = polytopes(1).vertices+[8,0];
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1);
+clear byName byNameFast byPosition byPositionFast
+rng(1); % the same random numbers for each call
+[byName{1:3}] = fcn_MapGen_statsConvexHullOverlapRatio(polytopes, FigNum=figNum);
+assert(isgraphics(figHandle));
+rng(1);
+[byPosition{1:3}] = fcn_MapGen_statsConvexHullOverlapRatio(polytopes, figNum);
+rng(1);
+[byNameFast{1:3}] = fcn_MapGen_statsConvexHullOverlapRatio(polytopes, FigNum=-1);
+rng(1);
+[byPositionFast{1:3}] = fcn_MapGen_statsConvexHullOverlapRatio(polytopes, -1);
+assert(isequaln(byPosition,byName));
+assert(isequaln(byNameFast,byName));
+assert(isequaln(byPositionFast,byName));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20002;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+clear polytopes
+polytopes(1).vertices = [0 0; 10 0; 10 1; 0 1; 0 0];
+polytopes(2).vertices = polytopes(1).vertices+[8,0];
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1);
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_statsConvexHullOverlapRatio(polytopes, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:statsConvexHullOverlapRatio:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20003;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+clear polytopes
+polytopes(1).vertices = [0 0; 10 0; 10 1; 0 1; 0 0];
+polytopes(2).vertices = polytopes(1).vertices+[8,0];
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1);
+badCalls = {
+    {5}, 'badPolytopes'; % not a structure
+    {[]}, 'badPolytopes'; % nothing
+    {rmfield(polytopes,'area')}, 'badPolytopes'; % no areas
+    };
+for ith_case = 1:size(badCalls,1)
+    errorID = '';
+    try
+        fcn_MapGen_statsConvexHullOverlapRatio(badCalls{ith_case,1}{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:statsConvexHullOverlapRatio:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+
+%% TEST case: three polytopes are plotted with all their overlaps (B028)
+figNum = 20004;
+titleString = sprintf('TEST case: three polytopes are plotted with all their overlaps');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+% Three bars of 10 x 1, each 8 to the right of the one before: the first
+% overlaps the second by 2 x 1, the second the third too, the first and the
+% third do not touch
+clear polytopes
+for ith_poly = 1:3
+    polytopes(ith_poly).vertices = [0 0; 10 0; 10 1; 0 1; 0 0] + [8 0]*ith_poly;
+end
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1);
+[convexHullOverlapRatio, areaOverlap, areaOccupied] = fcn_MapGen_statsConvexHullOverlapRatio(polytopes, FigNum=figNum);
+assert(abs(areaOverlap-4)<1e-9);
+assert(abs(areaOccupied-30)<1e-9);
+assert(abs(convexHullOverlapRatio-4/30)<1e-9);
+
+% Drawn: 3 hulls and 3 overlaps, and the red ones cover the overlaps
+% (findall, since most of them are kept out of the legend and of findobj)
+drawnShapes = findall(figHandle,'Type','polygon');
+assert(isequal(numel(drawnShapes),6));
+isRed = arrayfun(@(h) isequal(h.FaceColor,[1 0 0]), drawnShapes);
+assert(isequal(sum(isRed),3));
+assert(abs(sum(arrayfun(@(h) area(h.Shape), drawnShapes(isRed)))-4)<1e-9);
+
+%% TEST case: one polytope has no overlap (B028)
+figNum = 20005;
+titleString = sprintf('TEST case: one polytope has no overlap');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+clear polytopes
+polytopes(1).vertices = [0 0; 10 0; 10 1; 0 1; 0 0];
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1);
+for thisFigNum = {figNum, [], -1}
+    [convexHullOverlapRatio, areaOverlap, areaOccupied] = fcn_MapGen_statsConvexHullOverlapRatio(polytopes, FigNum=thisFigNum{1});
+    assert(isequal([convexHullOverlapRatio areaOverlap],[0 0]));
+    assert(abs(areaOccupied-10)<1e-9);
+end
+assert(isscalar(findall(figHandle,'Type','polygon')));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -232,11 +350,10 @@ fprintf(1,'Figure: %.0f: FAST mode comparisons\n',figNum);
 figure(figNum);
 close(figNum);
 
-vertices = [0 0; 1 0; 0.5 1.5; 1 1; 0 1; 0 0];
-verticesIncludingSelfIntersections = fcn_MapGen_polytopeFindSelfIntersections(...
-    vertices, -1);
-
-interiorPoint = [0.5 0.5];
+clear polytopes
+polytopes(1).vertices = [0 0; 10 0; 10 1; 0 1; 0 0];
+polytopes(2).vertices = polytopes(1).vertices+[8,0];
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1);
 
 Niterations = 100;
 
@@ -244,13 +361,7 @@ Niterations = 100;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    [projectedPoints] = ...
-        fcn_MapGen_polytopeProjectVerticesOntoWalls(...,
-        interiorPoint,...
-        verticesIncludingSelfIntersections,...
-        verticesIncludingSelfIntersections(1:end-1,:),...
-        verticesIncludingSelfIntersections(2:end,:),...
-        ([]));
+    ratio = fcn_MapGen_statsConvexHullOverlapRatio(polytopes, FigNum=[]);
 end
 slow_method = toc;
 
@@ -258,13 +369,7 @@ slow_method = toc;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    [projectedPoints] = ...
-        fcn_MapGen_polytopeProjectVerticesOntoWalls(...,
-        interiorPoint,...
-        verticesIncludingSelfIntersections,...
-        verticesIncludingSelfIntersections(1:end-1,:),...
-        verticesIncludingSelfIntersections(2:end,:),...
-        (-1));
+    ratio = fcn_MapGen_statsConvexHullOverlapRatio(polytopes, FigNum=-1);
 end
 fast_method = toc;
 

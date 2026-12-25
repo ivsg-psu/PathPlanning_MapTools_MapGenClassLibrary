@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_AABBisWithin
 % Tests: fcn_MapGen_AABBisWithin
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -12,6 +14,12 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demo shows the new form of the call, with FigNum=
+% - Added TEST cases 20101 to 20103: the older form, both forms at once,
+%   % and inputs that are not allowed
+% - Checks each case's own figure, not the current one
 
 % TO-DO:
 % 
@@ -44,15 +52,15 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: self-intersection');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 AABB = [0 0 1 1];
 testPoints = randn(100,2);
 
 % Call the function
-isInside = fcn_MapGen_AABBisWithin( AABB, testPoints, (figNum));
+isInside = fcn_MapGen_AABBisWithin( AABB, testPoints, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(islogical(isInside));
@@ -66,7 +74,7 @@ assert(size(isInside,2)==1);
 % Cannot check as they are randomly generated
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -92,6 +100,73 @@ fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 % titleString = sprintf('TEST case: simple crossing at origin');
 % fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
 % figure(figNum); clf;
+
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20101;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+% Two points inside, one on the wall, one at a corner, one outside
+AABB = [2 3 5 9];
+testPoints = [3 4; 4.9 8.9; 2 5; 5 9; 0 0];
+expectedInside = logical([1; 1; 0; 0; 0]);
+
+assert(isequal(fcn_MapGen_AABBisWithin(AABB, testPoints, FigNum=figNum),expectedInside));
+assert(isequal(numel(findobj(figHandle,'Type','line')),3));
+clf(figHandle);
+assert(isequal(fcn_MapGen_AABBisWithin(AABB, testPoints, figNum),expectedInside));
+assert(isequal(numel(findobj(figHandle,'Type','line')),3));
+
+assert(isequal(fcn_MapGen_AABBisWithin(AABB, testPoints),expectedInside));
+assert(isequal(fcn_MapGen_AABBisWithin(AABB, testPoints, []),expectedInside));
+assert(isequal(fcn_MapGen_AABBisWithin(AABB, testPoints, -1),expectedInside));
+assert(isequal(fcn_MapGen_AABBisWithin(AABB, testPoints, FigNum=-1),expectedInside));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20102;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+errorID = '';
+try
+    fcn_MapGen_AABBisWithin([0 0 1 1], [0.5 0.5], -1, FigNum=figNum);
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:AABBisWithin:bothForms'));
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: inputs that are not allowed
+figNum = 20103;
+titleString = sprintf('TEST case: inputs that are not allowed');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+goodBox = [0 0 1 1];
+goodPoint = [0.5 0.5];
+badInputs = {
+    [0 0 1],        goodPoint,      'badAABB';       % three numbers
+    [0 0 NaN 1],    goodPoint,      'badAABB';       % a NaN
+    [goodBox; goodBox], goodPoint,  'badAABB';       % two boxes
+    'abcd',         goodPoint,      'badAABB';       % text
+    goodBox,        [1 2 3],        'badTestPoints'; % three columns
+    goodBox,        [0.5; 0.5],     'badTestPoints'; % one column
+    goodBox,        [0.5 NaN],      'badTestPoints'; % a NaN
+    goodBox,        [],             'badTestPoints'; % nothing
+    goodBox,        'ab',           'badTestPoints'};% text
+for ith_case = 1:size(badInputs,1)
+    errorID = '';
+    try
+        fcn_MapGen_AABBisWithin(badInputs{ith_case,1}, badInputs{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:AABBisWithin:' badInputs{ith_case,3}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
 
 
 %% Fast Mode Tests

@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_verticesTiling
 % Tests function: fcn_MapGen_verticesTiling
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -12,6 +14,13 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases 20101 to 20103: the older form, both forms at once,
+%   % and inputs that are not allowed
+% - Checks each case's own figure, not the current one
+% - Added TEST case 20104: a single point (B025)
 
 % TO-DO:
 % 
@@ -44,7 +53,7 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: repeating set of numbers with tileDepth of 1');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 Npoints = 20;
 tileDepth = 1;
@@ -52,9 +61,9 @@ AABB = [0 0 2 2];
 inputPoints = 2*rand(Npoints,2);
 
 % Call the function
-[tiledPoints] = fcn_MapGen_verticesTiling(inputPoints, tileDepth, AABB, (figNum));
+[tiledPoints] = fcn_MapGen_verticesTiling(inputPoints, tileDepth, AABB, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(tiledPoints));
@@ -68,13 +77,13 @@ assert(length(tiledPoints(:,1))==Npoints*Multiplier); % Does it have right numbe
 % (do this later)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
  
 %% DEMO case: points outside AABB - will tile them but they are shifted
 figNum = 10002;
 titleString = sprintf('DEMO case: points outside AABB - will tile them but they are shifted');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 Npoints = 200;
 tileDepth = 1;
@@ -82,9 +91,9 @@ AABB = [0 0 2 2];
 inputPoints = 0.5*randn(Npoints,2)+[7,0] + 1;
 
 % Call the function
-[tiledPoints] = fcn_MapGen_verticesTiling(inputPoints, tileDepth, AABB, (figNum));
+[tiledPoints] = fcn_MapGen_verticesTiling(inputPoints, tileDepth, AABB, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(tiledPoints));
@@ -98,13 +107,13 @@ assert(length(tiledPoints(:,1))==Npoints*Multiplier); % Does it have right numbe
 % (do this later)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% DEMO case: AABB bigger than points pads points
 figNum = 10003;
 titleString = sprintf('DEMO case: AABB bigger than points pads points');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 Npoints = 200;
 tileDepth = 1;
@@ -112,9 +121,9 @@ AABB = [0 0 5 5];
 inputPoints = 0.5*randn(Npoints,2)+1;
 
 % Call the function
-[tiledPoints] = fcn_MapGen_verticesTiling(inputPoints, tileDepth, AABB, (figNum));
+[tiledPoints] = fcn_MapGen_verticesTiling(inputPoints, tileDepth, AABB, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(tiledPoints));
@@ -128,13 +137,13 @@ assert(length(tiledPoints(:,1))==Npoints*Multiplier); % Does it have right numbe
 % (do this later)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% DEMO case: AABB shifted will still tile points
 figNum = 10004;
 titleString = sprintf('DEMO case: AABB shifted will still tile points');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 Npoints = 200;
 tileDepth = 1;
@@ -142,9 +151,9 @@ AABB = [0 0 2 2]- 7;
 inputPoints = 0.5*randn(Npoints,2) + 1;
 
 % Call the function
-[tiledPoints] = fcn_MapGen_verticesTiling(inputPoints, tileDepth, AABB, (figNum));
+[tiledPoints] = fcn_MapGen_verticesTiling(inputPoints, tileDepth, AABB, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(tiledPoints));
@@ -158,13 +167,13 @@ assert(length(tiledPoints(:,1))==Npoints*Multiplier); % Does it have right numbe
 % (do this later)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% DEMO case: repeating set of numbers with tileDepth of 2
 figNum = 10005;
 titleString = sprintf('DEMO case: repeating set of numbers with tileDepth of 1');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 Npoints = 20;
 tileDepth = 2;
@@ -172,9 +181,9 @@ AABB = [0 0 2 2];
 inputPoints = 2*rand(Npoints,2);
 
 % Call the function
-[tiledPoints] = fcn_MapGen_verticesTiling(inputPoints, tileDepth, AABB, (figNum));
+[tiledPoints] = fcn_MapGen_verticesTiling(inputPoints, tileDepth, AABB, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(tiledPoints));
@@ -188,14 +197,14 @@ assert(length(tiledPoints(:,1))==Npoints*Multiplier); % Does it have right numbe
 % (do this later)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% DEMO case: repeating set of numbers with tileDepth of 5
 figNum = 10006;
 titleString = sprintf('DEMO case: repeating set of numbers with tileDepth of 5');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 Npoints = 20;
 tileDepth = 5;
@@ -203,9 +212,9 @@ AABB = [0 0 2 2];
 inputPoints = 2*rand(Npoints,2);
 
 % Call the function
-[tiledPoints] = fcn_MapGen_verticesTiling(inputPoints, tileDepth, AABB, (figNum));
+[tiledPoints] = fcn_MapGen_verticesTiling(inputPoints, tileDepth, AABB, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(tiledPoints));
@@ -219,7 +228,7 @@ assert(length(tiledPoints(:,1))==Npoints*Multiplier); % Does it have right numbe
 % (do this later)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% Test cases start here. These are very simple, usually trivial
@@ -240,13 +249,105 @@ assert(isequal(get(gcf,'Number'),figNum));
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20101;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
 
+% Three points in a box 2 wide and 3 tall. The tiles go up the columns,
+% from the lower left; tile 5 of 9 is the middle one
+inputPoints = [1 1; 0.5 0.25; 2 2.5];
+AABB = [0 0 2 3];
+offsets = [-2 -3; -2 0; -2 3; 0 -3; 0 0; 0 3; 2 -3; 2 0; 2 3];
+expectedPoints = zeros(27,2);
+for ith_tile = 1:9
+    expectedPoints((ith_tile-1)*3+(1:3),:) = inputPoints + offsets(ith_tile,:);
+end
+
+tiledPoints = fcn_MapGen_verticesTiling(inputPoints, 1, AABB, FigNum=figNum);
+assert(isequal(tiledPoints,expectedPoints));
+Nlines = numel(findobj(figHandle,'Type','line'));
+Ntexts = numel(findobj(figHandle,'Type','text'));
+assert(isequal([Nlines Ntexts],[19 9]));
+
+sameCalls = {{figNum}, {}, {[]}, {-1}, {'FigNum',-1}, {'FigNum',[]}};
+for ith_case = 1:numel(sameCalls)
+    assert(isequal(fcn_MapGen_verticesTiling(inputPoints, 1, AABB, sameCalls{ith_case}{:}),expectedPoints), 'case %.0f', ith_case);
+end
+assert(isequal(numel(findobj(figHandle,'Type','line')),Nlines));
+
+% A depth of 0 returns the points as they are
+assert(isequal(fcn_MapGen_verticesTiling(inputPoints, 0, AABB),inputPoints));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20102;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+errorID = '';
+try
+    fcn_MapGen_verticesTiling([1 1; 2 2; 0 1], 1, [0 0 2 3], -1, FigNum=figNum);
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:verticesTiling:bothForms'));
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: inputs that are not allowed
+figNum = 20103;
+titleString = sprintf('TEST case: inputs that are not allowed');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+goodPoints = [1 1; 2 2; 0 1];
+goodBox = [0 0 2 3];
+badInputs = {
+    [1 2 3],      1,      goodBox,     'badInputPoints'; % three columns
+    [1 1; NaN 1], 1,      goodBox,     'badInputPoints'; % a NaN
+    [],           1,      goodBox,     'badInputPoints'; % nothing
+    goodPoints,   -1,     goodBox,     'badTileDepth';   % negative
+    goodPoints,   1.5,    goodBox,     'badTileDepth';   % not a whole number
+    goodPoints,   [1 1],  goodBox,     'badTileDepth';   % two numbers
+    goodPoints,   NaN,    goodBox,     'badTileDepth';   % NaN
+    goodPoints,   1,      [0 0 1],     'badAABB';        % three numbers
+    goodPoints,   1,      [0 0 NaN 1], 'badAABB'};       % a NaN
+for ith_case = 1:size(badInputs,1)
+    errorID = '';
+    try
+        fcn_MapGen_verticesTiling(badInputs{ith_case,1:3});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:verticesTiling:' badInputs{ith_case,4}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+
+%% TEST case: a single point is tiled like several (B025)
+figNum = 20104;
+titleString = sprintf('TEST case: a single point is tiled like several (B025)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+% The box is 2 wide and 1 tall. By hand: the point moves by -2, 0 or 2 in x
+% and by -1, 0 or 1 in y; y changes first, as in the header (S1, S2, ...)
+inputPoint = [1.5 5.25];
+AABB = [1 5 3 6];
+expectedPoints = [
+    -0.5 4.25; -0.5 5.25; -0.5 6.25;
+     1.5 4.25;  1.5 5.25;  1.5 6.25;
+     3.5 4.25;  3.5 5.25;  3.5 6.25];
+tiledPoints = fcn_MapGen_verticesTiling(inputPoint, 1, AABB, FigNum=figNum);
+assert(isequal(size(tiledPoints),[9 2]));
+assert(max(abs(tiledPoints-expectedPoints),[],'all')<1E-12);
+assert(~isempty(findobj(figHandle,'Type','axes')));
+
+% The same in fast mode, and with a depth of 0, which returns the point
+assert(isequal(tiledPoints, fcn_MapGen_verticesTiling(inputPoint, 1, AABB, -1)));
+assert(isequal(fcn_MapGen_verticesTiling(inputPoint, 0, AABB), inputPoint));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

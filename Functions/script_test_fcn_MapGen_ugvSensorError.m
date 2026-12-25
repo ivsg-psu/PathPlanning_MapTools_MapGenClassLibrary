@@ -1,20 +1,21 @@
 % script_test_fcn_MapGen_ugvSensorError.m
 % tests fcn_MapGen_ugvSensorError.m
 %
-% IVSG template: test script v1.1 (2026-12-10)
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - first write of the test script (W006)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases: the older form, both forms at once, and inputs that
+%   % are not allowed
 
 % TO-DO:
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
-% - The function's header says Scanning_Results is an Nx3 matrix and the
-%   % uncertainties are vectors, but the code reads cell arrays
-%   % (Scanning_Results{1} and so on). These tests use cell arrays, as the
-%   % code and the demo script do. The header should be corrected.
 % - The function draws nothing: a figure number only opens an empty
 %   % figure.
 
@@ -50,7 +51,7 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: Error of one lidar return');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % Each input is a cell array (see TO-DO). Units are meters and degrees.
 scanningResults     = {10, 30, 0};          % {R range, beta scan angle, kappa heading}
@@ -63,10 +64,10 @@ laserUncertainty    = {0.02, -0.05};        % {dbeta scan angle, dR range}
 %   positionUncertainty - how well the sensor's position is known
 %   angularUncertainty  - how well the sensor's pointing angles are known
 %   laserUncertainty    - how well the laser's angle and range are known
-%   figNum              - a figure to open (the function draws nothing)
-[DX_err, DY_err, DZ_err] = fcn_MapGen_ugvSensorError(scanningResults, positionUncertainty, angularUncertainty, laserUncertainty, figNum);
+%   FigNum              - a figure to open (the function draws nothing)
+[DX_err, DY_err, DZ_err] = fcn_MapGen_ugvSensorError(scanningResults, positionUncertainty, angularUncertainty, laserUncertainty, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % For automatic testing only: check the results
 % Check variable types
@@ -92,7 +93,7 @@ assert(~isempty(findall(groot,'Type','figure','Number',figNum)));
 figNum = 10002;
 titleString = sprintf('DEMO case: Error over a grid of points in front of the vehicle');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % A grid of points ahead of the vehicle: x from 1 to 200 m, y from -100 to 100 m
 x = linspace(1,200,50);
@@ -107,8 +108,8 @@ kappa = zeros(size(R));       % vehicle heading [deg]
 %   {0.08, 0.08, 0.08}    - sensor position uncertainty {dx0, dy0, dz0} [m]
 %   {0.03, 0.03, 0.4}     - pointing uncertainty {domega, dpsi, dkappa} [deg]
 %   {0.02, -0.05}         - laser uncertainty {dbeta [deg], dR [m]}
-%   figNum                - a figure to open (the function draws nothing)
-[DX_err, DY_err, DZ_err] = fcn_MapGen_ugvSensorError({R, beta, kappa}, {0.08, 0.08, 0.08}, {0.03, 0.03, 0.4}, {0.02, -0.05}, figNum);
+%   FigNum                - a figure to open (the function draws nothing)
+[DX_err, DY_err, DZ_err] = fcn_MapGen_ugvSensorError({R, beta, kappa}, {0.08, 0.08, 0.08}, {0.03, 0.03, 0.4}, {0.02, -0.05}, FigNum=figNum);
 
 % For automatic testing only: make sure the figure opened up
 assert(~isempty(findall(groot,'Type','figure','Number',figNum)));
@@ -121,7 +122,7 @@ xlabel(axesHandle, 'X [m]');
 ylabel(axesHandle, 'Y [m]');
 title(axesHandle, 'Total error (bubble radius) [m]');
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % For automatic testing only: check the results
 % Check variable sizes: one value per grid point
@@ -212,6 +213,69 @@ assert(isequal(size(DZ_err),[3 1]));
 
 % Make sure plot did NOT open up
 assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+
+%% TEST case: the older form, with the options by position, gives the same
+figNum = 20005;
+titleString = sprintf('TEST case: the older form, with the options by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+clear byName byNameFast byPosition byPositionFast
+rng(1); % the same random numbers for each call
+[byName{1:3}] = fcn_MapGen_ugvSensorError({10,30,0}, {0.08,0.08,0.08}, {0.03,0.03,0.04}, {0.02,-0.05}, FigNum=figNum);
+assert(isgraphics(figHandle));
+rng(1);
+[byPosition{1:3}] = fcn_MapGen_ugvSensorError({10,30,0}, {0.08,0.08,0.08}, {0.03,0.03,0.04}, {0.02,-0.05}, figNum);
+rng(1);
+[byNameFast{1:3}] = fcn_MapGen_ugvSensorError({10,30,0}, {0.08,0.08,0.08}, {0.03,0.03,0.04}, {0.02,-0.05}, FigNum=-1);
+rng(1);
+[byPositionFast{1:3}] = fcn_MapGen_ugvSensorError({10,30,0}, {0.08,0.08,0.08}, {0.03,0.03,0.04}, {0.02,-0.05}, -1);
+assert(isequaln(byPosition,byName));
+assert(isequaln(byNameFast,byName));
+assert(isequaln(byPositionFast,byName));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20006;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_ugvSensorError({10,30,0}, {0.08,0.08,0.08}, {0.03,0.03,0.04}, {0.02,-0.05}, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:ugvSensorError:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20007;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+badCalls = {
+    {[10 30 0], {0.08,0.08,0.08}, {0.03,0.03,0.04}, {0.02,-0.05}}, 'badScanningResults'; % a matrix
+    {{10,30}, {0.08,0.08,0.08}, {0.03,0.03,0.04}, {0.02,-0.05}}, 'badScanningResults'; % no heading
+    {{10,30,0}, 0.08, {0.03,0.03,0.04}, {0.02,-0.05}}, 'badPositionUncertainty'; % a number
+    {{10,30,0}, {0.08,0.08,0.08}, {0.03,0.03}, {0.02,-0.05}}, 'badAngularUncertainty'; % no yaw
+    {{10,30,0}, {0.08,0.08,0.08}, {0.03,0.03,0.04}, {0.02}}, 'badLaserUncertainty'; % no range
+    };
+for ith_case = 1:size(badCalls,1)
+    errorID = '';
+    try
+        fcn_MapGen_ugvSensorError(badCalls{ith_case,1}{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:ugvSensorError:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
 
 
 %% Fast Mode Tests

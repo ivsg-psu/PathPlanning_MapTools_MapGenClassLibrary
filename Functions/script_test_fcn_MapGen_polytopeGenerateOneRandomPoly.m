@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_polytopeGenerateOneRandomPoly
 % Tests: fcn_MapGen_polytopeGenerateOneRandomPoly
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -12,6 +14,11 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Calls use the new form, with FigNum=
+% - Added TEST cases 20001 to 20002: the older form, both forms at once
+%   % Checks each case's own figure, not gcf
 
 % TO-DO:
 % 
@@ -44,12 +51,13 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: basic demo');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
-% Call the function
-onePolytope = fcn_MapGen_polytopeGenerateOneRandomPoly((figNum));
+% The call, exactly as you would type it:
+%   FigNum - the figure to plot into (omit it for no plot)
+onePolytope = fcn_MapGen_polytopeGenerateOneRandomPoly(FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isstruct(onePolytope));
@@ -73,7 +81,7 @@ assert(isequal(1,length(onePolytope)));
 % (can't - randomly generated!)
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes'))); % in this case's own figure, not gcf
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -101,6 +109,59 @@ fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
 % figure(figNum); clf;
 
 
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20001;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+% (this function has no required inputs)
+byName = cell(1,1);     % all outputs
+byPosition = cell(1,1);
+
+% The same random numbers for each call, for functions that use them
+rng(1);
+[byName{:}] = fcn_MapGen_polytopeGenerateOneRandomPoly(FigNum=figNum);
+NobjectsByName = numel(findobj(figHandle));
+
+clf(figHandle);
+rng(1);
+[byPosition{:}] = fcn_MapGen_polytopeGenerateOneRandomPoly(figNum);
+assert(isequaln(byPosition,byName));
+assert(isequal(numel(findobj(figHandle)),NobjectsByName));
+assert(~isempty(findobj(figHandle,'Type','axes'))); % in this case's own figure, not gcf
+
+% The same without a figure, and in fast mode
+for thisFigNum = {[],-1}
+    rng(1);
+    [byName{:}] = fcn_MapGen_polytopeGenerateOneRandomPoly(FigNum=thisFigNum{1});
+    rng(1);
+    [byPosition{:}] = fcn_MapGen_polytopeGenerateOneRandomPoly(thisFigNum{1});
+    assert(isequaln(byPosition,byName));
+end
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20002;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+% (this function has no required inputs)
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopeGenerateOneRandomPoly(bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopeGenerateOneRandomPoly:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
@@ -125,7 +186,7 @@ fprintf(1,'Figure: %.0f: FAST mode, empty figNum\n',figNum);
 figure(figNum); close(figNum);
 
 % Call the function
-onePolytope = fcn_MapGen_polytopeGenerateOneRandomPoly(([]));
+onePolytope = fcn_MapGen_polytopeGenerateOneRandomPoly(FigNum=[]);
 
 % Check variable types
 assert(isstruct(onePolytope));
@@ -159,7 +220,7 @@ fprintf(1,'Figure: %.0f: FAST mode, figNum=-1\n',figNum);
 figure(figNum); close(figNum);
 
 % Call the function
-onePolytope = fcn_MapGen_polytopeGenerateOneRandomPoly((-1));
+onePolytope = fcn_MapGen_polytopeGenerateOneRandomPoly(FigNum=-1);
 
 % Check variable types
 assert(isstruct(onePolytope));
@@ -199,7 +260,7 @@ Niterations = 20;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    onePolytope = fcn_MapGen_polytopeGenerateOneRandomPoly(([]));
+    onePolytope = fcn_MapGen_polytopeGenerateOneRandomPoly(FigNum=[]);
 end
 slow_method = toc;
 
@@ -207,7 +268,7 @@ slow_method = toc;
 tic;
 for ith_test = 1:Niterations
     % Call the function
-    onePolytope = fcn_MapGen_polytopeGenerateOneRandomPoly((-1));
+    onePolytope = fcn_MapGen_polytopeGenerateOneRandomPoly(FigNum=-1);
 end
 fast_method = toc;
 

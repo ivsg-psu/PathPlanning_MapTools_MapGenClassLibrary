@@ -1,4 +1,4 @@
-function [filled_polytopes] = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, varargin)
+function filled_polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, isNonconvex, figNum, options)
 % fcn_MapGen_polytopesFillFieldsFromVertices
 % Given a polytoope structure array where the vertices field is filled,
 % calculates the values for all the other fields. If the polytope is filled
@@ -7,10 +7,13 @@ function [filled_polytopes] = fcn_MapGen_polytopesFillFieldsFromVertices(polytop
 %
 % FORMAT:
 %
-%    [filled_polytopes] = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes,
-%    (is_nonconvex),...
-%    (figNum),...
-%    ('CostSeed', costSeed))
+%    filled_polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, ...
+%        (IsNonconvex=isNonconvex), (CostSeed=costSeed), (FigNum=figNum))
+%
+%    The older form, by position, still works. It is kept for existing
+%    code, and will be removed some day:
+%    filled_polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, ...
+%        (isNonconvex), (figNum), ('CostSeed', costSeed))
 %
 % INPUTS:
 %
@@ -18,43 +21,47 @@ function [filled_polytopes] = fcn_MapGen_polytopesFillFieldsFromVertices(polytop
 %     type that stores the polytopes to be filled. See
 %     fcn_MapGen_polytopeFillEmptyPoly for structure details.
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     is_nonconvex - boolean flag indicating if there are or are not non-convex polytopes
+%     IsNonconvex: 1 if some of the polytopes may have an inward corner, 0
+%     if none has. Default is 0: an inward corner is then an error.
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
+%     CostSeed: the cost of each polytope is a random number from 0 to 1, so
+%     by default two equal calls give different costs. If CostSeed is given
+%     (a whole number, 0 or larger), the costs are made from this seed: the
+%     same seed gives the same costs every time. MATLAB's own random numbers
+%     (see "help rng") are then neither used nor changed. Default is [], for
+%     costs that are random as usual.
 %
-%      'CostSeed', costSeed: a name and value, given after all the other
-%      inputs. The cost of each polytope is a random number from 0 to 1, so
-%      by default two equal calls give different costs. If costSeed is
-%      given (a whole number, 0 or larger), the costs are made from this
-%      seed: the same seed gives the same costs every time. MATLAB's own
-%      random numbers (see "help rng") are then neither used nor changed.
-%      If empty, the costs are random as usual.
+%     FigNum: a figure number to plot results. Default is [] (no figure). If
+%     set to -1, skips any input checking or debugging, no figures will be
+%     generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
 %     filled_polytopes: the polytopes array with all fields completed. The
-%     cost field is random: see 'CostSeed' above.
+%     cost field is random: see CostSeed above.
 %
 % DEPENDENCIES:
 %
+%     fcn_MapGen_polytopeFindVertexAngles
 %     fcn_MapGen_polytopeCentroidAndArea
-%     fcn_DebugTools_checkInputsToFunctions
+%     fcn_MapGen_plotPolytopes
 %
 % EXAMPLES:
+%
+%     % Fill in all the fields of a triangle
+%     triangle.vertices = [0 0; 4 2; 2 4; 0 0];
+%     triangle = fcn_MapGen_polytopesFillFieldsFromVertices(triangle);
 %
 % See the script: script_test_fcn_MapGen_polytopesFillFieldsFromVertices
 % for a full test suite.
 %
 % This function was written on 2021_07_02 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
-
 %
+% IVSG template: function v1.2 (2026-12-16)
+
 % REVISION HISTORY:
 % 
 % As: fcn_MapGen_fillPolytopeFieldsFromVertices
@@ -93,6 +100,12 @@ function [filled_polytopes] = fcn_MapGen_polytopesFillFieldsFromVertices(polytop
 % - For corners listed clockwise, all fields now agree with the corrected
 %   % order. Before, xv, yv, distances, mean and the radii came from the old
 %   % order, and mean and the radii were wrong (B016)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - All options can be given by name, such as FigNum=3; the older form, by
+%   % position, still works
+% - Input errors have identifiers. DebugTools is not used
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
 
 % TO-DO:
 % 
@@ -101,25 +114,39 @@ function [filled_polytopes] = fcn_MapGen_polytopesFillFieldsFromVertices(polytop
 %     % codes in Bounded_AStar to break
 
 
-%% Debugging and Input checks
-
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 3; % The largest Number of argument inputs to the function, not counting 'CostSeed' and its value
-
-% Take the 'CostSeed' name and its value off the end of the inputs, if they
-% are there. What is left are the older inputs, in their usual order.
-costSeed = [];
-Ninputs = nargin;
-if Ninputs>=3 && (ischar(varargin{end-1}) || isstring(varargin{end-1})) && strcmpi(varargin{end-1},'CostSeed')
-    costSeed = varargin{end};
-    varargin = varargin(1:end-2);
-    Ninputs = Ninputs - 2;
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    polytopes
+    isNonconvex = []          % OLD positional 2nd input, kept for existing callers
+    figNum = []               % OLD positional 3rd input
+    options.IsNonconvex = []  % 1 if some polytopes may have an inward corner; [] for 0
+    options.CostSeed = []     % Seed for the random costs; [] for costs that differ each time
+    options.FigNum = []       % Figure to plot in; [] for none, -1 for fast mode
 end
 
-flag_max_speed = 0;
-if (Ninputs==MAX_NARGIN && isequal(varargin{end},-1))
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant. An empty one counts as not given.
+if isempty(isNonconvex)
+    isNonconvex = options.IsNonconvex;
+elseif ~isempty(options.IsNonconvex)
+    error('MapGen:polytopesFillFieldsFromVertices:bothForms', ...
+        'IsNonconvex was given twice, by position and as IsNonconvex=... Give it once, as IsNonconvex=...');
+end
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:polytopesFillFieldsFromVertices:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+costSeed = options.CostSeed;
+
+%% Debugging and Input checks
+
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
     flag_do_debug = 0; % % % % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
@@ -160,19 +187,24 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        if Ninputs>MAX_NARGIN
-            error('Too many inputs: expected at most polytopes, is_nonconvex and figNum, then optionally ''CostSeed'' and its value.');
-        end
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
-        % Check the polytopes input, make sure it has vertices
+        % Check the polytopes input, make sure it has vertices. The other
+        % fields are not needed: this function fills them in
         if ~isfield(polytopes,'vertices')
-            error('Field of vertices was not found');
+            error('MapGen:polytopesFillFieldsFromVertices:badPolytopes', ...
+                'polytopes must be a structure array with the field vertices. Field of vertices was not found');
         end
 
-        % Check the costSeed input, if given
+        % Check the CostSeed input, if given: one whole number, 0 or
+        % larger, as large as MATLAB's random number seeds can be
         if ~isempty(costSeed)
-            validateattributes(costSeed,{'numeric'},{'scalar','integer','nonnegative','<',2^32},mfilename,'costSeed');
+            if ~isnumeric(costSeed) || ~isscalar(costSeed) || ~isreal(costSeed) || ~isfinite(costSeed) ...
+                    || costSeed<0 || costSeed>=2^32 || round(costSeed)~=costSeed
+                error('MapGen:polytopesFillFieldsFromVertices:badCostSeed', ...
+                    'CostSeed must be one whole number, 0 or larger, and less than 2^32.');
+            end
         end
 
     end
@@ -180,22 +212,14 @@ end
 
 % Does user specify if not convex?
 is_nonconvex = 0;
-if Ninputs >= 2
-    temp = varargin{1};
-    if ~isempty(temp) % Make sure the user is not giving empty input
-        is_nonconvex = temp;
-    end
+if ~isempty(isNonconvex)
+    is_nonconvex = isNonconvex;
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == Ninputs)
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 %% Start of main code
@@ -302,27 +326,23 @@ end
 %                           |___/
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-
-
 if flag_do_plots
-    figure(figNum);
-    hold on
+    figHandle = figure(figNum);
 
     % plot the polytopes
-    % fcn_MapGen_OLD_plotPolytopes(filled_polytopes,figNum,'b',2);
     plotFormat.LineWidth = 2;
     plotFormat.MarkerSize = 10;
     plotFormat.LineStyle = '-';
     plotFormat.Color = [0 0 1];
     fillFormat = [];
-    h_plot = fcn_MapGen_plotPolytopes(filled_polytopes, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
+    fcn_MapGen_plotPolytopes(filled_polytopes, (plotFormat),(fillFormat),(figNum));
 
-    % plot the means in black
-    temp = zeros(length(filled_polytopes),2);
+    % plot the means in black, in the same axes (plotPolytopes holds them)
+    polytopeMeans = zeros(length(filled_polytopes),2);
     for ith_poly = 1:length(filled_polytopes)
-        temp(ith_poly,:) = filled_polytopes(ith_poly).mean;
+        polytopeMeans(ith_poly,:) = filled_polytopes(ith_poly).mean;
     end
-    plot(temp(:,1),temp(:,2),'ko','Markersize',3,'DisplayName','mean');
+    plot(figHandle.CurrentAxes,polytopeMeans(:,1),polytopeMeans(:,2),'ko','Markersize',3,'DisplayName','mean');
 
 end % Ends the flag_do_plot if statement
 

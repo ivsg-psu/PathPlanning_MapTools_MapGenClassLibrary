@@ -1,10 +1,13 @@
-function trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, boundingBox, varargin)
+function trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, boundingBox, figNum, options)
 % fcn_MapGen_polytopesDeleteByAABB removes polytopes that extend
 % beyond the boundaries specified
 %
 % FORMAT:
 %
-% trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB( polytopes, boundingBox, (figNum))
+% trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB( polytopes, boundingBox, (FigNum=figNum))
+%
+% The older form, with the figure number by position, (figNum), still
+% works. It is kept for existing code, and will be removed some day.
 %
 % INPUTS:
 %
@@ -15,11 +18,11 @@ function trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, bounding
 %     boundaries. Polytopes outside, on, or crossing any boundary are
 %     deleted.
 %
-%    (OPTIONAL INPUTS)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     figNum: a figure number to plot results. If set to -1, skips any
-%     input checking or debugging, no figures will be generated, and sets
-%     up code to maximize speed.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -36,6 +39,8 @@ function trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, bounding
 %
 % DEPENDENCIES:
 %
+%     fcn_MapGen_checkPolytopes
+%     fcn_MapGen_polytopeFillEmptyPoly
 %     fcn_MapGen_plotPolytopes
 %
 % EXAMPLES:
@@ -45,8 +50,9 @@ function trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, bounding
 % This function was written on 2019_06_13 by Seth Tau
 % Questions or comments? sat5340@psu.edu
 %
+% IVSG template: function v1.2 (2026-12-16)
 
-% REVISIONS
+% REVISION HISTORY:
 % 
 % 2021-06-06 by Sean Brennan, sbrennan@psu.edu
 % - rewrote function from fc_polytope_editing_remove_edge_polytopes
@@ -73,6 +79,12 @@ function trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, bounding
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs without DebugTools: with MATLAB's own functions, and
+%   % fcn_MapGen_checkPolytopes
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
 
 % TO-DO:
 % 
@@ -80,20 +92,36 @@ function trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, bounding
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    polytopes
+    boundingBox
+    figNum = []            % OLD positional last input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:polytopesDeleteByAABB:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 3; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -128,29 +156,28 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(2,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
         % Check the polytopes input
-        fcn_DebugTools_checkInputsToFunctions(polytopes, 'polytopes');
+        fcn_MapGen_checkPolytopes(polytopes, 'polytopesDeleteByAABB');
 
-        % Check the boundingBox input, is it 1x4?
-        fcn_DebugTools_checkInputsToFunctions(boundingBox, '4column_of_numbers',1);
+        % Check the boundingBox input: 1 row of 4 numbers
+        if ~isnumeric(boundingBox) || ~isequal(size(boundingBox),[1 4]) || any(isnan(boundingBox))
+            error('MapGen:polytopesDeleteByAABB:badBoundingBox', ...
+                'boundingBox must be 1 row of 4 numbers, [xmin ymin xmax ymax], with no NaN.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
+%% Start of main code
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %   __  __       _
 %  |  \/  |     (_)
@@ -203,8 +230,12 @@ trimmedPolytopes = trimmedPolytopes(1:keep); % Save only the ones that were fill
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if flag_do_plots
-    figure(figNum);
-    hold on
+    figHandle = figure(figNum);
+    axesHandle = figHandle.CurrentAxes; % uses the axes already there, if any
+    if isempty(axesHandle)
+        axesHandle = axes('Parent',figHandle);
+    end
+    hold(axesHandle,'on');
 
     % Plot the input polytopes in red
     % fcn_MapGen_OLD_plotPolytopes(polytopes,figNum,'r',2,[xlow xhigh ylow yhigh]);
@@ -223,7 +254,7 @@ if flag_do_plots
         boundingBox(1,3) boundingBox(1,4);
         boundingBox(1,1) boundingBox(1,4);
         boundingBox(1,1) boundingBox(1,2)];
-    plot(boxVertices(:,1),boxVertices(:,2),'k-','LineWidth',3,'DisplayName','boundingBox');
+    plot(axesHandle,boxVertices(:,1),boxVertices(:,2),'k-','LineWidth',3,'DisplayName','boundingBox');
     
     % plot the tiled_polytopes in blue
     % fcn_MapGen_OLD_plotPolytopes(trimmedPolytopes,figNum,'b',2,[xlow xhigh ylow yhigh]);
@@ -235,7 +266,7 @@ if flag_do_plots
     h_plot = fcn_MapGen_plotPolytopes(trimmedPolytopes, (plotFormat), (fillFormat), (figNum)); 
     set(h_plot,'DisplayName','trimmedPolytopes');
 
-    legend('Interpreter','none','Location','best');
+    legend(axesHandle,'Interpreter','none','Location','best');
 
 end
 

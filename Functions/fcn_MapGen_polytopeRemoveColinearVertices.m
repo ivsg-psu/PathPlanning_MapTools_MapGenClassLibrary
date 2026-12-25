@@ -1,24 +1,25 @@
-function cleanedVertices = fcn_MapGen_polytopeRemoveColinearVertices(inputVertices, varargin)
-
+function cleanedVertices = fcn_MapGen_polytopeRemoveColinearVertices(inputVertices, figNum, options)
+% fcn_MapGen_polytopeRemoveColinearVertices
 % Given a set of vertices that may have multiple points in a line on the
 % same edge, this function returns an equivalent polytope with no repeats
 % on any edge.
 %
 % FORMAT:
 % 
-%     cleanedVertices = fcn_MapGen_polytopeRemoveColinearVertices(inputVertices, (figNum))
+%     cleanedVertices = fcn_MapGen_polytopeRemoveColinearVertices(inputVertices, (FigNum=figNum))
+%
+%     The older form, with figNum as the last input by position, still works.
+%     It is kept for existing code, and will be removed some day.
 %
 % INPUTS:
 %
 %     inputVertices: an Nx2 matrix of [x y] vertices
 %
-%     (OPTIONAL INPUTS)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     figNum: a figure number to plot results. If set to -1, skips any
-%     input checking or debugging, no figures will be generated, and sets
-%     up code to maximize speed. As well, if given, this forces the
-%     variable types to be displayed as output and as well makes the input
-%     check process verbose.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -27,7 +28,7 @@ function cleanedVertices = fcn_MapGen_polytopeRemoveColinearVertices(inputVertic
 %   
 % DEPENDENCIES:
 % 
-%     fcn_DebugTools_checkInputsToFunctions
+%     (none outside base MATLAB)
 % 
 % EXAMPLES:
 %      
@@ -37,6 +38,7 @@ function cleanedVertices = fcn_MapGen_polytopeRemoveColinearVertices(inputVertic
 % This function was written on 2021_08_02 by S. Brennan
 % Questions or comments? sbrennan@psu.edu 
 %
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 % 
@@ -55,6 +57,12 @@ function cleanedVertices = fcn_MapGen_polytopeRemoveColinearVertices(inputVertic
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The figure number can be given by name, FigNum=3; the older form still
+%   % works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Plots by handle; layout follows the IVSG function template v1.2
 
 % TO-DO:
 % 
@@ -62,21 +70,35 @@ function cleanedVertices = fcn_MapGen_polytopeRemoveColinearVertices(inputVertic
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    inputVertices
+    figNum = []            % OLD positional 2nd input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:polytopeRemoveColinearVertices:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 2; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -111,24 +133,22 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(1,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
-        % Check the vertices input, 2 columns
-        fcn_DebugTools_checkInputsToFunctions(inputVertices, '2column_of_numbers');
+        % Check the inputVertices input: at least 1 row and 2 columns of numbers, [x y]
+        if ~isnumeric(inputVertices) || ~ismatrix(inputVertices) || isempty(inputVertices) || size(inputVertices,2)~=2 || any(isnan(inputVertices),'all')
+            error('MapGen:polytopeRemoveColinearVertices:badInputVertices', ...
+                'inputVertices must have at least 1 row and 2 columns of numbers, [x y], with no NaN.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -189,18 +209,21 @@ cleanedVertices = uniqueVertices(keepIndices,:);
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if flag_do_plots
-    figure(figNum);
-
-    hold on
-    axis equal
+    figHandle = figure(figNum);
+    axesHandle = get(figHandle,'CurrentAxes');
+    if isempty(axesHandle)
+        axesHandle = axes('Parent',figHandle);
+    end
+    hold(axesHandle,'on');
+    axis(axesHandle,'equal');
     
     % Plot the input vertices
-    plot(inputVertices(:,1),inputVertices(:,2),'r.-','MarkerSize',20,'DisplayName','inputVerticies');
+    plot(axesHandle,inputVertices(:,1),inputVertices(:,2),'r.-','MarkerSize',20,'DisplayName','inputVerticies');
     
     % Plot the cropped_vertices
-    plot(cleanedVertices(:,1),cleanedVertices(:,2),'ko','MarkerSize',10,'DisplayName','cleanedVertices');
+    plot(axesHandle,cleanedVertices(:,1),cleanedVertices(:,2),'ko','MarkerSize',10,'DisplayName','cleanedVertices');
 
-    legend('Interpreter','none','Location','best');
+    legend(axesHandle,'Interpreter','none','Location','best');
 
 end
 

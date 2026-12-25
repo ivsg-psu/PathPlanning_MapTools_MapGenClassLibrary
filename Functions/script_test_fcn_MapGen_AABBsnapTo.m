@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_AABBsnapTo
 % Tests: fcn_MapGen_AABBsnapTo
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 % 
@@ -15,6 +17,13 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demo shows the new form of the call, with SnapType= and FigNum=
+% - Added TEST cases 20101 to 20103: the older form, both forms at once,
+%   % and inputs that are not allowed
+% - Checks each case's own figure, not the current one
+% - One of two cases with figure number 30006 is now 30009
 
 % TO-DO:
 % 
@@ -46,16 +55,16 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: self-intersection');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.3 0.2];
 snapType = 0;
 
 % Call the function
-[snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
+[snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, SnapType=snapType, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -70,7 +79,7 @@ assert(isequal([0.1667         0],round(snapPoint,4)))
 assert(isequal(1,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% Test cases start here. These are very simple, usually trivial
@@ -111,7 +120,7 @@ fprintf(1,'Figure: 2XXXXXX: TEST mode cases with Snap Type 0\n');
 figNum = 20001;
 titleString = sprintf('TEST case: inside, close to bottom');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.3 0.2];
@@ -120,7 +129,7 @@ snapType = 0;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -135,14 +144,14 @@ assert(isequal([0.1667         0],round(snapPoint,4)))
 assert(isequal(1,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% TEST case: inside, close to right
 figNum = 20002;
 titleString = sprintf('TEST case: inside, close to right');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.8 0.4];
@@ -151,7 +160,7 @@ snapType = 0;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -166,13 +175,13 @@ assert(isequal([1.0000    0.3333],round(snapPoint,4)))
 assert(isequal(2,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: inside, close to top
 figNum = 20003;
 titleString = sprintf('TEST case: inside, close to top');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.6 0.9];
@@ -181,7 +190,7 @@ snapType = 0;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -196,13 +205,13 @@ assert(isequal([0.6250    1.0000],round(snapPoint,4)))
 assert(isequal(3,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: inside, close to left
 figNum = 20004;
 titleString = sprintf('TEST case: inside, close to left');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.2 0.7];
@@ -211,7 +220,7 @@ snapType = 0;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -226,13 +235,13 @@ assert(isequal([0    0.8333],round(snapPoint,4)))
 assert(isequal(4,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: outside, close to bottom
 figNum = 20005;
 titleString = sprintf('TEST case: outside, close to bottom');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.3 -0.2];
@@ -241,7 +250,7 @@ snapType = 0;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -256,7 +265,7 @@ assert(isequal([0.3000   -0.2000],round(snapPoint,4)))
 assert(isequal(1,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% check snap type 1
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -279,7 +288,7 @@ fprintf(1,'Figure: 3XXXXXX: TEST mode cases with Snap Type 1\n');
 figNum = 30001;
 titleString = sprintf('TEST case: Snap type 1, inside, close to bottom');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.3 0.2];
@@ -288,7 +297,7 @@ snapType = 1;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -303,13 +312,13 @@ assert(isequal([0.3         0],round(snapPoint,4)))
 assert(isequal(1,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Snap type 1, inside, close to right
 figNum = 30002;
 titleString = sprintf('TEST case: Snap type 1, inside, close to right');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.8 0.4];
@@ -318,7 +327,7 @@ snapType = 1;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -333,13 +342,13 @@ assert(isequal([1.0000    0.4],round(snapPoint,4)))
 assert(isequal(2,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Snap type 1, inside, close to top
 figNum = 30003;
 titleString = sprintf('TEST case: Snap type 1, inside, close to top');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.6 0.9];
@@ -348,7 +357,7 @@ snapType = 1;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -363,14 +372,14 @@ assert(isequal([0.6    1.0000],round(snapPoint,4)))
 assert(isequal(3,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
 %% TEST case: Snap type 1, inside, close to left
 figNum = 30004;
 titleString = sprintf('TEST case: Snap type 1, inside, close to left');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.2 0.7];
@@ -379,7 +388,7 @@ snapType = 1;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -394,13 +403,13 @@ assert(isequal([0    0.7],round(snapPoint,4)))
 assert(isequal(4,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Snap type 1, inside, close to bottom
 figNum = 30005;
 titleString = sprintf('TEST case: Snap type 1, inside, close to bottom');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.3 -0.2];
@@ -409,7 +418,7 @@ snapType = 1;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -424,13 +433,13 @@ assert(isequal([0.3000   -0.2000],round(snapPoint,4)))
 assert(isequal(1,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Snap type 1, outside, close to right
 figNum = 30006;
 titleString = sprintf('TEST case: Snap type 1, outside, close to right');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [1.2 0.4];
@@ -439,7 +448,7 @@ snapType = 1;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -454,13 +463,13 @@ assert(isequal([1.2000    0.4000],round(snapPoint,4)))
 assert(isequal(2,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Snap type 1, outside, close to top
-figNum = 30006;
+figNum = 30009;
 titleString = sprintf('TEST case: Snap type 1, outside, close to top');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.6 1.1];
@@ -469,7 +478,7 @@ snapType = 1;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -484,13 +493,13 @@ assert(isequal([0.6000    1.1000],round(snapPoint,4)))
 assert(isequal(3,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Snap type 1, outside, close to top
 figNum = 30007;
 titleString = sprintf('TEST case: Snap type 1, outside, close to top');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.6 1.1];
@@ -499,7 +508,7 @@ snapType = 1;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -514,13 +523,13 @@ assert(isequal([0.6000    1.1000],round(snapPoint,4)))
 assert(isequal(3,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% TEST case: Snap type 1, outside, close to left
 figNum = 30008;
 titleString = sprintf('TEST case: Snap type 1, outside, close to left');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [-0.2 0.7];
@@ -529,7 +538,7 @@ snapType = 1;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -544,7 +553,7 @@ assert(isequal([-0.2000    0.7000],round(snapPoint,4)))
 assert(isequal(4,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% check snap type 2
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -567,7 +576,7 @@ fprintf(1,'Figure: 4XXXXXX: TEST mode cases with Snap Type 2\n');
 figNum = 40001;
 titleString = sprintf('TEST case: Snap type 2, user-defined vector');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 axisAlignedBoundingBox = [0 0 1 1];
 testPoint = [0.2 0.7; 0.2 0.9];
@@ -576,7 +585,7 @@ snapType = 2;
 % Call the function
 [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, testPoint, (snapType), (figNum) );
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % Check variable types
 assert(isnumeric(snapPoint));
@@ -591,8 +600,80 @@ assert(isequal([0.2000    1.0000],round(snapPoint,4)))
 assert(isequal(3,wallNumber))
 
 % Make sure plot opened up
-assert(isequal(get(gcf,'Number'),figNum));
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
+
+%% TEST case: the older form, with the options by position, gives the same
+figNum = 20101;
+titleString = sprintf('TEST case: the older form, with the options by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+AABB = [0 0 4 2];
+testPoint = [3.5 1.2]; % the middle is [2 1], so the direction is [1.5 0.2]
+expected0 = [4 1+0.2*2/1.5]; % the ray reaches x = 4
+expected1 = [4 1.2];         % the closest wall, straight to the right
+
+[snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(AABB, testPoint, SnapType=1, FigNum=figNum);
+assert(isequal(snapPoint,expected1) && isequal(wallNumber,2));
+assert(isequal(numel(findobj(figHandle,'Type','line')),4));
+clf(figHandle);
+[snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(AABB, testPoint, 1, figNum);
+assert(isequal(snapPoint,expected1) && isequal(wallNumber,2));
+assert(isequal(numel(findobj(figHandle,'Type','line')),4));
+
+% Options left out, or given as empty
+sameCalls = {{}, {[]}, {[],[]}, {0}, {0,-1}, {'SnapType',0}, {'FigNum',-1}, {[],'FigNum',-1}, {0,'FigNum',[]}};
+for ith_case = 1:numel(sameCalls)
+    [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(AABB, testPoint, sameCalls{ith_case}{:});
+    assert(max(abs(snapPoint-expected0))<1E-12 && isequal(wallNumber,2), 'case %.0f', ith_case);
+end
+
+%% TEST case: an option given both ways is an error
+figNum = 20102;
+titleString = sprintf('TEST case: an option given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+bothWays = {{1,'SnapType',1}, {[],-1,'FigNum',figNum}};
+for ith_case = 1:numel(bothWays)
+    errorID = '';
+    try
+        fcn_MapGen_AABBsnapTo([0 0 1 1], [0.3 0.2], bothWays{ith_case}{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:AABBsnapTo:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
+
+%% TEST case: inputs that are not allowed
+figNum = 20103;
+titleString = sprintf('TEST case: inputs that are not allowed');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+goodBox = [0 0 1 1];
+goodPoint = [0.3 0.2];
+badInputs = {
+    [0 0 1],     goodPoint,         'badAxisAlignedBoundingBox'; % three numbers
+    [0 0 NaN 1], goodPoint,         'badAxisAlignedBoundingBox'; % a NaN
+    goodBox,     [1 2 3],           'badTestPoint';              % three columns
+    goodBox,     [0 0; 1 1; 2 2],   'badTestPoint';              % three rows
+    goodBox,     [NaN 0],           'badTestPoint';              % a NaN
+    goodBox,     [],                'badTestPoint';              % nothing
+    goodBox,     'ab',              'badTestPoint'};             % text
+for ith_case = 1:size(badInputs,1)
+    errorID = '';
+    try
+        fcn_MapGen_AABBsnapTo(badInputs{ith_case,1}, badInputs{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:AABBsnapTo:' badInputs{ith_case,3}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
 
 
 %% Fast Mode Tests

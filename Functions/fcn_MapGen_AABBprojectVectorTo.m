@@ -1,57 +1,50 @@
-function [ ...
-    snapPoint,...
-    wallNumber...
-    ] = ...
-    fcn_MapGen_AABBprojectVectorTo( ...
-    axisAlignedBoundingBox, ...
-    projectionVector, ...
-    varargin...
-    )
+function [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo( ...
+    axisAlignedBoundingBox, projectionVector, snapType, figNum, options)
 % fcn_MapGen_AABBprojectVectorTo
 % Given an axis-aligned bounding box (AABB), and a test point, returns a
 % snap point representing the contact point on the closest wall to the
-% test point.
-%
-%
+% test point. A test point outside the box is returned as it is.
 %
 % FORMAT:
 %
-%    [ ...
-%    snapPoint ...
-%    ] = ...
+%    [snapPoint, wallNumber] = ...
 %    fcn_MapGen_AABBprojectVectorTo( ...
 %    axisAlignedBoundingBox, ...
 %    projectionVector, ...
-%    (figNum) ...
+%    (SnapType=snapType), ...
+%    (FigNum=figNum) ...
 %    )
+%
+%    The older form, with (snapType), (figNum) by position, still works. It
+%    is kept for existing code, and will be removed some day.
 %
 % INPUTS:
 %
 %     axisAlignedBoundingBox: the axis-aligned bounding box, in format
 %     [xmin ymin xmax ymax]
 %
-%     test_point: the test point, in format [x y]
+%     projectionVector: the test point, in format [x y]
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     snap_type: 1 - snap to closest wall, 0 (default) snap to projection
+%     SnapType: 1 - snap to closest wall, 0 (default) snap to projection
 %     from middle of AABB.
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
-%
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
 %     snapPoint: the resulting snap point, in format [x y]
 %
+%     wallNumber: the wall in that direction, seen from the middle of the
+%     AABB: 1 is the bottom, 2 the right, 3 the top, 4 the left. For
+%     a point inside the box, this is the wall that the snap point is on.
 %
 % DEPENDENCIES:
 %
-%     (none)
+%     (none outside base MATLAB)
 %
 %
 % EXAMPLES:
@@ -61,6 +54,8 @@ function [ ...
 %
 % This function was written on 2021_07_02 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 
 % REVISION HISTORY:
@@ -84,30 +79,63 @@ function [ ...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, SnapType=1 and FigNum=3; the older form
+%   % still works
+% - Checks its inputs with MATLAB's own functions, so no library is needed
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
+% - Header describes both outputs, and the inputs by their real names
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Fills in wallNumber for a point inside the box with SnapType=1; asking
+%   % for it was an error (B024)
 
 
 % TO-DO:
 % 
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
-% - need to add a test script for this specific function.
 % - perhaps deprecate this function to fcn_MapGen_AABBsnapTo
 % - need to deprecate internal function call
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    axisAlignedBoundingBox
+    projectionVector
+    snapType = []          % OLD positional 3rd input, kept for existing callers
+    figNum = []            % OLD positional 4th input, kept for existing callers
+    options.SnapType = []  % 0 (default) from the middle of the box, 1 to the closest wall
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(snapType)
+    snapType = options.SnapType;
+elseif ~isempty(options.SnapType)
+    error('MapGen:AABBprojectVectorTo:bothForms', ...
+        'The snap type was given twice, by position and as SnapType=... Give it once, as SnapType=...');
+end
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:AABBprojectVectorTo:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 4; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -142,36 +170,34 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(2,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
         % Check the axisAlignedBoundingBox input, make sure is 1x4
-        fcn_DebugTools_checkInputsToFunctions(axisAlignedBoundingBox, '4column_of_numbers',1);
+        if ~isnumeric(axisAlignedBoundingBox) || ~isequal(size(axisAlignedBoundingBox),[1 4]) || any(isnan(axisAlignedBoundingBox))
+            error('MapGen:AABBprojectVectorTo:badAxisAlignedBoundingBox', ...
+                'axisAlignedBoundingBox must be 1 row of 4 numbers, [xmin ymin xmax ymax], with no NaN.');
+        end
 
-        % Check the test_point input, make sure it is Nx2
-        fcn_DebugTools_checkInputsToFunctions(projectionVector, '2column_of_numbers',1);
+        % Check the projectionVector input, make sure it is 1x2
+        if ~isnumeric(projectionVector) || ~isequal(size(projectionVector),[1 2]) || any(isnan(projectionVector))
+            error('MapGen:AABBprojectVectorTo:badProjectionVector', ...
+                'projectionVector must be 1 row of 2 numbers, [x y], with no NaN.');
+        end
 
     end
 end
 
-% Does user want to specify flag_snap_type?
-flag_snap_type = 0;
-if  3<= nargin
-    temp = varargin{1};
-    if ~isempty(temp)
-        flag_snap_type = temp;
-    end
+% Does user want to specify the snap type?
+flag_snap_type = 0; % Default is to project from the middle of the AABB
+if ~isempty(snapType)
+    flag_snap_type = snapType;
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 %% Start of main code
@@ -197,13 +223,13 @@ vector = projectionVector - center;
 angle = atan2(vector(2),vector(1));
 
 % Is the point within the AABB?
-if fcn_MapGen_AABBisWithin(axisAlignedBoundingBox,projectionVector)
+if fcn_INTERNAL_AABBisWithin(axisAlignedBoundingBox,projectionVector)
     
     % Snap via projection, or nearest wall?
     if flag_snap_type==0
         % Use projection
         [~,snapPoint,wallNumber] = ...
-            INTERNAL_fcn_geometry_findIntersectionOfSegments(...
+            fcn_INTERNAL_findIntersectionOfSegments(...
             walls(1:end-1,:),...
             walls(2:end,:),...
             center,...
@@ -215,17 +241,21 @@ if fcn_MapGen_AABBisWithin(axisAlignedBoundingBox,projectionVector)
         snapPoint = projectionVector;
         if angle>=-pi/4 && angle<pi/4  % This is the x-max wall
             snapPoint(1,1) = axisAlignedBoundingBox(1,3);
+            wallNumber = 2;
         elseif angle>=pi/4 && angle<pi*3/4 % This is the y-max wall
             snapPoint(1,2) = axisAlignedBoundingBox(1,4);
+            wallNumber = 3;
         elseif angle>=-3*pi/4 && angle<(-pi/4) % This is the y-min wall
             snapPoint(1,2) = axisAlignedBoundingBox(1,2);
+            wallNumber = 1;
         else % This is the x-min wall
             snapPoint(1,1) = axisAlignedBoundingBox(1,1);
+            wallNumber = 4;
         end
     end
 else % Point is outside the box - no need to snap
     [~,~,wallNumber] = ...
-        INTERNAL_fcn_geometry_findIntersectionOfSegments(...
+        fcn_INTERNAL_findIntersectionOfSegments(...
         walls(1:end-1,:),...
         walls(2:end,:),...
         center,...
@@ -248,24 +278,24 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if flag_do_plots
-    figure(figNum);
-    clf;
-    hold on;
-    axis equal
-    grid on;
-    
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes('Parent',figHandle);
+    hold(axesHandle,'on');
+    axis(axesHandle,'equal');
+    grid(axesHandle,'on');
+
     % Plot the bounding box
-    box_outline = [axisAlignedBoundingBox(1,1) axisAlignedBoundingBox(1,2); axisAlignedBoundingBox(1,3) axisAlignedBoundingBox(1,2); axisAlignedBoundingBox(1,3) axisAlignedBoundingBox(1,4); axisAlignedBoundingBox(1,1) axisAlignedBoundingBox(1,4); axisAlignedBoundingBox(1,1) axisAlignedBoundingBox(1,2)];
-    plot(box_outline(:,1),box_outline(:,2),'-');
-    
+    plot(axesHandle,walls(:,1),walls(:,2),'-');
+
     % Plot the test point
-    plot(projectionVector(:,1),projectionVector(:,2),'o');
-    
+    plot(axesHandle,projectionVector(:,1),projectionVector(:,2),'o');
+
     % Plot the snap point
-    plot(snapPoint(:,1),snapPoint(:,2),'x');
-    
-    % Plot the snap point
-    plot([projectionVector(:,1) snapPoint(1,1)],[projectionVector(:,2) snapPoint(:,2)],'-');
+    plot(axesHandle,snapPoint(:,1),snapPoint(:,2),'x');
+
+    % Plot the line from the test point to the snap point
+    plot(axesHandle,[projectionVector(:,1) snapPoint(1,1)],[projectionVector(:,2) snapPoint(:,2)],'-');
     %
     
 end % Ends the flag_do_plot if statement
@@ -290,7 +320,8 @@ end % Ends the function
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
 
-function isInside = fcn_MapGen_AABBisWithin(box,test_point)
+%% fcn_INTERNAL_AABBisWithin
+function isInside = fcn_INTERNAL_AABBisWithin(box,test_point)
 % Checks if the point is within the AABB?
 % % See: https://developer.mozilla.org/en-US/docs/Games/Techniques/3D_collision_detection
 % % for details on axis-aligned bounding boxes (AABB)
@@ -299,18 +330,17 @@ isInside = (test_point(1,1)>box(1,1))  && ...
         (test_point(1,2)>box(1,2))  && ...
         (test_point(1,1)<box(1,3))  && ...
         (test_point(1,2)<box(1,4));
-end
+end % Ends fcn_INTERNAL_AABBisWithin
 
-
-
+%% fcn_INTERNAL_findIntersectionOfSegments
 function [distance,location,wall_that_was_hit] = ...
-    INTERNAL_fcn_geometry_findIntersectionOfSegments(...
+    fcn_INTERNAL_findIntersectionOfSegments(...
     wall_start,...
     wall_end,...
     sensor_vector_start,...
     sensor_vector_end,...
     varargin)
-% fcn_geometry_findIntersectionOfSegments calculates hits between a sensor
+% fcn_INTERNAL_findIntersectionOfSegments calculates hits between a sensor
 % projection and a set of walls, both specified by start and end points,
 % returning the distance, and location of the hit, and the wall number of
 % each hit.
@@ -318,7 +348,7 @@ function [distance,location,wall_that_was_hit] = ...
 % FORMAT:
 %
 %      [distance,location,wall_that_was_hit] = ...
-%         fcn_geometry_findIntersectionOfSegments(...
+%         fcn_INTERNAL_findIntersectionOfSegments(...
 %         wall_start,...
 %         wall_end,...
 %         sensor_vector_start,...
@@ -370,11 +400,6 @@ function [distance,location,wall_that_was_hit] = ...
 %      wall_that_was_hit: the segment number of the wall that was hit (1 is
 %      the first segment, 2 is the second, etc)
 %
-% EXAMPLES:
-%
-%       See the script: script_test_fcn_geometry_findIntersectionOfSegments.m
-%       for a full test suite.
-%
 % Adopted from https://stackoverflow.com/questions/563198/how-do-you-detect-where-two-line-segments-intersect
 % This function was written on 2021_06_05 by S. Brennan
 % Questions or comments? sbrennan@psu.edu
@@ -383,6 +408,9 @@ function [distance,location,wall_that_was_hit] = ...
 %      
 % 2021_06_05
 %      - wrote the code, templated from fcn_geometry_findIntersectionOfSegments
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+%      - renamed from INTERNAL_fcn_geometry_findIntersectionOfSegments
+%      - its input checks (switched off below) use MATLAB's own functions
 
 
 
@@ -417,19 +445,19 @@ if flag_check_inputs == 1
         error('Incorrect number of input arguments.')
     end
     
-    % Check wall_start input
-    fcn_geometry_checkInputsToFunctions(wall_start, '2column_of_numbers');
-    
+    % Check wall_start input: any number of rows, 2 columns
+    validateattributes(wall_start,{'numeric'},{'2d','ncols',2,'nonnan'},mfilename,'wall_start');
+
     Nwalls = length(wall_start(:,1));
-    
-    % Check wall_end input
-    fcn_geometry_checkInputsToFunctions(wall_end, '2column_of_numbers',Nwalls);
-    
-    % Check sensor_vector_start input
-    fcn_geometry_checkInputsToFunctions(sensor_vector_start, '2column_of_numbers',1);
-    
-    % Check sensor_vector_end input
-    fcn_geometry_checkInputsToFunctions(sensor_vector_end, '2column_of_numbers',1);
+
+    % Check wall_end input: as many rows as wall_start, 2 columns
+    validateattributes(wall_end,{'numeric'},{'size',[Nwalls 2],'nonnan'},mfilename,'wall_end');
+
+    % Check sensor_vector_start input: 1 row, 2 columns
+    validateattributes(sensor_vector_start,{'numeric'},{'size',[1 2],'nonnan'},mfilename,'sensor_vector_start');
+
+    % Check sensor_vector_end input: 1 row, 2 columns
+    validateattributes(sensor_vector_end,{'numeric'},{'size',[1 2],'nonnan'},mfilename,'sensor_vector_end');
 end
 
 % Does user wish to specify search type?
@@ -471,10 +499,10 @@ r = wall_end - wall_start;
 s = sensor_vector_end - sensor_vector_start;
 
 % Define useful intermediate terms
-r_cross_s = INTERNAL_crossProduct(r,s);
+r_cross_s = fcn_INTERNAL_crossProduct(r,s);
 q_minus_p =  q - p;
-q_minus_p_cross_s = INTERNAL_crossProduct(q_minus_p,s);
-q_minus_p_cross_r = INTERNAL_crossProduct(q_minus_p,r);
+q_minus_p_cross_s = fcn_INTERNAL_crossProduct(q_minus_p,s);
+q_minus_p_cross_r = fcn_INTERNAL_crossProduct(q_minus_p,r);
 
 % Are any of these parallel?
 parallel_non_intersecting_indices = find((0==r_cross_s).*(0~=q_minus_p_cross_r));
@@ -668,12 +696,11 @@ end
 if flag_do_debug
     fprintf(1,'ENDING function: %s, in file: %s\n\n',st(1).name,st(1).file);
 end
-end
+end % Ends fcn_INTERNAL_findIntersectionOfSegments
 
-
-
-%% Calculate cross products
-function result = INTERNAL_crossProduct(v,w)
+%% fcn_INTERNAL_crossProduct
+function result = fcn_INTERNAL_crossProduct(v,w)
+% Calculates cross products
 result = v(:,1).*w(:,2)-v(:,2).*w(:,1);
-end
+end % Ends fcn_INTERNAL_crossProduct
 

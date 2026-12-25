@@ -1,8 +1,5 @@
-function [ snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo( ...
-    axisAlignedBoundingBox, ...
-    testPoint, ...
-    varargin...
-    )
+function [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo( ...
+    axisAlignedBoundingBox, testPoint, snapType, figNum, options)
 % fcn_MapGen_AABBsnapTo
 % Given an axis-aligned bounding box (AABB), and a test point, returns a
 % snap point representing the contact point on the closest wall to the
@@ -10,16 +7,16 @@ function [ snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo( ...
 %
 % FORMAT:
 %
-%    [ ...
-%    snapPoint,...
-%    wallNumber,...
-%    ] = ...
+%    [snapPoint, wallNumber] = ...
 %    fcn_MapGen_AABBsnapTo( ...
 %    axisAlignedBoundingBox, ...
 %    testPoint, ...
-%    (snapType),...
-%    (figNum) ...
+%    (SnapType=snapType), ...
+%    (FigNum=figNum) ...
 %    )
+%
+%    The older form, with (snapType), (figNum) by position, still works. It
+%    is kept for existing code, and will be removed some day.
 %
 % INPUTS:
 %
@@ -28,30 +25,28 @@ function [ snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo( ...
 %
 %     testPoint: the test point, in format [x y]
 %
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     snapType: 
+%     SnapType:
 %         0 - (default) snap to projection from middle of AABB wall
-%         1 - snap to closest wall, 
-%         2 - project the vector to closest wall. 
+%         1 - snap to closest wall,
+%         2 - project the vector to closest wall.
 %             for option 2: testPoint must have 2 rows representing
 %             [start; end] of vector
 %
-%     (optional inputs)
-%
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
 %     snapPoint: the resulting snap point, in format [x y]
 %
+%     wallNumber: the wall that was hit: 1 is the bottom, 2 the right, 3
+%     the top, 4 the left
+%
 % DEPENDENCIES:
 %
-%     fcn_DebugTools_checkInputsToFunctions
 %     fcn_MapGen_AABBisWithin
 %     fcn_Path_findSensorHitOnWall
 %
@@ -62,6 +57,8 @@ function [ snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo( ...
 %
 % This function was written on 2021_07_02 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 
 % REVISION HISTORY:
@@ -100,6 +97,12 @@ function [ snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo( ...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, SnapType=1 and FigNum=3; the older form
+%   % still works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
 
 % TO-DO:
 % 
@@ -107,21 +110,44 @@ function [ snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo( ...
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    axisAlignedBoundingBox
+    testPoint
+    snapType = []          % OLD positional 3rd input, kept for existing callers
+    figNum = []            % OLD positional 4th input, kept for existing callers
+    options.SnapType = []  % 0 (default), 1 or 2, see the header
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(snapType)
+    snapType = options.SnapType;
+elseif ~isempty(options.SnapType)
+    error('MapGen:AABBsnapTo:bothForms', ...
+        'The snap type was given twice, by position and as SnapType=... Give it once, as SnapType=...');
+end
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:AABBsnapTo:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 4; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -156,44 +182,41 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(2,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
         % Check the axisAlignedBoundingBox input, make sure it 1x4
-        fcn_DebugTools_checkInputsToFunctions(axisAlignedBoundingBox, '4column_of_numbers',1);
-
-        % Check the testPoint input, make sure it is Nx2
-        fcn_DebugTools_checkInputsToFunctions(testPoint, '2column_of_numbers');
+        if ~isnumeric(axisAlignedBoundingBox) || ~isequal(size(axisAlignedBoundingBox),[1 4]) || any(isnan(axisAlignedBoundingBox))
+            error('MapGen:AABBsnapTo:badAxisAlignedBoundingBox', ...
+                'axisAlignedBoundingBox must be 1 row of 4 numbers, [xmin ymin xmax ymax], with no NaN.');
+        end
 
         % Check the testPoint input, make sure it is either 1x2 or 2x2
-        fcn_DebugTools_checkInputsToFunctions(testPoint, '2column_of_numbers',[2 1]);
+        if ~isnumeric(testPoint) || ~(isequal(size(testPoint),[1 2]) || isequal(size(testPoint),[2 2])) || any(isnan(testPoint),'all')
+            error('MapGen:AABBsnapTo:badTestPoint', ...
+                'testPoint must be 1 or 2 rows of 2 numbers, [x y], with no NaN.');
+        end
 
     end
 end
 
 % Does user want to specify flag_snapType?
 flag_snapType = 0;  % Set default
-if  3<= nargin
-    temp = varargin{1};
-    if ~isempty(temp)
-        flag_snapType = temp;
-        if 2 == flag_snapType && (1 == flag_check_inputs)
-            % Check the flag_snapType input, make sure it is '1column_of_numbers' type
-            % with 2 rows
-            fcn_DebugTools_checkInputsToFunctions(flag_snapType, '1column_of_numbers',1);
+if ~isempty(snapType)
+    flag_snapType = snapType;
+    if 2 == flag_snapType && (1 == flag_check_inputs)
+        % Check the snapType input, make sure it is one number
+        if ~isnumeric(flag_snapType) || ~isscalar(flag_snapType)
+            error('MapGen:AABBsnapTo:badSnapType', ...
+                'SnapType must be one number: 0, 1 or 2.');
         end
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 %% Start of main code
@@ -312,24 +335,24 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if flag_do_plots
-    figure(figNum);
-    clf;
-    hold on;
-    axis equal
-    grid on;
-    
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes('Parent',figHandle);
+    hold(axesHandle,'on');
+    axis(axesHandle,'equal');
+    grid(axesHandle,'on');
+
     % Plot the bounding box
-    box_outline = [axisAlignedBoundingBox(1,1) axisAlignedBoundingBox(1,2); axisAlignedBoundingBox(1,3) axisAlignedBoundingBox(1,2); axisAlignedBoundingBox(1,3) axisAlignedBoundingBox(1,4); axisAlignedBoundingBox(1,1) axisAlignedBoundingBox(1,4); axisAlignedBoundingBox(1,1) axisAlignedBoundingBox(1,2)];
-    plot(box_outline(:,1),box_outline(:,2),'-');
-    
+    plot(axesHandle,walls(:,1),walls(:,2),'-');
+
     % Plot the test point(s)
-    plot(testPoint(:,1),testPoint(:,2),'o-');
-    
+    plot(axesHandle,testPoint(:,1),testPoint(:,2),'o-');
+
     % Plot the snap point
-    plot(snapPoint(:,1),snapPoint(:,2),'x');
-    
+    plot(axesHandle,snapPoint(:,1),snapPoint(:,2),'x');
+
     % Plot the snap point to test point line
-    plot([testPoint(1,1) snapPoint(1,1)],[testPoint(1,2) snapPoint(:,2)],'-');
+    plot(axesHandle,[testPoint(1,1) snapPoint(1,1)],[testPoint(1,2) snapPoint(:,2)],'-');
     %
     
 end % Ends the flag_do_plot if statement

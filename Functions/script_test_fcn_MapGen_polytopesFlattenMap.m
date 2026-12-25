@@ -1,7 +1,7 @@
 % script_test_fcn_MapGen_polytopesFlattenMap.m
 % tests fcn_MapGen_polytopesFlattenMap.m
 %
-% IVSG template: test script v1.1 (2026-12-10)
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -11,6 +11,11 @@
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - B006 fixed: BUG cases 90001 to 90005 are now DEMO case 10002, TEST
 %   % cases 20003 to 20006 and FAST cases 80001 and 80002
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases: the older form, both forms at once
+% - Checks each case's own figure, not the current one
 
 % TO-DO:
 %
@@ -48,7 +53,7 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: Polytopes that do not overlap come back unchanged');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % Two unit squares, 2 apart, so they do not overlap or touch
 polytopes = fcn_MapGen_polytopeFillEmptyPoly(-1);
@@ -58,11 +63,11 @@ polytopes(2).vertices = [3 0; 4 0; 4 1; 3 1; 3 0];
 polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
 
 % The call, exactly as you would type it:
-%   polytopes - the polytope field, made above
-%   figNum    - the figure to plot into (omit it for no plot)
-flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, figNum);
+%   polytopes - the map, whose polytopes may overlap
+%   FigNum    - the figure to plot into (omit it for no plot)
+flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % For automatic testing only: check the results
 % Check variable types
@@ -86,7 +91,7 @@ assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','l
 figNum = 10002;
 titleString = sprintf('DEMO case: Two overlapping squares become triangles that do not overlap');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % Two unit squares that share a quarter of their area, one costing 0.2 to
 % drive through and the other 0.5
@@ -99,11 +104,11 @@ polytopes(1).cost = 0.2;
 polytopes(2).cost = 0.5;
 
 % The call, exactly as you would type it:
-%   polytopes - the polytope field, made above
-%   figNum    - the figure to plot into (omit it for no plot)
-flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, figNum);
+%   polytopes - the map, whose polytopes may overlap
+%   FigNum    - the figure to plot into (omit it for no plot)
+flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, FigNum=figNum);
 
-sgtitle(titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
 % For automatic testing only: check the results
 % The areas: each square is 1, and they share 0.25
@@ -139,7 +144,7 @@ fprintf(1,'Figure: 2XXXXXX: TEST cases\n');
 figNum = 20001;
 titleString = sprintf('TEST case: Three separate squares keep their areas and costs');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 polytopes = fcn_INTERNAL_makeSquares([0 0; 3 0; 0 3], [1 2 0.5]);
 flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, figNum);
@@ -155,7 +160,7 @@ assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','l
 figNum = 20002;
 titleString = sprintf('TEST case: A single polytope comes back unchanged');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 polytopes = fcn_INTERNAL_makeSquares([5 5], 2);
 flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, figNum);
@@ -217,7 +222,7 @@ assert(isequal({flattened_polytopes.vertices}, {polytopes.vertices}));
 figNum = 20006;
 titleString = sprintf('TEST case: Loaded maps with other fields (23 and 12 polytopes)');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 loadedMap = load('overlapped_real_world_polys.mat','polytopes'); % in testFixtures
 flattened_polytopes = fcn_MapGen_polytopesFlattenMap(loadedMap.polytopes, figNum);
@@ -230,6 +235,64 @@ flattened_polytopes = fcn_MapGen_polytopesFlattenMap(loadedMap.polytopes(1:2), -
 assert(length(flattened_polytopes)==12);
 assert(all([flattened_polytopes.area] >= 1e-10));
 
+
+
+%% TEST case: the older form, with the figure number by position, gives the same
+figNum = 20007;
+titleString = sprintf('TEST case: the older form, with the figure number by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+polytopes = struct('vertices',{[0 0; 4 0; 4 2; 0 2; 0 0], [5 0; 8 0; 8 3; 5 3; 5 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+
+% The random numbers start the same before each call: some functions use them
+rng(1);
+[outByName{1:1}] = fcn_MapGen_polytopesFlattenMap(polytopes, FigNum=figNum);
+NdrawnByName = numel(findobj(figHandle,'Type','line'));
+
+clf(figHandle);
+rng(1);
+[outByPosition{1:1}] = fcn_MapGen_polytopesFlattenMap(polytopes, figNum);
+NdrawnByPosition = numel(findobj(figHandle,'Type','line'));
+
+assert(isequaln(outByPosition,outByName));
+assert(isequal(NdrawnByPosition,NdrawnByName));
+assert(NdrawnByName>0);
+
+% Without a plot, and in fast mode, the results are the same too
+for noPlot = {[], -1}
+    rng(1);
+    [outNoPlotByName{1:1}] = fcn_MapGen_polytopesFlattenMap(polytopes, FigNum=noPlot{1});
+    rng(1);
+    [outNoPlotByPosition{1:1}] = fcn_MapGen_polytopesFlattenMap(polytopes, noPlot{1});
+    assert(isequaln(outNoPlotByName,outByName));
+    assert(isequaln(outNoPlotByPosition,outByName));
+end
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20008;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+polytopes = struct('vertices',{[0 0; 4 0; 4 2; 0 2; 0 0], [5 0; 8 0; 8 3; 5 3; 5 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopesFlattenMap(polytopes, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopesFlattenMap:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
 
 
 %% Fast Mode Tests

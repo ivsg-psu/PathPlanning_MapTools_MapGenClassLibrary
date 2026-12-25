@@ -1,7 +1,7 @@
 % script_test_fcn_MapGen_polytopesPredictLengthCostRatioStraightPath.m
 % tests fcn_MapGen_polytopesPredictLengthCostRatioStraightPath.m
 %
-% IVSG template: test script v1.1 (2026-12-10)
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -10,6 +10,11 @@
 % - B004 fixed (in fcn_MapGen_polytopesPredictUnoccupancyRatio): BUG cases
 %   % 90001 and 90002 became DEMO case 10001, TEST case 20001 and FAST
 %   % cases 80001-80002
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases: the older form, both forms at once, and inputs that
+%   % are not allowed
 
 % TO-DO:
 %
@@ -54,7 +59,7 @@ fprintf(1,'Figure: 1XXXXXX: DEMO cases\n');
 figNum = 10001;
 titleString = sprintf('DEMO case: Cost ratio of a straight path across a shrunk Halton field');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figure(figNum); clf;
+figHandle = figure(figNum); clf(figHandle);
 
 % A field of polytopes from Halton points 1 to 20 in the unit square
 seedGeneratorNames = 'haltonset';
@@ -78,8 +83,8 @@ polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, des_gap_si
 %   des_gap_size         - the gap size used for the shrinking
 %   0, 0.5               - start point (x, y): left edge, half way up
 %   1, 0.5               - finish point (x, y): right edge, half way up
-%   figNum               - the figure to plot into (omit it for no plot)
-r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, des_gap_size, 0, 0.5, 1, 0.5, figNum);
+%   FigNum               - the figure to plot into (omit it for no plot)
+r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, des_gap_size, 0, 0.5, 1, 0.5, FigNum=figNum);
 
 % For automatic testing only: check the results
 % Check variable types and sizes
@@ -132,6 +137,75 @@ assert(r_lc_first >= 1 && r_lc_first <= 2);
 
 % Make sure plot did NOT open up
 assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+
+%% TEST case: the older form, with the options by position, gives the same
+figNum = 20002;
+titleString = sprintf('TEST case: the older form, with the options by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.02, -1);
+clear byName byNameFast byPosition byPositionFast
+rng(1); % the same random numbers for each call
+[byName{1:1}] = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.02, 0, 0.5, 1, 0.5, FigNum=figNum);
+assert(isgraphics(figHandle));
+rng(1);
+[byPosition{1:1}] = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.02, 0, 0.5, 1, 0.5, figNum);
+rng(1);
+[byNameFast{1:1}] = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.02, 0, 0.5, 1, 0.5, FigNum=-1);
+rng(1);
+[byPositionFast{1:1}] = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.02, 0, 0.5, 1, 0.5, -1);
+assert(isequaln(byPosition,byName));
+assert(isequaln(byNameFast,byName));
+assert(isequaln(byPositionFast,byName));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20003;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.02, -1);
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.02, 0, 0.5, 1, 0.5, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopesPredictLengthCostRatioStraightPath:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20004;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.02, -1);
+badCalls = {
+    {5, polytopes, 0.02, 0, 0.5, 1, 0.5}, 'badPreShrinkPolytopes'; % the first is not a structure
+    {pre_shrink_polytopes, 5, 0.02, 0, 0.5, 1, 0.5}, 'badPolytopes'; % the second is not a structure
+    {pre_shrink_polytopes, polytopes, [], 0, 0.5, 1, 0.5}, 'badGapSize'; % no gap size
+    {pre_shrink_polytopes, polytopes, 0.02, [0 1], 0.5, 1, 0.5}, 'badStartOrFinish'; % two start_x
+    {pre_shrink_polytopes, polytopes, 0.02, 0, 0.5, 1, []}, 'badStartOrFinish'; % no finish_y
+    };
+for ith_case = 1:size(badCalls,1)
+    errorID = '';
+    try
+        fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(badCalls{ith_case,1}{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:polytopesPredictLengthCostRatioStraightPath:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
 
 
 %% Fast Mode Tests

@@ -7,5 +7,8 @@
    "Subfolders": ["Functions", "Data"]},
   {"Name": "GeometryClass",
    "URL": "https://github.com/ivsg-psu/PathPlanning_GeomTools_GeomClassLibrary",
-   "Subfolders": ["Functions", "Data"]}
+   "Subfolders": ["Functions", "Data"]},
+  {"Name": "VertexSkeleton",
+   "URL": "https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton",
+   "Subfolders": ["Functions"]}
 ]

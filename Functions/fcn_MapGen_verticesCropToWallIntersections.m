@@ -1,12 +1,15 @@
-function [croppedVertices, NwallsHit] = ...
-   fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, varargin)
-
+function [croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(...
+    inputVertices, walls, figNum, options)
 % fcn_MapGen_verticesCropToWallIntersections
 % Crops a vertex string by the walls
 %
 % FORMAT:
 %
-%     [croppedVertices] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, (figNum))
+%     [croppedVertices, NwallsHit] = ...
+%     fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls, (FigNum=figNum))
+%
+%     The older form, with (figNum) by position, still works. It is kept for
+%     existing code, and will be removed some day.
 %
 % INPUTS:
 %
@@ -20,14 +23,11 @@ function [croppedVertices, NwallsHit] = ...
 %     array, where in [x y] format, where x and y are columns with at least
 %     2 or more rows. Note: it is assumed that the walls are connected.
 % 
-%     (optional inputs)
+%     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     figNum: a figure number to plot results. If set to -1, skips any
-%     input checking or debugging, no figures will be generated, and sets
-%     up code to maximize speed. As well, if given, this forces the
-%     variable types to be displayed as output and as well makes the input
-%     check process verbose.
-%
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
@@ -40,9 +40,7 @@ function [croppedVertices, NwallsHit] = ...
 %
 % DEPENDENCIES:
 %
-%     fcn_DebugTools_checkInputsToFunctions
 %     fcn_Path_findSensorHitOnWall
-%     inpolygon
 %
 % EXAMPLES:
 %
@@ -51,6 +49,8 @@ function [croppedVertices, NwallsHit] = ...
 %
 % This function was written on 2021_07_15 by Sean Brennan
 % Questions or comments? contact sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 %
 % REVISION HISTORY:
@@ -75,6 +75,11 @@ function [croppedVertices, NwallsHit] = ...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, FigNum=3; the older form still works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
 
 % TO-DO:
 % 
@@ -82,21 +87,36 @@ function [croppedVertices, NwallsHit] = ...
 % - fill in to-do items here.
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    inputVertices
+    walls
+    figNum = []            % OLD positional 3rd input, kept for existing callers
+    options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:verticesCropToWallIntersections:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 3; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
 else
     % Check to see if we are externally setting debug mode to be "on"
-    flag_do_debug = 0; % % % % Flag to plot the results for debugging
+    flag_do_debug = 0; % Flag to plot the results for debugging
     flag_check_inputs = 1; % Flag to perform input checking
     MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS = getenv("MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS");
     MATLABFLAG_MAPGEN_FLAG_DO_DEBUG = getenv("MATLABFLAG_MAPGEN_FLAG_DO_DEBUG");
@@ -131,30 +151,28 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        narginchk(2,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
         % Check the inputVertices input, 2 columns with 2 or more rows
-        fcn_DebugTools_checkInputsToFunctions(...
-            inputVertices, '2column_of_numbers',[2 3]);
+        if ~isnumeric(inputVertices) || ~ismatrix(inputVertices) || size(inputVertices,2)~=2 || size(inputVertices,1)<2 || any(isnan(inputVertices),'all')
+            error('MapGen:verticesCropToWallIntersections:badInputVertices', ...
+                'inputVertices must be 2 or more rows of 2 numbers, [x y], with no NaN.');
+        end
 
-        % Check the walls input, make sure it is '2column_of_numbers' type,
-        % with 2 or more rows
-        fcn_DebugTools_checkInputsToFunctions(...
-            walls, '2column_of_numbers',[2 3]);
+        % Check the walls input, 2 columns with 2 or more rows
+        if ~isnumeric(walls) || ~ismatrix(walls) || size(walls,2)~=2 || size(walls,1)<2 || any(isnan(walls),'all')
+            error('MapGen:verticesCropToWallIntersections:badWalls', ...
+                'walls must be 2 or more rows of 2 numbers, [x y], with no NaN.');
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 
@@ -228,24 +246,25 @@ NwallsHit = sum(walls_hit);
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if flag_do_plots
-    figure(figNum);
-    clf;
-    hold on;
-    axis equal
-    grid on;
-    
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes('Parent',figHandle);
+    hold(axesHandle,'on');
+    axis(axesHandle,'equal');
+    grid(axesHandle,'on');
+
     % Plot the inputVertices
-    plot(inputVertices(:,1),inputVertices(:,2),'ko-','LineWidth',3,'DisplayName','inputVertices');
-    
+    plot(axesHandle,inputVertices(:,1),inputVertices(:,2),'ko-','LineWidth',3,'DisplayName','inputVertices');
+
     % Plot the walls
-    plot(walls(:,1),walls(:,2),'b.-','LineWidth',3,'MarkerSize',20,'DisplayName','walls');
-    
+    plot(axesHandle,walls(:,1),walls(:,2),'b.-','LineWidth',3,'MarkerSize',20,'DisplayName','walls');
+
     if ~isempty(croppedVertices)
         % Plot the croppedVertices
-        plot(croppedVertices(:,1),croppedVertices(:,2),'g.-','Linewidth',1,'MarkerSize',40,'DisplayName','croppedVertices');
+        plot(axesHandle,croppedVertices(:,1),croppedVertices(:,2),'g.-','Linewidth',1,'MarkerSize',40,'DisplayName','croppedVertices');
     end
 
-    legend('Interpreter','none','Location','best');
+    legend(axesHandle,'Interpreter','none','Location','best');
        
 end % Ends the flag_do_plot if statement
 

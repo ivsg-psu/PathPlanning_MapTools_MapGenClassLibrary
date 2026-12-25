@@ -277,57 +277,57 @@
 %
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Renamed the five functions in GridMapGen from fcn_GridMapGen_... to
-%   % fcn_MapGen_grid... (W009; list in README.md). The old names, in
-%   % GridMapGen/DEPRECATED, warn and then call the new ones
+%   % fcn_MapGen_grid... (W009; list in README.md). The old names are
+%   % removed
 % - In script_demo_dilateCompareDilateByNSpeeds
 %   % * fixed the error at its first call (B021)
+% - In all functions
+%   % * options can be given by name, such as FigNum=3; the older calls
+%   %   % still work (W010)
+%   % * inputs are checked with MATLAB's own functions, not DebugTools (W021)
+% - Added fcn_MapGen_checkPolytopes and fcn_MapGen_plotFormatFromText
+% - In the functions that shrink polytopes evenly
+%   % * they call the VertexSkeleton library, now in dependencies.json, with
+%   %   % a choice of SkeletonMethod (W013)
+% - Fixed B022 to B030: see README.md, "In progress"
+% - In script_demo_MapGen_expandObstacles
+%   % * the vehicle shrinks while the obstacle grows, side by side (W015)
 
 
 % TO-DO:
+%
+% NEW FEATURES
+%
+% (no date)
 % - Modify statPoly code to give core statistics including:
-%   % look out limit, 
+%   % look out limit,
 %   % linear density, etc
-%   % basically make function to calculate all the pi-values and 
+%   % basically make function to calculate all the pi-values and
 %   % interpretations we might need for publications
-% - add prior work on grid-based map generation
-% 
+%   % UPDATE: 2026_12_25 (checked by Claude) - fcn_MapGen_statsPolytopes
+%   % gives the linear density; the look out limit is still missing
+%
 % 2025_07_03 - Sean Brennan
 % - need codes to generate non-convex obstacles randomly
 %   % Possible approach: generate convex polytopes, and then carve
 %   % subpolytopes out of these
 % - need codes to generate 3D obstacles randomly via Halton set
-% 
+%
+% CLEAN-UP
+%
 % 2025_07_09 - S. Brennan and K. Hayes
-% - need a tool to check if polytope is convex in 
+% - need a tool to check if polytope is convex in
 %   % fcn_MapGen_polytopesFillFieldsFromVertices. This is causing some of
 %   % the codes in Bounded_AStar to break.
 %   % UPDATE: 2025_11_06 - S. Brennan - there's a new function in Geom
 %   % now to do this: See fcn_geometry_findPolytopeOrientations
-% 
+%
 % 2025_07_11 - Sean Brennan
-% - in fcn_MapGen_generatePolysFromTiling, seems all arguments are
-%   % optional. Need to fix this
-% - compare example script out of
-%   % fcn_MapGen_generatePolysFromVoronoiAABBWithTiling to code in this main
-%   % demo. remove the code if not being used anymore.
 % - rework fcn_MapGen_polytopesPredictLengthCostRatio - code is very messy
-% - need to finish script_test_fcn_MapGen_AABBprojectVectorTo
-% - figure out difference between fcn_MapGen_generatePolysFromTiling and
-%   % fcn_MapGen_generatePolysFromVoronoiAABB - they look the same
-% 
-% 2025_07_29 - S. Brennan
-% - Need to add a test script for script_test_fcn_MapGen_polytopesShrinkToGapSize
-% 
-% 2025_07_29 by Sean Brennan
-% - fcn_MapGen_polytopeFindVertexSkeleton needs to be replaced with VSkel
-%   % library function
-% 
-% 2025_11_06 - S. 
+%
+% 2025_11_06 - S.
 % - Need to finish updating README. Note: the load function (see 2025_11_06
 %   % revision notes, needs to be updated.
-% - Need to finish VSkel library and then deprecate
-%   % fcn_MapGen_polytopeFindVertexSkeleton (it's deprecated now, but warning
-%   % is shut off), then search/replace for fcn_MapGen_polytopeFindVertexSkeleton
 
 %% Check which files contain key strings?
 if 1==0
@@ -489,7 +489,7 @@ demoList = {
     'script_demo_MapGen_tileMap',               'Make a map that repeats without seams',           'about 25 s';
     'script_demo_MapGen_movingMap',             'Let the obstacles of a map move',                 'about 25 s';
     'script_demo_MapGen_shrinkObstacles',       'Shrink cells into obstacles, in three ways',      'about 30 s';
-    'script_demo_MapGen_expandObstacles',       'Grow obstacles by the size of the vehicle',       'about 30 s';
+    'script_demo_MapGen_expandObstacles',       'Grow obstacles by the size of the vehicle',       'about 70 s';
     'script_demo_MapGen_measureMap',            'Measure how crowded a map is',                    'about 30 s';
     'script_demo_MapGen_loadStoredMaps',        'Load a stored test map',                          'about 45 s';
     'script_demo_MapGen_sensorErrorBubble',     'Allow for the error of a vehicle''s sensor',      'about 25 s';

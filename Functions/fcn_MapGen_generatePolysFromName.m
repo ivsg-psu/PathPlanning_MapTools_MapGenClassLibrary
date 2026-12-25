@@ -13,20 +13,30 @@ function [polytopes,fig]=fcn_MapGen_generatePolysFromName(...
 %     map_name,...
 %     plot_flag,...
 %     disp_name,...
-%     (figNum),...
-%     (line_spec),...
-%     (line_width),...
-%     (color),...
-%     (axis_limits),
-%     (axis_style),...
-%     (fill_info))
+%     (FigNum=figNum),...
+%     (LineSpec=line_spec),...
+%     (LineWidth=line_width),...
+%     (Color=color),...
+%     (AxisLimits=axis_limits),...
+%     (AxisStyle=axis_style),...
+%     (FillInfo=fill_info))
+%
+% The older form, by position, still works. It is kept for existing code,
+% and will be removed some day. It has either only the first 3 inputs, or
+% at least the first 6:
+%
+% [polytopes,fig]=fcn_MapGen_generatePolysFromName(...
+%     map_name, plot_flag, disp_name,...
+%     (figNum), (line_spec), (line_width),...
+%     (color), (axis_limits), (axis_style), (fill_info))
 %
 % INPUTS:
 %
 %     map_name: string with map characteristic numbers seperated by indicating 
 %       letters. See details below.
 %
-%     plot_flag: variable determining whether the map should be plotted (1=Yes)
+%     plot_flag: a number. NOTE: it is checked, but not used. The map is
+%       plotted if a figure number is given, whatever plot_flag is
 %
 %     disp_name: variable determining whether the map name is displayed on the plot
 %       (1=Yes), where the name goes (x,y), what color ([r g b]), and the font
@@ -38,29 +48,33 @@ function [polytopes,fig]=fcn_MapGen_generatePolysFromName(...
 %       be ignored
 %       Example [No, NA, NA, NA] = [0, 1 2, 3 4 5, 6], or 0, or 999  
 %
-%    ( OPTIONAL INPUTS)
+%    (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%      figNum: a figure number to plot results. If set to -1, skips any
-%      input checking or debugging, no figures will be generated, and sets
-%      up code to maximize speed. As well, if given, this forces the
-%      variable types to be displayed as output and as well makes the input
-%      check process verbose.
+%     FigNum: a figure number to plot results. Default is [], no plot. If
+%     set to -1, skips any input checking or debugging, no figures will be
+%     generated, and sets up code to maximize speed.
 %
-%     line_spec: a string, line specifications such as color, 'r', and line or
-%     point type, '-'
+%     LineSpec: text, the line specifications such as color, 'r', and line
+%     or point type, '-'. Default is 'k-'
 %
-%     line_width: width of the line to be plotted
+%     LineWidth: width of the line to be plotted. Default is MATLAB's
 %
-%     color: a 1-by-3 vector to specify the RGB plot colors [Red Green Blue],
-%     where 0 <= Red,Green,Blue <= 1
+%     Color: a 1-by-3 vector to specify the RGB plot colors [Red Green Blue],
+%     where 0 <= Red,Green,Blue <= 1. It is used instead of the color in
+%     LineSpec
 %
-%     axis_limits: a 1-by-4 vector to specify the start and end of the x and y
-%     axes, [xstart xend ystart yend
+%     AxisLimits: a 1-by-4 vector to specify the start and end of the x and
+%     y axes, [xstart xend ystart yend]. Default is the limits that
+%     fcn_MapGen_plotPolytopes gives, which are tight around the map
 %
-%     axis_style: controls the style of the axis, such as square or equal
+%     AxisStyle: text, controls the style of the axis, such as 'square' or
+%     'equal'. It can be any style that MATLAB's axis command takes: see
+%     axisStyles, below. Default is equal lengths on both axes. If
+%     AxisLimits is given too, the style is set first, then the limits
 %
-%     fill_info: a 1-by-5 vector to specify whether or not there is fill,
-%     the color of fill, and the opacity of the fill [Y/N, R, G, B, alpha]
+%     FillInfo: a 1-by-5 vector to specify whether or not there is fill,
+%     and the color of the fill, [Y/N, R, G, B, alpha]. Default is no fill.
+%     The opacity of each polytope is its cost; alpha is not used
 %
 %
 % OUTPUTS:
@@ -77,8 +91,7 @@ function [polytopes,fig]=fcn_MapGen_generatePolysFromName(...
 %       area: area of the polytope
 %       max_radius: distance from the mean to the farthest vertex
 % 
-%     fig: variable containing the figure number of the plot, if plot_flag
-%     is 1
+%     fig: the handle of the figure with the plot, or [] if there is no plot
 %
 % CHARACTERISTICS:
 % 
@@ -99,35 +112,34 @@ function [polytopes,fig]=fcn_MapGen_generatePolysFromName(...
 %
 % DEPENDENCIES:
 %
-%      fcn_DebugTools_checkInputsToFunctions
 %      fcn_MapGen_generatePolysFromSeedGeneratorNames
 %      fcn_MapGen_polytopesDeleteByAABB
 %      fcn_MapGen_polytopesShrinkToRadius
+%      fcn_MapGen_plotFormatFromText
 %      fcn_MapGen_plotPolytopes
 %
 % EXAMPLES:
 %
 % Basic Example:
-%   map_name = "HST 1 100 SQT 0 1 0 1 SMV 0.01 0.001 1e-6 1111"; 
-%   plot_flag = 1; disp_name = 0; figNum = []; line_style = 'r-'; 
-%   line_width = 2;
-%   [polytopes,fig]=fcn_MapGen_generatePolysFromName(map_name,plot_flag,disp_name,figNum,line_style,line_width);
-%   
+%   map_name = "HST 1 100 SQT 0 1 0 1 SMV 0.01 0.001 1e-6 1111";
+%   plot_flag = 1; disp_name = 0;
+%   [polytopes,fig]=fcn_MapGen_generatePolysFromName(map_name,plot_flag,disp_name,FigNum=1,LineSpec='r-',LineWidth=2);
+%
 % Advanced Example
 %   map_name = "HST 30 450 SQT 0 1 0 1 SMV 0.02 0.005 1e-6 1234";
-%   plot_flag = 1; disp_name = [1, 0.05 -0.05, 0.5 0.5 0.5, 10]; 
-%   figNum = 999; line_style = '-'; line_width = 2; color = [0 0 1]; 
-%   axis_limits = [0 1 -0.1 1]; axis_style = 'square'; 
+%   plot_flag = 1; disp_name = [1, 0.05 -0.05, 0.5 0.5 0.5, 10];
 %   fill_info = [1 1 0 1 0.5];
-%   [polytopes,fig]=fcn_MapGen_generatePolysFromName(map_name,plot_flag,disp_name,figNum,line_style,line_width,color,axis_limits,axis_style,fill_info);
-% 
-% 
+%   [polytopes,fig]=fcn_MapGen_generatePolysFromName(map_name,plot_flag,disp_name,FigNum=999,LineSpec='-',LineWidth=2,Color=[0 0 1],FillInfo=fill_info);
+%
+%
 % See the script: script_test_fcn_MapGen_generatePolysFromName
 % for a full test suite.
 %
 % This function was written on 2020_07_02 by Seth Tau
 % Comments added on 2021_02_23 by Seth Tau
-% Questions or comments? sat5340@psu.edu 
+% Questions or comments? sat5340@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 % 
@@ -146,22 +158,64 @@ function [polytopes,fig]=fcn_MapGen_generatePolysFromName(...
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, such as FigNum=3; the older form, by
+%   % position, still works
+% - Checks its inputs with MATLAB's own functions, not with DebugTools
+% - The axis limits and the axis style now have an effect (Q034). Before,
+%   % they were accepted and not used
+% - Header says that plot_flag is checked, but not used
+% - Layout and plotting (by handle) follow the IVSG function template v1.2
 
 % TO-DO:
-% 
-% 2025_11_20 by Sean Brennan, sbrennan@psu.edu
-% - fill in to-do items here.
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - decide: should plot_flag have an effect, or go?
 
 
+% The options are read here, and not in an arguments block, because a line
+% specification such as 'c' or 'f' would there be taken for the start of an
+% option name. Everything before the first full option name is the older form.
+optionNames = {'FigNum','LineSpec','LineWidth','Color','AxisLimits','AxisStyle','FillInfo'};
+NoldInputs = numel(varargin);
+for ith_input = 1:numel(varargin)
+    thisInput = varargin{ith_input};
+    if (ischar(thisInput) || isStringScalar(thisInput)) && any(strcmpi(thisInput,optionNames))
+        NoldInputs = ith_input-1;
+        break
+    end
+end
+flag_noOptionNames = NoldInputs==numel(varargin); % All the inputs are in the older form
+if NoldInputs>numel(optionNames)
+    error('MapGen:generatePolysFromName:tooManyInputs', ...
+        'Too many inputs: expected at most 3 inputs and %.0f options.', numel(optionNames));
+end
+options = fcn_INTERNAL_readOptions(varargin{NoldInputs+1:end});
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant. An empty one counts as not given.
+for ith_input = 1:NoldInputs
+    thisName = optionNames{ith_input};
+    if ~isempty(varargin{ith_input})
+        if ~isempty(options.(thisName))
+            error('MapGen:generatePolysFromName:bothForms', ...
+                '%s was given twice, by position and as %s=... Give it once, as %s=...', thisName, thisName, thisName);
+        end
+        options.(thisName) = varargin{ith_input};
+    end
+end
+figNum = options.FigNum;
+if NoldInputs<2 && isempty(options.LineSpec)
+    options.LineSpec = 'k-'; % The default, if there is no line specification at all
+end
 
 %% Debugging and Input checks
 
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 10; % The largest Number of argument inputs to the function
-flag_max_speed = 0;
-if (nargin>=4 && isequal(varargin{1},-1))
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
+flag_max_speed = 0; % The default. This runs code with all error checking
+if isequal(figNum,-1)
     flag_do_debug = 0; % % % % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
@@ -202,36 +256,52 @@ end
 if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
-        % Are there the right number of inputs?
-        %  not enough   plotting but not enough   too many
-        if (nargin<3)||((nargin>3)&&(nargin<6))||(nargin>10)
-            error('Incorrect number of arguments.')
+        % Is the older form complete? With a figure number, it must have a
+        % line specification and a line width too
+        if nargin<3 || (flag_noOptionNames && NoldInputs>0 && NoldInputs<3)
+            error('MapGen:generatePolysFromName:badNumberOfInputs', ...
+                'Expected map_name, plot_flag and disp_name, then options by name; or, in the older form, 3 or 6 to 10 inputs.');
         end
 
         % Check the map_name input
-        if ~isstring(map_name) % input must be a string
-            if ischar(map_name) % convert to string if a character
-                map_name=convertCharsToStrings(map_name);
-            else
-                error('map_name must be a string.')
+        if ischar(map_name) % convert to string if a character
+            map_name = convertCharsToStrings(map_name);
+        elseif ~isstring(map_name)
+            error('MapGen:generatePolysFromName:badMapName','map_name must be a string.');
+        end
+
+        % Check the plot_flag input: one number
+        if ~isnumeric(plot_flag) || ~isscalar(plot_flag) || isnan(plot_flag)
+            error('MapGen:generatePolysFromName:badPlotFlag','plot_flag must be one number.');
+        end
+
+        % Check the AxisLimits input, if given: 4 numbers, each start
+        % smaller than its end
+        if ~isempty(options.AxisLimits)
+            axisLimits = options.AxisLimits;
+            if ~isnumeric(axisLimits) || ~isequal(size(axisLimits),[1 4]) || ~(axisLimits(1)<axisLimits(2)) || ~(axisLimits(3)<axisLimits(4))
+                error('MapGen:generatePolysFromName:badAxisLimits', ...
+                    'AxisLimits must be 4 numbers, [xstart xend ystart yend], with each start smaller than its end.');
             end
         end
 
-        % Check the plot_flag input is a 1x1
-        fcn_DebugTools_checkInputsToFunctions(plot_flag, '1column_of_numbers',1);
+        % Check the AxisStyle input, if given: one of MATLAB's axis styles
+        if ~isempty(options.AxisStyle)
+            axisStyles = {'equal','square','image','normal','tight','padded','fill','vis3d','auto','manual','on','off','xy','ij'};
+            thisStyle = options.AxisStyle;
+            if ~(ischar(thisStyle) || isStringScalar(thisStyle)) || ~any(strcmp(thisStyle,axisStyles))
+                error('MapGen:generatePolysFromName:badAxisStyle', ...
+                    'AxisStyle must be one of these: %s.', strjoin(axisStyles,', '));
+            end
+        end
 
     end
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (nargin>=4) 
-    temp = varargin{1};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    flag_do_plots = 1;
 end
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -329,30 +399,30 @@ fig = []; % set value empty to return as default. Value is filled below if plott
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if flag_do_plots
-    temp_figNum = varargin{1};
-    figure(temp_figNum)
-
-    clear plotFormat
-
-    plotFormat = fcn_DebugTools_extractPlotFormatFromString(varargin{2}, (-1));
-    plotFormat.LineWidth = varargin{3};
-
-    fillFormat = [];
-    if length(varargin)>=4
-        plotFormat.Color = varargin{4};
+    plotFormat = fcn_MapGen_plotFormatFromText(options.LineSpec, 'generatePolysFromName');
+    if ~isempty(options.LineWidth)
+        plotFormat.LineWidth = options.LineWidth;
     end
-    if length(varargin)>=7
-        fillFormat = varargin{7};
+    if ~isempty(options.Color)
+        plotFormat.Color = options.Color;
     end
-    
-    % [fig] = fcn_MapGen_OLD_plotPolytopes(polytopes,varargin{1},varargin{2},varargin{3},varargin{4:end});
-    fcn_MapGen_plotPolytopes(polytopes, (plotFormat),(fillFormat),(temp_figNum)); 
+
+    fig = figure(figNum);
+    fcn_MapGen_plotPolytopes(polytopes, (plotFormat),(options.FillInfo),(figNum));
+
+    % Set the style of the axes, then their limits. In this order, because
+    % some styles set the limits too
+    if ~isempty(options.AxisStyle)
+        axis(fig.CurrentAxes, options.AxisStyle);
+    end
+    if ~isempty(options.AxisLimits)
+        axis(fig.CurrentAxes, options.AxisLimits);
+    end
 
     % Show the name
     if disp_name(1) == 1 % add map_name to plot
-        text(disp_name(2),disp_name(3),map_name,'color',disp_name(4:6),'FontSize',disp_name(7));
+        text(fig.CurrentAxes,disp_name(2),disp_name(3),map_name,'color',disp_name(4:6),'FontSize',disp_name(7));
     end
-    fig = gcf;
 end
 
 if flag_do_debug
@@ -362,9 +432,29 @@ end
 
 end % Ends the function
 
+%% Functions follow
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%   ______                _   _
+%  |  ____|              | | (_)
+%  | |__ _   _ _ __   ___| |_ _  ___  _ __  ___
+%  |  __| | | | '_ \ / __| __| |/ _ \| '_ \/ __|
+%  | |  | |_| | | | | (__| |_| | (_) | | | \__ \
+%  |_|   \__,_|_| |_|\___|\__|_|\___/|_| |_|___/
+%
+% See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-
-
-
-
-
+%% fcn_INTERNAL_readOptions
+function options = fcn_INTERNAL_readOptions(options)
+% Reads the options given by name. An option name that does not exist is an
+% error.
+arguments
+    options.FigNum = []      % Figure to plot in; [] for none, -1 for fast mode
+    options.LineSpec = []    % Text such as 'r-'
+    options.LineWidth = []   % Width of the lines
+    options.Color = []       % [Red Green Blue]
+    options.AxisLimits = []  % [xstart xend ystart yend]; [] for limits around the map
+    options.AxisStyle = []   % Text such as 'square'; [] for equal lengths on both axes
+    options.FillInfo = []    % [Y/N, R, G, B, alpha]; [] for no fill
+end
+end % Ends fcn_INTERNAL_readOptions

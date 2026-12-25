@@ -1,5 +1,7 @@
 % script_test_fcn_MapGen_loadTestMap
 % tests fcn_MapGen_loadTestMap
+%
+% IVSG template: test script v1.2 (2026-12-12)
 
 % REVISION HISTORY:
 %
@@ -37,6 +39,11 @@
 %   % map's own coordinates (B014)
 % - Added TEST case 20014: the centers and radii agree with the corners
 %   % (B018)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The demos show the new form of the call, with FigNum=
+% - Added TEST cases: the older form, both forms at once, and inputs that
+%   % are not allowed
 
 % TO-DO:
 % 
@@ -73,9 +80,9 @@ fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
 figHandle = figure(figNum); clf(figHandle);
 
 mapIndex = 9;
-add_boundary = 0;
+addBoundary = 0;
 
-[polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex, (add_boundary), (figNum));
+[polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex, AddBoundary=addBoundary, FigNum=figNum);
 
 sgtitle(figHandle, titleString, 'Interpreter','none');
 
@@ -475,6 +482,71 @@ for mapIndex = 1:9
         expectedRadius = max(sqrt(sum((corners-expectedCenter).^2,2)));
         assert(abs(polytopes(ith_poly).max_radius-expectedRadius)<1e-4*size1);
     end
+end
+
+
+%% TEST case: the older form, with the options by position, gives the same
+figNum = 20015;
+titleString = sprintf('TEST case: the older form, with the options by position, gives the same');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+clear byName byNameFast byPosition byPositionFast
+rng(1); % the same random numbers for each call
+[byName{1:6}] = fcn_MapGen_loadTestMap(5, AddBoundary=1, FigNum=figNum);
+assert(isgraphics(figHandle));
+rng(1);
+[byPosition{1:6}] = fcn_MapGen_loadTestMap(5, 1, figNum);
+rng(1);
+[byNameFast{1:6}] = fcn_MapGen_loadTestMap(5, AddBoundary=1, FigNum=-1);
+rng(1);
+[byPositionFast{1:6}] = fcn_MapGen_loadTestMap(5, 1, -1);
+assert(isequaln(byPosition,byName));
+assert(isequaln(byNameFast,byName));
+assert(isequaln(byPositionFast,byName));
+
+%% TEST case: the figure number given both ways is an error
+figNum = 20016;
+titleString = sprintf('TEST case: the figure number given both ways is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+bothWays = {figNum figNum; figNum -1; -1 figNum; -1 -1}; % by position, by name
+for ith_case = 1:size(bothWays,1)
+    errorID = '';
+    try
+        fcn_MapGen_loadTestMap(5, 1, bothWays{ith_case,1}, FigNum=bothWays{ith_case,2});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:loadTestMap:bothForms'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% The same for the boundary
+errorID = '';
+try
+    fcn_MapGen_loadTestMap(5, 1, AddBoundary=1);
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:loadTestMap:bothForms'));
+
+% Make sure plot did NOT open up
+assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% TEST case: inputs that are not allowed are errors
+figNum = 20017;
+titleString = sprintf('TEST case: inputs that are not allowed are errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+for badIndex = {'5', "5", {5}, true}
+    errorID = '';
+    try
+        fcn_MapGen_loadTestMap(badIndex{1});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:loadTestMap:badMapIndex'), 'error ID "%s"', errorID);
 end
 
 

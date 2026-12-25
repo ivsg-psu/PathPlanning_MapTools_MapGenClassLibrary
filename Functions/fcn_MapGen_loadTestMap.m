@@ -1,5 +1,5 @@
 function [polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = ...
-    fcn_MapGen_loadTestMap(mapIndex, varargin)
+    fcn_MapGen_loadTestMap(mapIndex, add_boundary, figNum, options)
 % fcn_MapGen_loadTestMap
 %
 % A simple utility for loading common maps. Each load either generates a
@@ -12,9 +12,12 @@ function [polytopes, starts, finishes, resolution_scale, length_cost_weights, na
 % scripts.
 %
 % FORMAT:
-% [polytopes, starts, finishes] = fcn_MapGen_loadTestMap(mapIndex,
-% (add_boundary), (figNum))
+% [polytopes, starts, finishes, resolution_scale, length_cost_weights, navigated_portions] = fcn_MapGen_loadTestMap(mapIndex,
+% (AddBoundary=addBoundary), (FigNum=figNum))
 %
+%
+% The older form, with the options by position, still works. It is kept
+% for existing code, and will be removed some day.
 %
 % INPUTS:
 %    mapIndex: the integer ID of the map the user wishes to load. The
@@ -29,9 +32,9 @@ function [polytopes, starts, finishes, resolution_scale, length_cost_weights, na
 %        8: Josh's polytope map from 24 April 2024
 %        9: Halton set
 %
-%    (optional inputs)
+%    (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%    add_boundary: set a 1 to append a polytope to the front of the
+%    AddBoundary: set a 1 to append a polytope to the front of the
 %        polytope struct array (i.e. in position 1) representing a boundary
 %        rectangle around all other polytopes. This is useful for forming
 %        the medial axis/Voronoi boundary graph so the free space
@@ -41,11 +44,9 @@ function [polytopes, starts, finishes, resolution_scale, length_cost_weights, na
 %        more conservative as the boundary polytope overlaps all other
 %        polytopes so will be confusing if its inclusion is not expected.
 %
-%     figNum: a figure number to plot results. If set to -1, skips any
-%       input checking or debugging, no figures will be generated, and sets
-%       up code to maximize speed. As well, if given, this forces the
-%       variable types to be displayed as output and as well makes the
-%       input check process verbose
+%     FigNum: a figure number to plot results. Default is [] (no figure).
+%     If set to -1, skips any input checking or debugging, no figures will
+%     be generated, and sets up code to maximize speed.
 %
 %
 % OUTPUTS:
@@ -66,6 +67,11 @@ function [polytopes, starts, finishes, resolution_scale, length_cost_weights, na
 %
 % DEPENDENCIES:
 %
+%    fcn_MapGen_generatePolysFromVoronoiAABBWithTiling
+%    fcn_MapGen_polytopesFillFieldsFromVertices
+%    fcn_MapGen_polytopesShrinkToRadius
+%    fcn_MapGen_plotPolytopes
+%
 % this function will need access to the .mat files in the data directory
 %
 % EXAMPLES:
@@ -80,6 +86,8 @@ function [polytopes, starts, finishes, resolution_scale, length_cost_weights, na
 %
 % This function was written on 2024_05_02 by Steve Harnett
 % Questions or comments? contact sjharnett@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 
 % REVISION HISTORY:
@@ -124,6 +132,12 @@ function [polytopes, starts, finishes, resolution_scale, length_cost_weights, na
 %   % pair of map 6, were not in the coordinates of their map (B014)
 % - Fixed bug where the centers (mean) of the 20 obstacles north of the
 %   % canyon in map 1 stayed behind when the obstacles were moved (B018)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Options can be given by name, AddBoundary=1 and FigNum=3; the older
+%   % form still works
+% - Checks its inputs with MATLAB's own functions, not DebugTools
+% - Every plotting command names its figure or axes
 
 % TO-DO:
 % 
@@ -132,13 +146,36 @@ function [polytopes, starts, finishes, resolution_scale, length_cost_weights, na
 
 
 
+% Declare the inputs. This block only names the inputs and sets the
+% defaults. The real input checks are in the gated section below.
+arguments
+    mapIndex
+    add_boundary = []           % OLD positional 2nd input, kept for existing callers
+    figNum = []                 % OLD positional 3rd input, kept for existing callers
+    options.AddBoundary = []    % 1 puts a boundary around the map; [] or 0 for none
+    options.FigNum = []         % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Merge the two forms: use whichever was given. Giving both is an error,
+% since it is not clear which was meant.
+if isempty(add_boundary)
+    add_boundary = options.AddBoundary;
+elseif ~isempty(options.AddBoundary)
+    error('MapGen:loadTestMap:bothForms', ...
+        'The boundary flag was given twice, by position and as AddBoundary=... Give it once, as AddBoundary=...');
+end
+if isempty(figNum)
+    figNum = options.FigNum;
+elseif ~isempty(options.FigNum)
+    error('MapGen:loadTestMap:bothForms', ...
+        'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
 %% Debugging and Input checks
-% Check if flag_max_speed set. This occurs if the figNum variable input
-% argument (varargin) is given a number of -1, which is not a valid figure
-% number.
-MAX_NARGIN = 3; % The largest Number of argument inputs to the function
+% Check if flag_max_speed set. This occurs if the figure number is given a
+% value of -1, which is not a valid figure number.
 flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
+if isequal(figNum,-1)
     flag_do_debug = 0; %     % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
@@ -179,33 +216,28 @@ end
 
 if 0==flag_max_speed
     if flag_check_inputs
-        % Are there the right number of inputs?
-        narginchk(1,MAX_NARGIN);
+        % The number of inputs and the option names are checked by the
+        % arguments block above
 
-        % Check the time_space_polytopes input, make sure it is struct
-        assert(isnumeric(mapIndex));
+        % Check the mapIndex input
+        if ~isnumeric(mapIndex)
+            error('MapGen:loadTestMap:badMapIndex', 'mapIndex must be a number.');
+        end
 
     end
 end
 
 % Does user want to specify add_boundary?
 flag_addBoundary = 0; % Default is to NOT add boundary
-if 2 <= nargin
-    temp = varargin{1};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        flag_addBoundary = temp;
-    end
+if ~isempty(add_boundary)
+    flag_addBoundary = add_boundary;
 end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin)
-    temp = varargin{end};
-    if ~isempty(temp) % Did the user NOT give an empty figure number?
-        figNum = temp;
-        figure(figNum);
-        flag_do_plots = 1;
-    end
+if (0==flag_max_speed) && ~isempty(figNum)
+    figure(figNum);
+    flag_do_plots = 1;
 end
 
 
@@ -297,7 +329,7 @@ switch mapIndex
         finish = [2 1.25];
         if flag_addBoundary
             warning('backtrace','on');
-            warning('boundary is not defined for mapIndex %i.\n Either define a boundary in fcn_MapGen_loadTestMap or set the add_boundary flag to 0.', mapIndex);
+            warning('boundary is not defined for mapIndex %i.\n Either define a boundary in fcn_MapGen_loadTestMap or leave out the boundary (AddBoundary=0).', mapIndex);
         end
 
 
@@ -325,7 +357,7 @@ switch mapIndex
         finish = [-78.07 40.82];
         if flag_addBoundary
             warning('backtrace','on');
-            warning('boundary is not defined for mapIndex %i.\n Either define a boundary in fcn_MapGen_loadTestMap or set the add_boundary flag to 0.', mapIndex)
+            warning('boundary is not defined for mapIndex %i.\n Either define a boundary in fcn_MapGen_loadTestMap or leave out the boundary (AddBoundary=0).', mapIndex)
         end
 
         [start, finish, polytopes] = fcn_INTERNAL_convertLLAtoENU(start, finish, polytopes, mapIndex);
@@ -354,7 +386,7 @@ switch mapIndex
 
         if flag_addBoundary
             warning('backtrace','on');
-            warning('boundary is not defined for mapIndex %i.\n Either define a boundary in fcn_MapGen_loadTestMap or set the add_boundary flag to 0.', mapIndex);
+            warning('boundary is not defined for mapIndex %i.\n Either define a boundary in fcn_MapGen_loadTestMap or leave out the boundary (AddBoundary=0).', mapIndex);
         end
 
         [~, ~, polytopes] = fcn_INTERNAL_convertLLAtoENU(start, finish, polytopes, mapIndex);
@@ -387,7 +419,7 @@ switch mapIndex
 
         if flag_addBoundary
             warning('backtrace','on');
-            warning('boundary is not defined for mapIndex %i.\n Either define a boundary in fcn_MapGen_loadTestMap or set the add_boundary flag to 0.', mapIndex);
+            warning('boundary is not defined for mapIndex %i.\n Either define a boundary in fcn_MapGen_loadTestMap or leave out the boundary (AddBoundary=0).', mapIndex);
         end
 
         [start, finish, polytopes] = fcn_INTERNAL_convertLLAtoENU(start, finish, polytopes, mapIndex);
@@ -657,9 +689,13 @@ end
 
 if flag_do_plots
     % set up plot
-    figure(figNum);
-    hold on;
-    box on;
+    figHandle = figure(figNum);
+    axesHandle = get(figHandle,'CurrentAxes');
+    if isempty(axesHandle)
+        axesHandle = axes('Parent',figHandle);
+    end
+    hold(axesHandle,'on');
+    box(axesHandle,'on');
 
     % Plot polytopes
     plotFormat.LineWidth = 3;
