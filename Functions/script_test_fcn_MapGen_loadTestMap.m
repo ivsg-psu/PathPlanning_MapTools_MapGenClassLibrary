@@ -27,6 +27,10 @@
 %   % figure for axes, instead of checking gcf (template test script
 %   % v1.2). In hidden runs gcf jumps to an older figure at random, which
 %   % made cases 4-9 fail although the plot was right (B003)
+%
+% 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20010 (maps with a boundary, B011) and 20011 (maps
+%   % loaded from another folder, B009)
 
 % TO-DO:
 % 
@@ -363,6 +367,39 @@ assert(isequal(Npoly,length(polytopes)));
 
 % Make sure plot opened up
 assert(~isempty(findobj(figHandle,'Type','axes')));
+
+%% TEST case: maps 5 to 9 with a boundary (B011)
+figNum = 20010;
+titleString = sprintf('TEST case: maps 5 to 9 with a boundary');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+for mapIndex = 5:9
+    polytopesNoBoundary = fcn_MapGen_loadTestMap(mapIndex, (0), (-1));
+    polytopes           = fcn_MapGen_loadTestMap(mapIndex, (1), (-1));
+
+    % The boundary is one more polytope, put first
+    assert(isequal(length(polytopesNoBoundary)+1,length(polytopes)));
+
+    % The boundary goes around all the other polytopes
+    boundaryVertices = polytopes(1).vertices;
+    otherVertices    = vertcat(polytopes(2:end).vertices);
+    assert(all(min(boundaryVertices)<=min(otherVertices)));
+    assert(all(max(boundaryVertices)>=max(otherVertices)));
+end
+
+%% TEST case: stored maps load from another folder (B009)
+figNum = 20011;
+titleString = sprintf('TEST case: stored maps load from another folder');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+startFolder = cd(tempdir); % for automatic testing only: go to another folder
+restoreFolder = onCleanup(@() cd(startFolder)); % and go back, even after an error
+expectedNpolys = [43 3 8 4 13 30 51 25 51];
+for mapIndex = 1:9
+    polytopes = fcn_MapGen_loadTestMap(mapIndex, (0), (-1));
+    assert(isequal(expectedNpolys(mapIndex),length(polytopes)));
+end
+clear restoreFolder
 
 
 %% Fast Mode Tests

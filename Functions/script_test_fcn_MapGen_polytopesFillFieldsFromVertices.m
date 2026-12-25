@@ -15,6 +15,10 @@
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added DEMO case 10003 and TEST cases 20001 and 20002 for the 'CostSeed'
+%   % option
 
 % TO-DO:
 % 
@@ -136,6 +140,34 @@ assert(isequal(round(polytopes(1).max_radius,4),2.8284));
 % Make sure plot opened up
 assert(isequal(get(gcf,'Number'),figNum));
 
+%% DEMO case: the same random costs each time, using CostSeed
+figNum = 10003;
+titleString = sprintf('DEMO case: the same random costs each time, using CostSeed');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+clear polytopes
+polytopes(1).vertices = [0 0; 4 2; 2 4; 0 0];
+polytopes(2).vertices = [10 10; 14 21; 12 41; 10 10];
+
+is_nonconvex = 0; % 0 means that all the polytopes are convex
+costSeed = 5;     % any whole number, 0 or larger: the same number gives the same costs
+
+% Call the function twice
+firstPolytopes  = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, (is_nonconvex), (figNum), 'CostSeed', costSeed);
+secondPolytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, (is_nonconvex), (figNum), 'CostSeed', costSeed);
+
+sgtitle(figHandle, titleString, 'Interpreter','none');
+
+% Check variable values: the same costs both times, from 0 to 1, and not
+% the same for both polytopes
+assert(isequal([firstPolytopes.cost],[secondPolytopes.cost]));
+assert(all([firstPolytopes.cost]>=0 & [firstPolytopes.cost]<=1));
+assert(firstPolytopes(1).cost~=firstPolytopes(2).cost);
+
+% Make sure plot opened up
+assert(~isempty(findobj(figHandle,'Type','axes')));
+
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
@@ -154,12 +186,48 @@ assert(isequal(get(gcf,'Number'),figNum));
 
 close all;
 fprintf(1,'Figure: 2XXXXXX: TEST mode cases\n');
-% 
-% %% TEST case: simple crossing at origin
-% figNum = 20001;
-% titleString = sprintf('TEST case: simple crossing at origin');
-% fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-% figure(figNum); clf;
+
+%% TEST case: CostSeed after any number of the older inputs
+figNum = 20001;
+titleString = sprintf('TEST case: CostSeed after any number of the older inputs');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+clear polytopes
+polytopes(1).vertices = [0 0; 4 2; 2 4; 0 0];
+polytopes(2).vertices = [10 10; 14 21; 12 41; 10 10];
+
+result1 = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 'CostSeed', 5);
+result2 = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, 'CostSeed', 5);
+result3 = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, [], 'CostSeed', 5);
+result4 = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1, 'CostSeed', 5);
+assert(isequal(result1,result2));
+assert(isequal(result1,result3));
+assert(isequal(result1,result4));
+
+% Another seed gives other costs
+otherSeed = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1, 'CostSeed', 6);
+assert(~isequal([result1.cost],[otherSeed.cost]));
+
+%% TEST case: CostSeed leaves MATLAB's own random numbers alone
+figNum = 20002;
+titleString = sprintf('TEST case: CostSeed leaves MATLAB''s own random numbers alone');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+clear polytopes
+polytopes(1).vertices = [0 0; 4 2; 2 4; 0 0];
+polytopes(2).vertices = [10 10; 14 21; 12 41; 10 10];
+
+stateBefore = rng;
+fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1, 'CostSeed', 5);
+assert(isequal(stateBefore,rng));
+
+% Without CostSeed, or with an empty one, the costs come from MATLAB's own
+% random numbers, one per polytope in order, as in earlier releases
+rng(1); expectedCosts = [rand rand];
+rng(1); noSeed    = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1);
+rng(1); emptySeed = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1, 'CostSeed', []);
+assert(isequal(expectedCosts,[noSeed.cost]));
+assert(isequal(expectedCosts,[emptySeed.cost]));
 
 
 %% Fast Mode Tests

@@ -100,6 +100,14 @@ function polyMapStats = fcn_MapGen_statsPolytopes(polytopes, varargin)
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Fixed bug where a sample line that misses every polytope was counted as
+%   % hitting one polytope (with ID 0). This made the function stop at random
+%   % with "Unexpected results found in overlap calculations", and made the
+%   % experimental linear density too high on sparse maps (B010)
+% - Sample lines now stay inside the map when the map is too short to leave
+%   % a margin of 2 radii at its top and bottom
 
 % TO-DO:
 % 
@@ -350,13 +358,20 @@ avg_r_D = average_max_radius*linear_density;
 NrandomRepeats = 10;
 minY = AABB(2)+2*max_max_radius; % Have to go by 2 times because the search delta_y_range goes this far below and above.
 maxY = AABB(4)-2*max_max_radius;
+if maxY<=minY
+    % The map is too short to leave these margins: use its full height
+    minY = AABB(2);
+    maxY = AABB(4);
+end
 range_y = maxY - minY;
 random_y_values_to_try = rand(NrandomRepeats,1)*range_y + minY;
 
 delta_y_range = linspace(-max_max_radius*2,max_max_radius*2,31)';
 ratio_overlaps = 0*delta_y_range;
 
-% Loop through the y-values
+% Loop through the y-values. A line that hits no polytopes has no polytopes
+% to compare with its neighbors, so it is left out of the average.
+NlinesWithHits = 0;
 for ith_try = 1:NrandomRepeats
     % Find overlap for this y-case
     this_y = random_y_values_to_try(ith_try);
@@ -364,11 +379,21 @@ for ith_try = 1:NrandomRepeats
         this_y, AABB,all_walls_start_no_nan,all_walls_end_no_nan,...
         delta_y_range);
 
-    % Average results
-    ratio_overlaps = ratio_overlaps + (1/NrandomRepeats)*this_overlap;
+    if isempty(this_overlap)
+        continue; % This line hit no polytopes
+    end
+
+    % Add up the results
+    NlinesWithHits = NlinesWithHits + 1;
+    ratio_overlaps = ratio_overlaps + this_overlap;
     if this_overlap(16)~=1 || this_overlap(1)~=0 || this_overlap(end)~=0
         error('Unexpected results found in overlap calculations between adjacent paths.');
     end
+end
+
+% Average results (all zeros if no line hit a polytope)
+if NlinesWithHits>0
+    ratio_overlaps = ratio_overlaps/NlinesWithHits;
 end
 ratio_overlaps_ySampling = delta_y_range;
 
@@ -381,15 +406,26 @@ end
 
 firstIndex = find(ratio_overlaps~=0,1,'first');
 lastIndex = find(ratio_overlaps~=0,1,'last');
-maxSimilarPathWidth = delta_y_range(lastIndex) - delta_y_range(firstIndex);
+if isempty(firstIndex)
+    maxSimilarPathWidth = nan; % No line hit a polytope: width is unknown
+else
+    maxSimilarPathWidth = delta_y_range(lastIndex) - delta_y_range(firstIndex);
+end
 
 %% Find the experimental linear density
 % Samples at 10 points in y direction, evenly spaced
 
-y_search_range = linspace(...
-    AABB(2)+average_max_radius*2,...
-    AABB(4)-average_max_radius*2,...
-    10)';
+NdensityLines = 10;
+lowestY  = AABB(2)+average_max_radius*2;
+highestY = AABB(4)-average_max_radius*2;
+if highestY<=lowestY
+    % The map is too short to leave these margins: use its full height,
+    % split into equal bands with one line in the middle of each
+    bandHeight = (AABB(4)-AABB(2))/NdensityLines;
+    lowestY  = AABB(2)+bandHeight/2;
+    highestY = AABB(4)-bandHeight/2;
+end
+y_search_range = linspace(lowestY, highestY, NdensityLines)';
 line_crossing_hits = fcn_INTERNAL_findLinearDensityStats(...
     y_search_range, AABB, all_walls_start_no_nan,all_walls_end_no_nan);
 
@@ -716,7 +752,8 @@ end
 function polytopes_hit = fcn_INTERNAL_findPolysCrossedAtY(...
     y_value,AABB,walls_start,walls_end)
 % Finds the polytopes that are passed through if a projection is made at a
-% y-value offset. Saves the IDs of the polytopes that were hit.
+% y-value offset. Saves the IDs of the polytopes that were hit, one per row.
+% If no polytopes were hit, the result is empty (0 rows).
 
 width = AABB(3)-AABB(1);
 
@@ -742,7 +779,7 @@ bisector_end = [AABB(3)+0.1*width,  y_value];
 if ~all(isnan(walls_that_were_hit))
     polytopes_hit = unique(walls_start(walls_that_were_hit,3));
 else
-    polytopes_hit = 0;
+    polytopes_hit = zeros(0,1);
 end
 
 end % Ends fcn_INTERNAL_findPolysCrossedAtY
@@ -762,7 +799,8 @@ function ratio_overlaps = fcn_INTERNAL_findRatioOverlaps(...
 % another adjacent path, if they are both going in the same direction but
 % offset from each other. For maps to be reused at different areas, their
 % ratios at different areas should be zero; otherwise, the results will be
-% correlated to each other.
+% correlated to each other. If the midpoint line hits no polytopes, there is
+% nothing to compare and the result is empty.
 
 flag_do_debug = 0;
 fig_for_debug = 999; %#ok<NASGU>
@@ -779,6 +817,10 @@ if flag_do_debug
         'k-','Linewidth',3);
 end
 
+if 0==original_num_hit
+    ratio_overlaps = [];
+    return;
+end
 
 ratio_overlaps = zeros(length(delta_y_range(:,1)),1);
 for ith_y = 1:length(delta_y_range)

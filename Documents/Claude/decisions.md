@@ -61,3 +61,23 @@ Affects: B004, B005; fcn_MapGen_polytopesPredictUnoccupancyRatio, fcn_MapGen_pol
 "A: Keep as written (Recommended)": the work queue's goals are G1 (MapGen follows the current IVSG template), G2 (every function and demo runs without error) and G3 (function names follow the IVSG naming rules without breaking callers), as drafted at the move to cards.  ← Q009
 Why: (no reason given)
 Affects: Documents/Claude/work_queue.md, Goals and every card's Goal field.
+
+## D011 · 2026-12-24, between 11:12 and 11:18 PM ET (answer seen) · Sean Brennan
+"A: Take all, fix now (Recommended)": the five requests REQ_BoundedAStar_W014, REQ_DebugTools_W055, REQ_HighSpeedSteadyState_W009, REQ_HighSpeedSteadyState_W013 and REQ_VertexSkeleton_W037 are taken and fixed on a claude/ branch, for one new MapGen release that Sean makes. VertexSkeleton gets the README and header note now; moving callers to it is a later item.  ← Q010
+Why: (no reason given)
+Affects: W012, W013, B009, B010, B011.
+
+## D012 · 2026-12-24, between 11:12 and 11:18 PM ET (answer seen) · Sean Brennan
+"A: Count a miss as 0 (Recommended)": in fcn_MapGen_statsPolytopes, a sample line that misses every obstacle counts as 0 obstacles hit in the linear density (it counted as 1).  ← Q011
+Why: (no reason given; the question said that numbers for sparse maps go down)
+Affects: B010, fcn_MapGen_statsPolytopes, and the functions that read its linear density.
+
+## D013 · 2026-12-24, between 11:12 and 11:18 PM ET (answer seen) · Sean Brennan
+"(A), but let's expose an option to pass in an RNG seed value so that, if desired, the same costs can be generated over/over": the random cost in fcn_MapGen_polytopesFillFieldsFromVertices is intended; it is documented, and an optional seed is added.  ← Q012
+Why: "so that, if desired, the same costs can be generated over/over"
+Affects: W012, fcn_MapGen_polytopesFillFieldsFromVertices (the 'CostSeed' option).
+
+## D014 · 2026-12-24, between 11:31 and 11:33 PM ET (answer seen) · Sean Brennan
+"A: Bootstrap now, demos later (Recommended)": before the release, bootstrap v1.8 and the installer are copied from the Templates repo, DebugTools is listed in dependencies.json, and the result is tested. The header keeps template release v1.4; the demos are rewritten as panels in a later work item (W008).  ← Q013
+Why: Sean asked at 11:31 PM to "confirm code is up to latest template version. If so, prep for a release"; it was not (v1.4, latest v1.10), and three repos wait for the fixes.
+Affects: W012, W008, script_demo_MapGen.m, Installer/, dependencies.json, README.md.

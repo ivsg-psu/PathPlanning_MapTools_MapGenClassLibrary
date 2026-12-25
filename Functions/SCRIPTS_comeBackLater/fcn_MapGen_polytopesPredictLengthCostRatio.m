@@ -51,6 +51,9 @@ function [field_small_choice_angles,field_big_choice_angles,r_lc_estimates] =...
 % 2025_07_16 by Sean Brennan
 % -- cleaned up documentation and typos
 % -- turned on fast mode for all internal calls to external functions
+% 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- reads field_stats.experimental_linear_density_mean, the field that
+%    % fcn_MapGen_statsPolytopes makes. The rest is still unfinished
 
 % TO DO
 % -- none
@@ -274,7 +277,7 @@ linear_density = field_stats.linear_density;
 linear_density_int = round(linear_density,0);
 unocc_ests = fcn_MapGen_polytopesPredictUnoccupancyRatio(pre_shrink_polytopes, polytopes, gap_size, -1);
 N_int_from_shrink_dist = (sqrt(unocc_ests.A_unocc_est_poly_fit)*1)/(gap_size*sind(shrink_ang/2));
-N_int_actual = field_stats.linear_density_mean;
+N_int_actual = field_stats.experimental_linear_density_mean;
 N_int_linear = linear_density*(1-(gap_size/2)/R_bar_initial);
 s_divergence_heights = sort(divergence_heights);
 worst_divergence_heights = s_divergence_heights(end-linear_density_int+1:end);

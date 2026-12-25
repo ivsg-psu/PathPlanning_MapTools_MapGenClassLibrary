@@ -10,7 +10,7 @@ function [filled_polytopes] = fcn_MapGen_polytopesFillFieldsFromVertices(polytop
 %    [filled_polytopes] = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes,
 %    (is_nonconvex),...
 %    (figNum),...
-%    )
+%    ('CostSeed', costSeed))
 %
 % INPUTS:
 %
@@ -28,9 +28,18 @@ function [filled_polytopes] = fcn_MapGen_polytopesFillFieldsFromVertices(polytop
 %      variable types to be displayed as output and as well makes the input
 %      check process verbose.
 %
+%      'CostSeed', costSeed: a name and value, given after all the other
+%      inputs. The cost of each polytope is a random number from 0 to 1, so
+%      by default two equal calls give different costs. If costSeed is
+%      given (a whole number, 0 or larger), the costs are made from this
+%      seed: the same seed gives the same costs every time. MATLAB's own
+%      random numbers (see "help rng") are then neither used nor changed.
+%      If empty, the costs are random as usual.
+%
 % OUTPUTS:
 %
-%     filled_polytopes: the polytopes array with all fields completed
+%     filled_polytopes: the polytopes array with all fields completed. The
+%     cost field is random: see 'CostSeed' above.
 %
 % DEPENDENCIES:
 %
@@ -74,6 +83,11 @@ function [filled_polytopes] = fcn_MapGen_polytopesFillFieldsFromVertices(polytop
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
+%
+% 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added the 'CostSeed' option, so that the same random costs can be made
+%   % again. Calls without it work as before
+% - Header now says that the cost field is random
 
 % TO-DO:
 % 
@@ -87,9 +101,20 @@ function [filled_polytopes] = fcn_MapGen_polytopesFillFieldsFromVertices(polytop
 % Check if flag_max_speed set. This occurs if the figNum variable input
 % argument (varargin) is given a number of -1, which is not a valid figure
 % number.
-MAX_NARGIN = 3; % The largest Number of argument inputs to the function
+MAX_NARGIN = 3; % The largest Number of argument inputs to the function, not counting 'CostSeed' and its value
+
+% Take the 'CostSeed' name and its value off the end of the inputs, if they
+% are there. What is left are the older inputs, in their usual order.
+costSeed = [];
+Ninputs = nargin;
+if Ninputs>=3 && (ischar(varargin{end-1}) || isstring(varargin{end-1})) && strcmpi(varargin{end-1},'CostSeed')
+    costSeed = varargin{end};
+    varargin = varargin(1:end-2);
+    Ninputs = Ninputs - 2;
+end
+
 flag_max_speed = 0;
-if (nargin==MAX_NARGIN && isequal(varargin{end},-1))
+if (Ninputs==MAX_NARGIN && isequal(varargin{end},-1))
     flag_do_debug = 0; % % % % Flag to plot the results for debugging
     flag_check_inputs = 0; % Flag to perform input checking
     flag_max_speed = 1;
@@ -131,11 +156,18 @@ if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
         % Are there the right number of inputs?
-        narginchk(1,MAX_NARGIN);
+        if Ninputs>MAX_NARGIN
+            error('Too many inputs: expected at most polytopes, is_nonconvex and figNum, then optionally ''CostSeed'' and its value.');
+        end
 
         % Check the polytopes input, make sure it has vertices
         if ~isfield(polytopes,'vertices')
             error('Field of vertices was not found');
+        end
+
+        % Check the costSeed input, if given
+        if ~isempty(costSeed)
+            validateattributes(costSeed,{'numeric'},{'scalar','integer','nonnegative','<',2^32},mfilename,'costSeed');
         end
 
     end
@@ -143,7 +175,7 @@ end
 
 % Does user specify if not convex?
 is_nonconvex = 0;
-if nargin >= 2
+if Ninputs >= 2
     temp = varargin{1};
     if ~isempty(temp) % Make sure the user is not giving empty input
         is_nonconvex = temp;
@@ -152,7 +184,7 @@ end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && (MAX_NARGIN == nargin) 
+if (0==flag_max_speed) && (MAX_NARGIN == Ninputs)
     temp = varargin{end};
     if ~isempty(temp) % Did the user NOT give an empty figure number?
         figNum = temp;
@@ -176,6 +208,15 @@ end
 % Initialize variables
 filled_polytopes = polytopes;
 num_poly = length(polytopes);
+
+% Make one random cost per polytope. With a costSeed, the numbers come from
+% a separate random number stream, so MATLAB's own stream is not changed.
+if isempty(costSeed)
+    costs = rand(num_poly,1);
+else
+    costStream = RandStream('mt19937ar','Seed',double(costSeed));
+    costs = rand(costStream,num_poly,1);
+end
 
 % Loop over each polytope, filling in data for each
 for ith_poly = 1:num_poly
@@ -231,7 +272,7 @@ for ith_poly = 1:num_poly
     filled_polytopes(ith_poly).mean_radius = ...
         mean(radii);
     filled_polytopes(ith_poly).radii = radii;
-    filled_polytopes(ith_poly).cost = rand;
+    filled_polytopes(ith_poly).cost = costs(ith_poly);
 
     % Fill in empty parent_poly_id
     filled_polytopes(ith_poly).parent_poly_id = [];

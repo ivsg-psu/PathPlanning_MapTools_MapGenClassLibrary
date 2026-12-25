@@ -9,6 +9,11 @@ function [new_vertices, new_projection_vectors, cut_distance] = ...
 % Calculates the VertexSkeleton for a polytope, i.e. where the vertices
 % would land if the polytope were shrunk.
 %
+% NOTE: this is MapGen's older copy of the vertex skeleton code. The
+% maintained version is the VertexSkeleton library (functions fcn_VSkel_*),
+% release VSkel_2026_12_15 or newer:
+% https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton
+%
 % FORMAT:
 %
 % [new_vertices, new_projection_vectors, cut_distance] = ...
@@ -66,6 +71,8 @@ function [new_vertices, new_projection_vectors, cut_distance] = ...
 % 2025_11_09 - S. Brennan
 % -- Shut off warnings (line 222) as these should go away when
 %    % transitioning vertex skeleton to VSkel library
+% 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- Header names VertexSkeleton as the maintained version of this code
 
 % TO DO
 % -- none

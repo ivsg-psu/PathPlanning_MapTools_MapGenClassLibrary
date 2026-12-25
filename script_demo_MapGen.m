@@ -4,6 +4,8 @@
 %
 % IVSG template: main demo v1.4 (2026-12-06)
 % IVSG template release: v1.4 (2026-12-06)
+% (The IVSG BOOTSTRAP block below is newer, v1.8. The template release stays
+% v1.4 until the demo scripts are written as panels, as v1.6 asks.)
 
 % REVISION HISTORY:
 % 
@@ -223,24 +225,14 @@
 % (new release)
 %
 % 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
-% - Moved to IVSG template release v1.4 (bootstrap v1.3); plan and
-%   % reasons in Documents/Documentation_MapGenClassLibrary_templateMigration.md
-%   % * This script's settings are gathered in "Settings for this repo
-%   %   % (EDIT HERE)": short name MapGen, expected release 2025b, the
-%   %   % folders put on the path (now with DemoScripts)
-%   % * Dependencies (PathClass, Geometry) are listed in dependencies.json
-%   %   % at the repo root, no longer in this script
-%   % * The install code is the template's standard installer section and
-%   %   % the verbatim IVSG BOOTSTRAP block at the end of this file
-%   % * Installer/fcn_DebugTools_autoInstallRepos.m is the copy from the
-%   %   % Templates repo
-%   % * The 11 script_demo_ files moved from Functions to DemoScripts, and
-%   %   % this script opens with a menu of them (skipped under matlab -batch)
-%   % * README.md: install steps, Directories and Dependencies brought up
-%   %   % to date
-% - In fcn_GridMapGen_generateRandomOccupancyMap
-%   % * the matrix seedMap check reads 'positive_2orMorecolumn_of_numbers',
-%   %   % so a one-column seedMap is refused (from DebugTools' request W046)
+% - Moved to IVSG template release v1.4: see README.md, "Major release
+%   % versions", release MapGenClass_v2026_12_24
+%
+% 2026_12_24 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Bug fixes asked for by other repos, and install code IVSG BOOTSTRAP
+%   % v1.8: see README.md, "Major release versions", release
+%   % MapGenClass_v2026_12_24
+% (new release)
 
 
 % TO-DO:
@@ -305,10 +297,10 @@ if 1==0
 
     % Make sure there's not figNum
     queryString = '% --';
-    flagsStringWasFoundInFilesRaw = fcn_DebugTools_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, (-1));
+    flagsStringWasFoundInFilesRaw = arrayfun(@(f) contains(fileread(fullfile(f.folder,f.name)), queryString), fileListFunctionsFolderNoDirectories);
     % flagsStringWasFoundInFiles = fcn_INTERNAL_removeFromList(flagsStringWasFoundInFilesRaw, fileListFunctionsFolderNoDirectories,'script_test_all_functions');
     if sum(flagsStringWasFoundInFilesRaw)>0
-        fcn_DebugTools_directoryStringQuery(fileListFunctionsFolderNoDirectories, queryString, 1);
+        disp({fileListFunctionsFolderNoDirectories(flagsStringWasFoundInFilesRaw).name}');
         error('A "%s" was found in one of the functions - see listing above.', queryString);
     end
 end
@@ -318,6 +310,7 @@ end
 st = dbstack; 
 thisFile = which(st(1).file);
 [filepath,name,ext] = fileparts(thisFile);
+repoSettings.StartFolder = pwd; % where MATLAB was, before the cd: the bootstrap says so if it differs
 cd(filepath);
 
 %% Settings for this repo (EDIT HERE)
@@ -1971,7 +1964,7 @@ fcn_MapGen_statsPolytopes(...
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
-%% IVSG BOOTSTRAP v1.3 (2026-12-06) BEGIN %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% IVSG BOOTSTRAP v1.8 (2026-12-23) BEGIN %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Copy this block verbatim from Errata_MATLAB_Templates. Do not edit it:
 % everything a repo changes is in "Settings for this repo (EDIT HERE)" at
 % the top of this file. A newer version of this block is copied over the
@@ -2038,18 +2031,26 @@ if exist(utilitiesFolderSearch,'dir')
 		end
 		[~, sortOrder] = sort(sortKeys);
 
-		flag_previousInstallFound = true; % Mark flag that it was found
-		mostRecentDebugInstall = fullfile(utilitiesFolderSearch, folderNames{sortOrder(end)}, 'Functions');
+		% Use the newest release that holds the installer. An old one (such
+		% as a DebugTools_v2023_... folder left by the 2023 zip installer)
+		% may not have it; if none has it, Installer/ is used instead.
+		for ith_folder = flip(sortOrder)
+			mostRecentDebugInstall = fullfile(utilitiesFolderSearch, folderNames{ith_folder}, 'Functions');
+			if exist(fullfile(mostRecentDebugInstall,'fcn_DebugTools_autoInstallRepos.m'),'file')
+				flag_previousInstallFound = true; % Mark flag that it was found
 
-		currentFolder = pwd; % Save the current folder
+				currentFolder = pwd; % Save the current folder
 
-		cd(mostRecentDebugInstall); % Move into the utilities folder
+				cd(mostRecentDebugInstall); % Move into the utilities folder
 
-		% Create the function handle
-		func_handle_autoInstallRepos = @fcn_DebugTools_autoInstallRepos;
+				% Create the function handle
+				func_handle_autoInstallRepos = @fcn_DebugTools_autoInstallRepos;
 
-		% Return to the root directory
-		cd(currentFolder);
+				% Return to the root directory
+				cd(currentFolder);
+				break;
+			end
+		end
 	end
 end
 end % Ends fcn_INTERNAL_checkForPriorDebugInstall
@@ -2074,38 +2075,39 @@ end % fcn_INTERNAL_checkForAutoinstall
 %% fcn_INTERNAL_setupWorkspace
 function fcn_INTERNAL_setupWorkspace(repoSettings)
 
+%% Check the repo's folder first
+% Before the install, so that a folder the installer cannot work in gets a
+% clear message, not an error from inside the installer. First, which folder
+% this is, and whether a cloud service is syncing it (warnings only: they
+% never stop or wait)
+if isfield(repoSettings,'StartFolder')
+	startFolder = repoSettings.StartFolder;
+else
+	startFolder = pwd; % a demo script older than main demo v1.8 does not record it
+end
+fcn_INTERNAL_checkRepoLocation(pwd, startFolder);
+fcn_INTERNAL_checkWorkingPath(pwd);
+
 %% Install dependencies
 % The repos this repo needs are listed in dependencies.json at its root.
 % Only direct dependencies are listed there: each library lists its own,
-% and the installer installs those too. DebugTools is always installed
-% first and is never listed.
+% and the installer installs those too. When the list is not empty, the
+% installer installs DebugTools first, then the list. When the list is
+% empty ([]), nothing is installed at all, and the repo runs on its own
+% folders and MATLAB (bootstrap v1.6). So a repo whose own code calls
+% DebugTools functions lists DebugTools like any other library, or better,
+% replaces those calls with MATLAB's own functions (bootstrap v1.8).
 [dependencyURLs, dependencySubfolders, dependencyNames] = fcn_INTERNAL_readDependencyList(fullfile(pwd,'dependencies.json'));
-fprintf(1,'This %s repo needs (dependencies.json): %s\n', repoSettings.RepoShortName, ...
-	strjoin([{'DebugTools'}, dependencyNames], ', '));
-
-% Check if prior installs exist
-[flag_previousDebugFound, func_handle_autoInstallReposDebug] = fcn_INTERNAL_checkForPriorDebugInstall;
-[flag_previousAutoinstallFound, func_handle_autoInstallReposAutoinstall] = fcn_INTERNAL_checkForAutoinstall;
-
-if ~flag_previousDebugFound && ~flag_previousAutoinstallFound
-	error('Installers are missing. Irrecoverable error!');
+if isempty(dependencyNames)
+	fprintf(1,'This %s repo needs no libraries (dependencies.json is empty): nothing to install.\n', repoSettings.RepoShortName);
 else
-	% Decide which autoInstaller to use, defaulting to the most recent
-	% one
-	if flag_previousDebugFound
-		func_handle_autoInstallRepos = func_handle_autoInstallReposDebug;
-	else
-		func_handle_autoInstallRepos = func_handle_autoInstallReposAutoinstall;
-	end
+	% DebugTools is named first, and only once if it is listed too. It is
+	% known by its URL, as in the installer
+	flagIsDebugTools = contains(dependencyURLs, 'DebugTools', 'IgnoreCase', true);
+	fprintf(1,'This %s repo needs (dependencies.json): %s\n', repoSettings.RepoShortName, ...
+		strjoin([{'DebugTools'}, dependencyNames(~flagIsDebugTools)], ', '));
+	fcn_INTERNAL_installLibraries(dependencyURLs, dependencySubfolders);
 end
-
-% Clear prior global variable flags
-clear global FLAG_*
-
-% Call the function to do the install. Offline (or near GitHub's hourly
-% limit), the installer itself uses the newest installed release of each
-% library, and stops with one error listing any that are missing.
-func_handle_autoInstallRepos(dependencyURLs, dependencySubfolders, (0), (-1));
 
 %% Class repos only: create the Submissions and StudentWork folders
 % Done before the path is set, so that Submissions exists when it is added
@@ -2126,14 +2128,34 @@ for ith_folder = 1:length(this_project_folders)
 	thisFolder = this_project_folders{ith_folder};
 	fprintf(1,'\t\tAdding subfolder: %s\n',thisFolder);
 end
-fcn_DebugTools_addSubdirectoriesToPath(pwd,this_project_folders)
+if exist('fcn_DebugTools_addSubdirectoriesToPath','file')
+	fcn_DebugTools_addSubdirectoriesToPath(pwd,this_project_folders)
+else
+	% No DebugTools (an empty dependency list): MATLAB's own addpath, each
+	% folder with its subfolders
+	for ith_folder = 1:length(this_project_folders)
+		thisFolder = fullfile(pwd, this_project_folders{ith_folder});
+		if exist(thisFolder,'dir')
+			addpath(genpath(thisFolder));
+		end
+	end
+end
 
 % Take off the path any folders that could hide this repo's functions
 % (other repos' library copies, older releases, same-named functions).
 % This session only: restarting MATLAB gives back the usual path. The
 % check keeps this working with a DebugTools older than the function.
+% Report="oneLine" has DebugTools say in one line what it took off. An
+% offline computer may still have a DebugTools older than 2026_12_12,
+% which stops with an error on Report before doing anything: then the call
+% is made without it. Any other error simply happens again in that call.
+% With no DebugTools (an empty dependency list) this step is skipped.
 if exist('fcn_DebugTools_cleanPath','file')
-	fcn_DebugTools_cleanPath(RepoRoot=pwd);
+	try
+		fcn_DebugTools_cleanPath(RepoRoot=pwd, Report="oneLine");
+	catch
+		fcn_DebugTools_cleanPath(RepoRoot=pwd);
+	end
 end
 
 
@@ -2158,36 +2180,158 @@ if ~strcmpi(thisVersion,expectedRelease)
 	warning("off","backtrace");
 	if thisVersionYear<expectedYear
 		warning('Expected MATLAB release %s, but found older release %s instead.',expectedRelease,thisVersion);
-		fcn_DebugTools_cprintf('*red','Many errors may be introduced by using an older MATLAB version.\n Users of out-of-date versions are far more likely to face additional challenges in running this code.\n');
+		fcn_INTERNAL_printRed('Many errors may be introduced by using an older MATLAB version.\n Users of out-of-date versions are far more likely to face additional challenges in running this code.\n');
 	else
 		warning('Expected MATLAB release %s, but found release %s instead.',expectedRelease,thisVersion);
-		fcn_DebugTools_cprintf('*red','Other versions have not been tested yet but should work.\nPlease report any code discrepancies so that the code can remain up-to-date!\n');
+		fcn_INTERNAL_printRed('Other versions have not been tested yet but should work.\nPlease report any code discrepancies so that the code can remain up-to-date!\n');
 	end
 	warning(saved);
-	fprintf(1,'Press any key to continue.\n');
-	pause;
+	fcn_INTERNAL_waitForKey;
 end
-
-thisPath = pwd;
-
-% Confirm that path contains no spaces
-if contains(thisPath,' ')
-	warning('A space character was found in the working path: %s. Spaces in file names and paths can cause evaluation errors in some of the functions within this code set.',thisPath);
-	fcn_DebugTools_cprintf('*red','Please consider installing the code into a folder that has no spaces.');
-	fprintf(1,'Press any key to continue.\n');
-	pause;
-end
-
-% Confirm that path contains no minus signs
-if contains(thisPath,'-')
-	warning('A minus character was found in the working path: %s. Minus signs in file names and paths will cause evaluation errors in some of the functions within this code set.',thisPath);
-	fcn_DebugTools_cprintf('*red','Please re-install the code into a folder that has no minus signs in the path name.');
-	fprintf(1,'Press any key to continue.\n');
-	pause;
-end
-
 
 end % Ends fcn_INTERNAL_setupWorkspace
+
+%% fcn_INTERNAL_installLibraries
+function fcn_INTERNAL_installLibraries(dependencyURLs, dependencySubfolders)
+% Installs DebugTools, then the listed libraries, with the newest installer
+% to hand: the one in the newest Utilities/DebugTools_* release that has
+% it, else the copy in Installer/. With empty lists it installs DebugTools
+% alone (the release check uses this, as it needs DebugTools).
+[flag_previousDebugFound, func_handle_autoInstallReposDebug] = fcn_INTERNAL_checkForPriorDebugInstall;
+[flag_previousAutoinstallFound, func_handle_autoInstallReposAutoinstall] = fcn_INTERNAL_checkForAutoinstall;
+
+if ~flag_previousDebugFound && ~flag_previousAutoinstallFound
+	error('Installers are missing. Irrecoverable error!');
+else
+	% Decide which autoInstaller to use, defaulting to the most recent
+	% one
+	if flag_previousDebugFound
+		func_handle_autoInstallRepos = func_handle_autoInstallReposDebug;
+	else
+		func_handle_autoInstallRepos = func_handle_autoInstallReposAutoinstall;
+	end
+end
+
+% Clear prior global variable flags
+clear global FLAG_*
+
+% Call the function to do the install. Offline (or near GitHub's hourly
+% limit), the installer itself uses the newest installed release of each
+% library, and stops with one error listing any that are missing.
+func_handle_autoInstallRepos(dependencyURLs, dependencySubfolders, (0), (-1));
+end % Ends fcn_INTERNAL_installLibraries
+
+%% fcn_INTERNAL_printRed
+function fcn_INTERNAL_printRed(messageText)
+% Prints a warning's explanation in red with DebugTools' cprintf when it
+% is installed; else in plain text (an empty dependency list installs no
+% DebugTools)
+if exist('fcn_DebugTools_cprintf','file')
+	fcn_DebugTools_cprintf('*red', messageText);
+else
+	fprintf(1, messageText);
+end
+end % Ends fcn_INTERNAL_printRed
+
+%% fcn_INTERNAL_checkRepoLocation
+function fcn_INTERNAL_checkRepoLocation(repoFolder, startFolder)
+% Says which folder the demo runs from, so that a second or older copy run
+% by mistake is noticed, and warns when that folder is inside a
+% cloud-synced one. It only prints: it never stops the demo or waits for a
+% key, so it cannot get in the way when time is short (bootstrap v1.7).
+fprintf(1,'Running from this folder: %s\n', repoFolder);
+if ~strcmpi(startFolder, repoFolder)
+	fprintf(1,'\tMATLAB''s current folder was different: %s\n', startFolder);
+	fprintf(1,'\tIt has been changed to the folder above. If that is not the copy you meant to run, open the demo script in the copy you want and run it there.\n');
+end
+
+syncService = fcn_INTERNAL_findSyncService(repoFolder);
+if ~isempty(syncService)
+	saved = warning("query","backtrace");
+	warning("off","backtrace");
+	warning(['This repo is inside a folder that %s keeps in sync: %s\n' ...
+		'%s changes files while you work, so git can show nearly every file ' ...
+		'as changed, and pulls can fail. The demo goes on, but please clone ' ...
+		'the repo again into a folder outside %s, for example C:\\GitHub, and ' ...
+		'work in that copy.'], syncService, repoFolder, syncService, syncService);
+	warning(saved);
+end
+end % Ends fcn_INTERNAL_checkRepoLocation
+
+%% fcn_INTERNAL_findSyncService
+function syncService = fcn_INTERNAL_findSyncService(thisFolder)
+% The name of the cloud service that syncs this folder, or '' for none. A
+% folder counts as synced when a folder in its path is named as the
+% service names its own, or when it is inside a folder that Windows lists
+% in the OneDrive environment variables. Uses only MATLAB's own functions.
+syncService = '';
+
+% Each service, and the names it gives its folders (whole folder names, so
+% a repo called "DropboxTools" or "ToolBox" is not taken for one)
+serviceNames = {
+	'OneDrive',     '^OneDrive([ -].*)?$';                 % "OneDrive - Penn State"; "OneDrive-PennState" on a Mac
+	'Dropbox',      '^Dropbox([ -]*\(.*\))?$';             % "Dropbox (Personal)"
+	'Google Drive', '^(Google ?Drive([ -].*)?|My Drive)$'; % "GoogleDrive-name@..." on a Mac
+	'iCloud Drive', '^(iCloud ?Drive|Mobile Documents|com~apple~CloudDocs)$';
+	'Box',          '^Box( Sync|-.*)?$'};                  % "Box-Box" on a Mac
+folderNames = regexp(thisFolder, '[\\/]+', 'split');
+for ith_service = 1:size(serviceNames,1)
+	if any(~cellfun(@isempty, regexpi(folderNames, serviceNames{ith_service,2}, 'once')))
+		syncService = serviceNames{ith_service,1};
+		return;
+	end
+end
+
+% OneDrive can sync a folder of any name; Windows lists its folders here
+for variableName = {'OneDrive','OneDriveCommercial','OneDriveConsumer'}
+	syncedFolder = regexprep(getenv(variableName{1}), '[\\/]+$', '');
+	if ~isempty(syncedFolder) && (strcmpi(thisFolder, syncedFolder) || ...
+			startsWith(thisFolder, [syncedFolder filesep], 'IgnoreCase', true))
+		syncService = 'OneDrive';
+		return;
+	end
+end
+end % Ends fcn_INTERNAL_findSyncService
+
+%% fcn_INTERNAL_checkWorkingPath
+function fcn_INTERNAL_checkWorkingPath(thisPath)
+% Checks the folder the repo is in, before anything is installed, so the
+% warning comes first even if something later fails. Uses only MATLAB's
+% own functions, because DebugTools may not be installed yet.
+% - A minus sign in the path (a plain "git clone" of a repo named
+%   ivsg-psu-... gives one in the repo's own folder name) or a space may
+%   cause errors in some functions: a warning, then a wait for a key.
+%   (Installers older than DebugTools_2026_12_14 stop with "Invalid use of
+%   operator." in a folder whose name has a minus sign.)
+saved = warning("query","backtrace");
+warning("off","backtrace");
+if contains(thisPath,'-')
+	warning(['A minus sign was found in the path: %s\n' ...
+		'Minus signs in folder names can cause errors in some functions, and ' ...
+		'installers older than DebugTools_2026_12_14 stop on them. Please ' ...
+		'consider renaming the folder (for example, replace each - with _).'], thisPath);
+	fcn_INTERNAL_waitForKey;
+end
+if contains(thisPath,' ')
+	warning(['A space was found in the path: %s\n' ...
+		'Spaces in folder names can cause errors in some functions. Please ' ...
+		'consider moving the repo into a folder that has no spaces in its path.'], thisPath);
+	fcn_INTERNAL_waitForKey;
+end
+warning(saved);
+end % Ends fcn_INTERNAL_checkWorkingPath
+
+%% fcn_INTERNAL_waitForKey
+function fcn_INTERNAL_waitForKey
+% Waits for a key after a warning, so it can be read. Started with -batch,
+% MATLAB has no one to press a key (and pause with no arguments stops with
+% an error there), so it goes on at once.
+if batchStartupOptionUsed
+	return;
+end
+fprintf(1,'Press any key to continue.\n');
+pause;
+end % Ends fcn_INTERNAL_waitForKey
 
 %% fcn_INTERNAL_readDependencyList
 function [dependencyURLs, dependencySubfolders, dependencyNames] = fcn_INTERNAL_readDependencyList(listFile)
@@ -2228,4 +2372,4 @@ for ith_repo = 1:length(dependencyList)
 end
 end % Ends fcn_INTERNAL_readDependencyList
 
-%% IVSG BOOTSTRAP v1.3 (2026-12-06) END %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%% IVSG BOOTSTRAP v1.8 (2026-12-23) END %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
