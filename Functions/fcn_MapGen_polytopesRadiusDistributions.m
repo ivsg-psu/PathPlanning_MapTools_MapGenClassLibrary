@@ -62,6 +62,13 @@ function poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, va
 % - Reads field_stats.experimental_linear_density_mean, the field that
 %   % fcn_MapGen_statsPolytopes makes; the old name linear_density_mean
 %   % does not exist, so every call errored (B004)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Fixed the error with a figure number and fewer than 500 polytopes (B008)
+% - The figure figNum shows the effective depths; it was left empty
+% - No longer prints a histogram's properties, or writes d_eff_*.fig files
+%   % into the current folder
+% - Much faster: the inner loop over depths is one step. Same answers
 
 % TO-DO:
 % 
@@ -277,7 +284,7 @@ for ith_poly = 1:length(polytopes)
         figure(12345324)
         clf;
         % plot histogram of single polytope
-        h = histogram(1000*r_of_theta_all_sides)
+        h = histogram(1000*r_of_theta_all_sides);
         box on
         xlabel('radius value, R [m]')
         ylabel('count')
@@ -361,28 +368,19 @@ for ith_poly = 1:length(polytopes)
     % loop through all possible offets (i.e. strike positions)
     for j = 1:1:length(o)
         offset = o(j);
-        % initialize effective depth
-        effective_depth = 0;
         % integrate over all probabilities
         delta_d = 0.1;
         d_max = sqrt(max(1000*max(r_of_theta_all_sides))^2-offset^2); % TODO
         if ~isreal(d_max)
             d_max = 0;
         end
-        for i = 0:delta_d:d_max
-            % expected value is P(R)*delta_R
-            % delta_R = bin_center(i+1)-bin_center(i);
-            current_d = i;%delta_d*(i-1);
-            R_at_current_d = sqrt(current_d^2+offset^2);
-            % the r we're at may not be have an associated probability
-            % so let's find the closest R we have prob for
-            [~,closest_index] = min(abs(bin_center-R_at_current_d));
-            % now find prob for this R
-            prob_occ_at_R = 1-N(closest_index);
-            effective_depth = ...
-                effective_depth + ...
-                prob_occ_at_R*delta_d;
-        end
+        % expected value is P(R)*delta_R, added up over all depths d
+        all_d = (0:length(0:delta_d:d_max)-1)*delta_d;
+        R_at_all_d = sqrt(all_d.^2+offset^2);
+        % the r we're at may not be have an associated probability
+        % so let's find the closest R we have prob for, and its prob
+        closest_indices = fcn_INTERNAL_findClosestBins(bin_center, R_at_all_d);
+        effective_depth = sum(1-N(closest_indices))*delta_d;
         effective_depths = [effective_depths,effective_depth];
     end
 
@@ -423,8 +421,9 @@ poly_size_stats.d_eff_avg_eval_at_o_avg = d_eff_avg_eval_at_o_avg;
 
 if flag_do_plots
     plot(o,mean_d_eff,'LineWidth',3,'Color','k')
-    mean(poly_size_stats.effective_depths(5,:),1);
+    % Averages over the first few curves, up to as many as there are
     num_curves = [1,5,20,50,100,500];
+    num_curves = num_curves(num_curves<=size(poly_size_stats.effective_depths,1));
     for i = 1:1:length(num_curves)
         figure(12345329)
         clf
@@ -436,7 +435,6 @@ if flag_do_plots
             xlabel('offset from centroid, o [m]')
             ylabel('effective depth, d_{eff} [m]')
             title(sprintf('Effective depth of a polytope as a function of offset, d_{eff}(o) from %.0d curves',num_curves(i)))
-            savefig(sprintf('d_eff_%d',i))
         end
     end
 end
@@ -466,10 +464,19 @@ end
 
 
 if flag_do_plots
-    figure(figNum)
-    clf;
-
-    
+    % The main result: each polytope's effective depth as a function of the
+    % offset, and their average
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes(figHandle);
+    hold(axesHandle,'on');
+    box(axesHandle,'on');
+    h_each = plot(axesHandle, o, poly_size_stats.effective_depths, 'Color', 0.7*[1 1 1]);
+    h_mean = plot(axesHandle, o, mean_d_eff, 'k-', 'LineWidth', 3);
+    xlabel(axesHandle, 'offset from centroid, o [m]');
+    ylabel(axesHandle, 'effective depth, d_{eff} [m]');
+    title(axesHandle, 'Effective depth of each polytope, and their average');
+    legend(axesHandle, [h_each(1) h_mean], {'each polytope','average'});
 end % Ends the flag_do_plot if statement
 
 if flag_do_debug
@@ -491,4 +498,22 @@ end % Ends main function
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
+%% fcn_INTERNAL_findClosestBins
+function closestIndices = fcn_INTERNAL_findClosestBins(binCenters, values)
+% For each value, the index of the closest bin center; the lower one if two
+% are equally close. The bin centers are evenly spaced, so the place is
+% worked out from the spacing, and only the bins next to it are compared.
+% This gives the same answer as comparing every value with every bin, in a
+% small part of the time.
+Nbins = length(binCenters);
+if Nbins<2
+    closestIndices = ones(size(values));
+    return
+end
+binWidth = binCenters(2)-binCenters(1);
+guesses = floor((values-binCenters(1))/binWidth) + 1;
+candidates = min(max(guesses + [-1; 0; 1; 2], 1), Nbins);
+[~, bestRows] = min(abs(reshape(binCenters(candidates),size(candidates)) - values), [], 1);
+closestIndices = candidates(sub2ind(size(candidates), bestRows, 1:length(values)));
+end % Ends fcn_INTERNAL_findClosestBins
 

@@ -10,21 +10,15 @@
 % - B004 fixed: BUG cases 90002 and 90003 became FAST cases 80001-80002,
 %   % plus DEMO case 10001 and TEST case 20001 without a figure. BUG case
 %   % 90001 (a figure number) still errors, now from B008
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - B008 fixed: BUG case 90001 is now TEST case 20002, and the DEMO case
+%   % gives a figure number. TEST case 20003 checks a square against sums
+%   % worked out here
 
 % TO-DO:
 %
-% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
-% - Slow: each call takes about 2 minutes for 21 polytopes, so this script
-%   % takes about 12 minutes (hidden run, 2026_12_11). The cases should
-%   % print a "this takes about 2 minutes" line (style SHOULD 9), or the
-%   % function's loop at lines 362-385 should be made faster (B008).
-% - With a figure number the function errors (B008, BUG case 90001), so
-%   % the DEMO case leaves the figure number out. When fixed, give the DEMO
-%   % call a figure number.
-% - When plotting, the function calls savefig(sprintf('d_eff_%d',i)) six
-%   % times (line 434), which writes .fig files into the current folder.
-%   % A test run with a figure number would leave those files behind.
-% - An older, unfinished test is in
+% 2026_12_11 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)% - An older, unfinished test is in
 %   % Functions\SCRIPTS_comeBackLater\script_test_fcn_MapGen_polytopesRadiusDistributions.m
 
 
@@ -74,9 +68,8 @@ mapStretchs = [1 1];
 
 % The call, exactly as you would type it:
 %   polytopes - the polytope field to analyze, made above
-% (A figure number, as a second input, errors for now: see BUG case 90001)
-poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes);
-
+%   figNum    - the figure to plot into (omit it for no plot)
+poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, figNum);
 % For automatic testing only: check the results
 % Check variable types
 assert(isstruct(poly_size_stats));
@@ -87,9 +80,8 @@ assert(length(poly_size_stats.expected_radii)==length(polytopes));
 % Check variable values: the mean effective depth is positive
 assert(poly_size_stats.mean_d_eff_scalar > 0);
 
-% Make sure plot did NOT open up (no figure number was given)
-assert(isempty(findall(groot,'Type','figure','Number',figNum)));
-
+% Make sure plot opened up
+assert(~isempty(findobj(findall(groot,'Type','figure','Number',figNum),'Type','line')));
 
 %% Check assertions for basic path operations and function testing
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -129,6 +121,58 @@ assert(poly_size_stats.mean_d_eff_scalar > 0);
 
 % Make sure plot did NOT open up
 assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+
+%% TEST case: A figure number changes no answers, prints nothing, writes no files
+figNum = 20002;
+titleString = sprintf('TEST case: A figure number changes no answers, prints nothing, writes no files');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% For automatic testing only: work in a temporary folder, to see any files
+startFolder = cd(tempdir);
+restoreFolder = onCleanup(@() cd(startFolder));
+Nfiles = length(dir('d_eff_*.fig'));
+
+polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [20 40], [0 0 1 1], [1 1], -1);
+rng(1);
+expected_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, -1);
+rng(1);
+printedText = evalc('poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, figNum);');
+
+assert(isequaln(poly_size_stats, expected_stats));
+assert(isempty(strtrim(printedText)));
+assert(length(dir('d_eff_*.fig'))==Nfiles);
+clear restoreFolder
+
+%% TEST case: The effective depths of a square match a step-by-step sum
+figNum = 20003;
+titleString = sprintf('TEST case: The effective depths of a square match a step-by-step sum');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A square 0.05 wide. The function works in thousandths, so 50 wide there
+clear polytopes
+polytopes(1).vertices = 0.05*[0 0; 1 0; 1 1; 0 1; 0 0];
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 0, -1);
+poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, -1);
+
+% For each offset, add up the chance that the space is occupied over all
+% depths, one step at a time, comparing each distance with every bin
+binCenters = poly_size_stats.bin_edges_all_polys;
+chanceOccupied = poly_size_stats.N_all_polys;
+offsets = poly_size_stats.offsets;
+farthest = 1000*polytopes.max_radius;
+for ith_offset = 1:10:length(offsets)
+    thisDepth = 0;
+    if offsets(ith_offset) <= farthest
+        for depth = 0:0.1:sqrt(farthest^2-offsets(ith_offset)^2)
+            [~, closest] = min(abs(binCenters - sqrt(depth^2+offsets(ith_offset)^2)));
+            thisDepth = thisDepth + chanceOccupied(closest)*0.1;
+        end
+    else
+        [~, closest] = min(abs(binCenters - offsets(ith_offset)));
+        thisDepth = chanceOccupied(closest)*0.1;
+    end
+    assert(abs(thisDepth - poly_size_stats.effective_depths(ith_offset)) < 0.11);
+end
 
 
 %% Fast Mode Tests
@@ -198,43 +242,7 @@ assert(isempty(findall(groot,'Type','figure','Number',figNum)));
 % close all;
 
 %% BUG
-% Found 2026_12_11 (W006). The case below errors on valid inputs, so it is
-% kept inside "if 1==0" until the function is fixed. (Cases 90002 and
-% 90003, the field linear_density_mean, were fixed 2026_12_11 (B004) and
-% are now FAST cases 80001-80002.)
-if 1==0
-
-    % BUG case 90001: a call with a figure number (B008)
-    % Error: Index in position 1 exceeds array bounds. Index must not
-    % exceed 21. (fcn_MapGen_polytopesRadiusDistributions line 433, in its
-    % plotting code). Before erroring it prints histogram objects to the
-    % screen and writes d_eff_*.fig files into the current folder (see
-    % TO-DO).
-    figNum = 90001;
-    figure(figNum); clf;
-
-    % A field of polytopes from Halton points 20 to 40 in the unit square
-    seedGeneratorNames = 'haltonset';
-    seedGeneratorRanges = [20 40];
-    AABBs = [0 0 1 1];
-    mapStretchs = [1 1];
-    [polytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
-        seedGeneratorNames,...  % string or cellArrayOf_strings with the name of the seed generator to use
-        seedGeneratorRanges,... % vector or cellArrayOf_vectors with the range of points from generator to use
-        (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
-        (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
-        (-1));
-
-    % The call, exactly as you would type it:
-    %   polytopes - the polytope field to analyze, made above
-    %   figNum    - the figure to plot into (omit it for no plot)
-    poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, figNum);
-
-    % Expected once fixed: one expected radius per polytope
-    assert(isstruct(poly_size_stats));
-    assert(length(poly_size_stats.expected_radii)==length(polytopes));
-
-end
+% (none open)
 
 %% Fail conditions
 if 1==0
