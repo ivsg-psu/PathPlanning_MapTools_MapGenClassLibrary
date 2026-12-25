@@ -17,25 +17,9 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-24 23:37*
+*As of: 2026-12-25 00:23*
 
-### #1 A new MapGen release carries the fixes that three other repos asked for
-*Five requests from four repos were taken on 2026-12-24 (decisions D011 to D014). The fixes, the newer install code and the release notes are on the branch `claude/2026-12-24-mailbox-fixes`; the merge and the release are left.*
-- **Status:** Now
-- **Goal:** G2
-- **What:** Merge the branch, then make the GitHub release MapGenClass_v2026_12_24. It answers REQ_BoundedAStar_W014, REQ_DebugTools_W055, REQ_HighSpeedSteadyState_W009, REQ_HighSpeedSteadyState_W013 and REQ_VertexSkeleton_W037.
-- **Why:** The other repos get MapGen only through a release, and the last one (November 2025) does not install PathClass and stops at random on small maps.
-- **How:** Sean merges the pull request, then drafts the release with the notes Claude posts (the same text is in README.md, "Major release versions").
-- **Then:** Claude adds Done and Check lines to the five receipts, and closes this card.
-- **Next by:** Sean
-- **Next:** Merge the pull request of `claude/2026-12-24-mailbox-fixes`, then make the release.
-- **Sean's part:** Light: one merge and one release, about 10 minutes.
-- **Duration:** Sean 10 min, Claude 10 min afterwards
-- **Can start:** now
-- **As of:** 2026-12-24 23:37
-- **ID:** W012
-
-### #2 Sean has judged the demo menu's titles and order
+### #1 Sean has judged the demo menu's titles and order
 *The main demo now opens a menu of the 11 demo scripts. A script checked that it runs; whether the titles and order make sense is a person's judgment.*
 - **Status:** Now
 - **Goal:** G1
@@ -51,7 +35,7 @@
 - **As of:** 2026-12-15 01:59
 - **ID:** T001
 
-### #3 The GridMapGen functions carry the repo's prefix, with every caller updated
+### #2 The GridMapGen functions carry the repo's prefix, with every caller updated
 *Sean chose the new names `fcn_MapGen_grid...` (decision D008). Claude may not search other repos, so the rename waits until Sean names the repos that call these functions.*
 - **Status:** Blocked
 - **Goal:** G3
@@ -68,7 +52,7 @@
 - **As of:** 2026-12-15 01:59
 - **ID:** W009
 
-### #4 The 11 demo scripts meet the template's demo-script rules
+### #3 The 11 demo scripts meet the template's demo-script rules
 *The demos were moved into `DemoScripts/` but not rewritten; 7 of them stop with errors (bug B001). Since template v1.6, demos play as panels in one figure, with a menu window and an explanation file each; this is what keeps MapGen at template v1.4 while the latest is v1.10 (decision D014).*
 - **Status:** Now
 - **Goal:** G1
@@ -97,7 +81,7 @@
 
 ### Tests to run
 *T-step ranges and the design file they are in.*
-- T001: card #2 above.
+- T001: card #1 above.
 
 ## Bugs (open)
 *Full B-items are kept here until closed (skill debugging). Fixing them waits on Sean's OK, one at a time (B004 and B005 fixed 2026-12-11, D009).*
@@ -122,6 +106,7 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] W012 The five mailbox requests (REQ_BoundedAStar_W014, REQ_DebugTools_W055, REQ_HighSpeedSteadyState_W009, REQ_HighSpeedSteadyState_W013, REQ_VertexSkeleton_W037) are fixed in release MapGenClass_v2026_12_24: merged and released by Sean as pull request #12 (d00f8ae); receipts marked Done, with REQ__Kit_W087's (2026-12-25)
 - [x] B009 `fcn_MapGen_loadTestMap` found its stored maps only from the repo root. Cause: it looked in `pwd`. Fix: it looks beside its own file. Guard: TEST case 20011, all 9 maps from the temp folder (claude/2026-12-24-mailbox-fixes, 2026-12-24)
 - [x] B010 `fcn_MapGen_statsPolytopes` stopped at random on small or sparse maps, and counted a missed sample line as one hit. Cause: a miss was returned as polytope ID 0. Fix: a miss is an empty list, counted as 0 (D012); lines stay inside maps too short for the margins. Guard: TEST cases 20001 to 20003, 40 seeds each (claude/2026-12-24-mailbox-fixes, 2026-12-24)
 - [x] B011 `fcn_MapGen_loadTestMap` stopped for maps 6 and 8 with a boundary. Cause: the boundary and the stored map had different fields. Guard: TEST case 20010, maps 5 to 9 with a boundary (claude/2026-12-24-mailbox-fixes, 2026-12-24)
