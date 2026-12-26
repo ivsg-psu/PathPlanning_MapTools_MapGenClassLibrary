@@ -11,7 +11,7 @@ function plotFormat = fcn_MapGen_plotFormatFromText(formatText, callerName)
 %
 %      formatText: the plot format, as MATLAB's plot command takes it: a
 %      color letter (b g r c m y k w), a line style (-- -. - :) and a
-%      marker (. o x + * s d v ^ < > p h), in any order. Each part can be
+%      marker (. o x + * s d v ^ < > p h _ |), in any order. Each part can be
 %      left out.
 %
 %      callerName: the name of the function that asks, as text, without
@@ -24,7 +24,8 @@ function plotFormat = fcn_MapGen_plotFormatFromText(formatText, callerName)
 %      LineStyle, Color (as [red green blue], from 0 to 1) and Marker. If
 %      formatText is empty, plotFormat is [].
 %
-%      Text with anything else in it is an error, with the identifier
+%      Text with anything else in it, or with two of the same part, such as
+%      'rg', is an error, with the identifier
 %      MapGen:<callerName>:badPlotFormat
 %
 % DEPENDENCIES:
@@ -49,6 +50,12 @@ function plotFormat = fcn_MapGen_plotFormatFromText(formatText, callerName)
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - first write of function. It replaces
 %   % fcn_DebugTools_extractPlotFormatFromString, with the same results
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Two colors, two line styles or two markers are an error, as in MATLAB's
+%   % plot command. One of them was used, without a word
+% - Knows the markers _ and |
+% - callerName can be a string, "...", too; the error itself failed then
 
 % TO-DO:
 %
@@ -65,9 +72,10 @@ end
 % not read as two of '-'
 parts = {'LineStyle', {'--','-.','-',':'}; ...
          'Color',     {'b','g','r','c','m','y','k','w'}; ...
-         'Marker',    {'.','o','x','+','*','s','d','v','^','<','>','p','h'}};
+         'Marker',    {'.','o','x','+','*','s','d','v','^','<','>','p','h','_','|'}};
 colorRGB = [0 0 1; 0 1 0; 1 0 0; 0 1 1; 1 0 1; 1 1 0; 0 0 0; 1 1 1]; % one row for each color letter
 
+callerName = char(callerName);
 if ~(ischar(formatText) || isStringScalar(formatText) || isequal(formatText,[]))
     error(['MapGen:' callerName ':badPlotFormat'], ...
         'The plot format must be text, such as ''r--o'', but it is of class %s.', class(formatText));
@@ -81,6 +89,11 @@ for ith_part = 1:size(parts,1)
     for ith_choice = 1:numel(parts{ith_part,2})
         thisChoice = parts{ith_part,2}{ith_choice};
         if contains(remainder,thisChoice)
+            % Each part can be given only once
+            if isfield(plotFormat,parts{ith_part,1}) || numel(strfind(remainder,thisChoice))>1
+                error(['MapGen:' callerName ':badPlotFormat'], ...
+                    'The plot format ''%s'' has more than one %s.', char(formatText), parts{ith_part,1});
+            end
             % (not strrep, which takes '---' as two of '--')
             remainder = regexprep(remainder,regexptranslate('escape',thisChoice),'');
             if strcmp(parts{ith_part,1},'Color')

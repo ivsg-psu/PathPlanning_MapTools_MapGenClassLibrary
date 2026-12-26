@@ -37,7 +37,8 @@ function [shrunkPolytopes] = ...
 %       'convex' (default): for convex polytopes only. The output has as
 %       many polytopes as the input, in the same order. If a polytope is
 %       cut until nothing is left, it stays in the list with NaN corners and
-%       area 0. One polytope that is not convex stops the whole call.
+%       area 0. One polytope that is not convex stops the whole call; the
+%       error says which one.
 %
 %       'nonconvex': also for polytopes with inward corners. It is several
 %       times slower. NOTE that THE NUMBER OF POLYTOPES CAN CHANGE: a
@@ -59,7 +60,10 @@ function [shrunkPolytopes] = ...
 %
 %     shrunkPolytopes: a 1-by-n structure of shrunken polytopes. n is the
 %     number of polytopes given, but with 'nonconvex' it can be larger or
-%     smaller: see above. Among its fields are:
+%     smaller: see above. No polytopes in gives a 1-by-0 structure array.
+%     Each polytope keeps its cost. Random numbers are used only for
+%     polytopes without a cost.
+%     Among its fields are:
 %       vertices: a m+1-by-2 matrix of xy points with row1 = rowm+1, where m is
 %         the number of the individual polytope vertices
 %       xv: a 1-by-m vector of vertice x-coordinates
@@ -73,8 +77,7 @@ function [shrunkPolytopes] = ...
 % DEPENDENCIES:
 %
 %     fcn_MapGen_checkPolytopes
-%     fcn_MapGen_polytopeShrinkEvenly
-%     fcn_MapGen_polytopesShrinkEvenly (for 'nonconvex')
+%     fcn_MapGen_polytopesShrinkEvenly
 %     fcn_MapGen_plotPolytopes
 %     fcn_MapGen_statsPolytopes (in debug mode only)
 %
@@ -89,16 +92,16 @@ function [shrunkPolytopes] = ...
 % IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
-% 
+%
 % 2025_04_25 by Sean Brennan, sbrennan@psu.edu
 % - added global debugging options
 % - switched input checking to fcn_DebugTools_checkInputsToFunctions
-% 
+%
 % 2025_07_17 by Sean Brennan, sbrennan@psu.edu
 % - standardized Debugging and Input checks area, Inputs area
 % - made codes use MAX_NARGIN definition at top of code, narginchk
 % - made plotting flag_do_plots and code consistent across all functions
-% 
+%
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
@@ -116,9 +119,15 @@ function [shrunkPolytopes] = ...
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
 % - New option SkeletonMethod: 'nonconvex' also shrinks polytopes with
 %   % inward corners. The number of polytopes can then change
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Calls fcn_MapGen_polytopesShrinkEvenly for both methods, so that these
+%   % work: polytopes that lack some fields, such as those of stored map 8, a
+%   % first polytope of NaN corners, and a map without polytopes (B039)
+% - Debug mode works for a map without polytopes
 
 % TO-DO:
-% 
+%
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % copied from TODOs in fcn_MapGen_polytopesShrinkToRadius
 % - Vectorize the for loop if possible
@@ -200,7 +209,7 @@ if (0==flag_max_speed)
         fcn_MapGen_checkPolytopes(polytopes, 'polytopesShrinkToGapSize');
 
         % Check the des_gap_size input: one number, zero or more
-        if ~isnumeric(des_gap_size) || ~isscalar(des_gap_size) || isnan(des_gap_size) || des_gap_size<0
+        if ~isnumeric(des_gap_size) || ~isscalar(des_gap_size) || ~isreal(des_gap_size) || isnan(des_gap_size) || des_gap_size<0
             error('MapGen:polytopesShrinkToGapSize:badDesGapSize', ...
                 'des_gap_size must be one number, zero or more.');
         end
@@ -210,9 +219,9 @@ end
 
 % Which method? This is checked in fast mode too, since it takes no time
 if strcmpi(options.SkeletonMethod,'convex')
-    flagUseConvexMethod = true;
+    skeletonMethod = 'convex';
 elseif strcmpi(options.SkeletonMethod,'nonconvex')
-    flagUseConvexMethod = false;
+    skeletonMethod = 'nonconvex';
 else
     error('MapGen:polytopesShrinkToGapSize:badSkeletonMethod', ...
         'SkeletonMethod must be ''convex'' or ''nonconvex''.');
@@ -236,7 +245,14 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 
-if flag_do_debug
+% A row, since a column would be drawn only in part. The gap is split between
+% the two polytopes beside it, so each gives half of it
+polytopes = polytopes(:)';
+cutDistance = double(des_gap_size)/2;
+
+if flag_do_debug && isempty(polytopes)
+    fprintf(1,'There are no polytopes to shrink\n');
+elseif flag_do_debug
     initial_stats = fcn_MapGen_statsPolytopes(polytopes, -1);
     initial_average_max_rad = initial_stats.average_max_radius;
 
@@ -256,37 +272,8 @@ if flag_do_debug
 
 end
 
-%% shrink polytopes to achieve the distribution
-% Check that the old polytopes are large enough to shrink and
-% achieve the new radius distribution. Want all the changes to be smaller
-% than -2 times the minimum radius, to ensure we do not get singular
-% polytopes.
-
-% Initialize the shrunk polytopes structure array, and tolerance for
-% distance between vertices, below which vertices are merged into one.
-clear shrunkPolytopes
-if flagUseConvexMethod
-    shrinker = polytopes(1); % obstacle to be shrunk
-    temp = fcn_MapGen_polytopeShrinkEvenly(shrinker,des_gap_size/2, [], [], [], -1);
-    shrunkPolytopes(length(polytopes)) = temp;
-
-    % Loop through each polytope, shrinking it to the reference size
-    for ith_poly = 1:length(polytopes)
-        shrinker = polytopes(ith_poly); % obstacle to be shrunk
-
-        if isnan(shrinker.vertices(1,1)) % Degenerate
-            shrunkPolytopes(ith_poly)=shrinker;
-        else
-            % assign to shrunkPolytopes
-            % gap_size over 2 is the normal distance to pull edges in
-            shrunkPolytopes(ith_poly) = fcn_MapGen_polytopeShrinkEvenly(shrinker,des_gap_size/2, [], [], [], -1);
-        end
-    end
-else
-    % The number of polytopes can change, which this function takes care of.
-    % It also keeps the degenerate ones
-    shrunkPolytopes = fcn_MapGen_polytopesShrinkEvenly(polytopes, des_gap_size/2, SkeletonMethod='nonconvex', FigNum=-1);
-end
+%% shrink polytopes to achieve the gap
+shrunkPolytopes = fcn_MapGen_polytopesShrinkEvenly(polytopes, cutDistance, SkeletonMethod=skeletonMethod, FigNum=-1);
 
 
 
@@ -326,7 +313,9 @@ if flag_do_plots
     plotFormat.LineStyle = '-';
     plotFormat.Color = [1 0 0];
     fillFormat = [];
-    h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat), (fillFormat), (figNum)); %#ok<NASGU>
+    if ~isempty(polytopes)
+        h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat), (fillFormat), (figNum)); %#ok<NASGU>
+    end
 
     % plot the shrunk in blue
     if ~isempty(shrunkPolytopes) % 'nonconvex' can leave nothing to plot

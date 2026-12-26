@@ -32,6 +32,9 @@
 %   % that are not allowed
 % - Checks each case's own figure, not the current one
 % - DEMO case 10002 draws into its own figure, not into figure 7
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20007 and 20008: costs are kept (B040), and column arrays
 
 % TO-DO:
 % 
@@ -343,6 +346,41 @@ end
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
 assert(~any(figHandles==figNum));
+
+%% TEST case: the obstacles keep their cost (B040)
+figNum = 20007;
+titleString = sprintf('TEST case: the obstacles keep their cost (B040)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+
+result = fcn_MapGen_polytopesExpandEvenly(polytopes, 0.1);
+assert(isequal([result.cost],[0.25 0.75]));
+assert(isequal([result.parent_poly_id],[7 9]));
+assert(max(abs([result.area]-[4.2*1.2 2.2*2.2]))<1e-12);
+
+%% TEST case: column arrays, polytopes without some of the fields, and none
+figNum = 20008;
+titleString = sprintf('TEST case: column arrays, polytopes without some of the fields, and none');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+leanPolytopes = rmfield(polytopes,{'radii','mean_radius','min_radius','parent_poly_id'});
+
+expected = fcn_MapGen_polytopesExpandEvenly(polytopes, 0.1);
+result   = fcn_MapGen_polytopesExpandEvenly(polytopes', 0.1);
+assert(isequal(result,expected'));
+result   = fcn_MapGen_polytopesExpandEvenly(leanPolytopes, 0.1);
+assert(isequal([result.area],[expected.area]) && isequal([result.cost],[0.25 0.75]));
+assert(isempty(fcn_MapGen_polytopesExpandEvenly(polytopes([]), 0.1)));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

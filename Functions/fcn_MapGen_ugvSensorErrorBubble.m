@@ -61,7 +61,8 @@ options...
 %     Heading_Angle: is a singular value in degrees of the robot's heading 
 %     angle
 % 
-%     Bubble_Resolution: is a singular value (unitless)
+%     Bubble_Resolution: how many points are made around each vertex, one whole
+%     number. 4 to 6 are good choices
 % 
 %     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
@@ -75,7 +76,9 @@ options...
 %     err: Error result, a structure array with one entry per polytope:
 %         x, y: the error at each vertex in x and in y, 1 x (number of vertices)
 %         circ_x, circ_y: the points around the vertices
-%         bubble: which of those points, in order, go around the bubble
+%         bubble: which of those points, in order, go around the bubble. It is
+%             convex, so it also covers the space in front of a corner that
+%             points inward. Empty for a polytope with corners that are NaN
 %
 % DEPENDENCIES:
 % 
@@ -136,6 +139,12 @@ options...
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Options can be given by name, FigNum=3; the older form still works
 % - Checks its inputs with MATLAB's own functions, not DebugTools
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - A figure number shows the polytopes and their bubbles; it showed nothing
+% - An empty map, a matrix of polytopes, and polytopes that shrank to nothing
+%   % are no errors
+% - Refuses a Bubble_Resolution that is not a whole number
 
 % TO-DO:
 % 
@@ -221,8 +230,8 @@ if (0==flag_max_speed)
         end
 
         % Check the Bubble_Resolution input: one number, not NaN
-        if ~isnumeric(Bubble_Resolution) || ~isscalar(Bubble_Resolution) || isnan(Bubble_Resolution)
-            error('MapGen:ugvSensorErrorBubble:badBubbleResolution', 'Bubble_Resolution must be one number, not NaN.');
+        if ~isnumeric(Bubble_Resolution) || ~isscalar(Bubble_Resolution) || ~(Bubble_Resolution>=1) || mod(Bubble_Resolution,1)~=0
+            error('MapGen:ugvSensorErrorBubble:badBubbleResolution', 'Bubble_Resolution must be one whole number, 1 or more.');
         end
 
     end
@@ -231,7 +240,6 @@ end
 % Does user want to show the plots?
 flag_do_plot = 0; % Default is to NOT show plots
 if (0==flag_max_speed) && ~isempty(figNum)
-    figure(figNum);
     flag_do_plot = 1;
 end
 
@@ -250,12 +258,15 @@ end
 
 %% Generating Error Values
 
-for ii=1:length(Polytopes)
+% One entry per polytope; none if there are no polytopes
+Polytopes = reshape(Polytopes,1,[]);
+err = struct('x',{},'y',{},'circ_x',{},'circ_y',{},'bubble',{});
+for ii=1:numel(Polytopes)
     %looping through all polytopes
     
     %variable re-assignment
-    x =  Polytopes(ii).xv;
-    y =  Polytopes(ii).yv;
+    x =  reshape(Polytopes(ii).xv,1,[]);
+    y =  reshape(Polytopes(ii).yv,1,[]);
 
     %kappa is our heading angle for each full scan of the sensor (assumed
     %to be lidar in this case)
@@ -298,7 +309,7 @@ for ii=1:length(Polytopes)
 
     %or in more detail
     % [DX_err, DY_err, DZ_err] = ...
-        % err_ugv_v3 ([R, beta, kappa], [dx0, dy0, dz0], [domega, dpsi, dkappa],[dR, dbeta])  
+        % err_ugv_v3 ([R, beta, kappa], [dx0, dy0, dz0], [domega, dpsi, dkappa],[dbeta, dR])  
 
     % Sensor error values from Baltsavias paper
     [err(ii).x , err(ii).y ] = fcn_MapGen_ugvSensorError({R, beta, kappa}, ... 
@@ -324,7 +335,11 @@ for ii=1:length(Polytopes)
 
     end
 
-    err(ii).bubble = convhull(err(ii).circ_x, err(ii).circ_y); %#ok<AGROW>
+    % A polytope that shrank to nothing may have corners that are NaN: then
+    % there is nothing to go around
+    if all(isfinite(err(ii).circ_x)) && all(isfinite(err(ii).circ_y))
+        err(ii).bubble = convhull(err(ii).circ_x, err(ii).circ_y); %#ok<AGROW>
+    end
 
 end % Ends for loop
 
@@ -346,7 +361,24 @@ end % Ends for loop
 
 
 if flag_do_plot
-    % Nothing to plot here
+    % The polytopes, the bubble around each, and the sensor at (0,0)
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes('Parent',figHandle);
+    hold(axesHandle,'on');
+    axis(axesHandle,'equal');
+    for ii=1:numel(Polytopes)
+        if ~isempty(err(ii).bubble)
+            fill(axesHandle, err(ii).circ_x(err(ii).bubble), err(ii).circ_y(err(ii).bubble), [1 0 0], 'FaceAlpha', 0.2, 'EdgeColor', [1 0 0]);
+        end
+    end
+    for ii=1:numel(Polytopes) % on top of all the bubbles
+        fill(axesHandle, Polytopes(ii).xv(:), Polytopes(ii).yv(:), 0.5*[1 1 1], 'FaceAlpha', 0.8);
+    end
+    plot(axesHandle, 0, 0, 'k^', 'MarkerFaceColor', 'k');
+    xlabel(axesHandle,'x [m]');
+    ylabel(axesHandle,'y [m]');
+    title(axesHandle,'Polytopes (grey), their error bubbles (red), and the sensor');
 end % Ends the flag_do_plot if statement    
 
 if flag_do_debug

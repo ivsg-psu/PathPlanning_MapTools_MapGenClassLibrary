@@ -26,12 +26,12 @@ function filled_polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes
 %     IsNonconvex: 1 if some of the polytopes may have an inward corner, 0
 %     if none has. Default is 0: an inward corner is then an error.
 %
-%     CostSeed: the cost of each polytope is a random number from 0 to 1, so
-%     by default two equal calls give different costs. If CostSeed is given
-%     (a whole number, 0 or larger), the costs are made from this seed: the
-%     same seed gives the same costs every time. MATLAB's own random numbers
-%     (see "help rng") are then neither used nor changed. Default is [], for
-%     costs that are random as usual.
+%     CostSeed: asks for new costs for ALL the polytopes, made from this
+%     seed (a whole number, 0 or larger), also for those that have a cost
+%     already: the same seed gives the same costs every time. MATLAB's own
+%     random numbers (see "help rng") are then neither used nor changed.
+%     Default is []: a polytope that has a cost keeps it, and one that has
+%     none (no cost field, or an empty one) gets a random cost from 0 to 1.
 %
 %     FigNum: a figure number to plot results. Default is [] (no figure). If
 %     set to -1, skips any input checking or debugging, no figures will be
@@ -40,10 +40,12 @@ function filled_polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes
 % OUTPUTS:
 %
 %     filled_polytopes: the polytopes array with all fields completed. The
-%     cost field is random: see CostSeed above.
+%     cost is the one that was given, or a random one: see CostSeed above.
+%     A parent_poly_id that was given is kept; else it is empty.
 %
 % DEPENDENCIES:
 %
+%     fcn_MapGen_polytopeFillEmptyPoly
 %     fcn_MapGen_polytopeFindVertexAngles
 %     fcn_MapGen_polytopeCentroidAndArea
 %     fcn_MapGen_plotPolytopes
@@ -106,6 +108,13 @@ function filled_polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes
 %   % position, still works
 % - Input errors have identifiers. DebugTools is not used
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - A polytope that already has a cost keeps it. Before, every call replaced
+%   % it by a new random number, so obstacles lost their cost when they were
+%   % shrunk or expanded (B040). CostSeed still gives new costs to all
+% - A polytope that already has a parent_poly_id keeps that too
+% - An empty array of polytopes comes back with all the fields
 
 % TO-DO:
 % 
@@ -121,7 +130,7 @@ arguments
     isNonconvex = []          % OLD positional 2nd input, kept for existing callers
     figNum = []               % OLD positional 3rd input
     options.IsNonconvex = []  % 1 if some polytopes may have an inward corner; [] for 0
-    options.CostSeed = []     % Seed for the random costs; [] for costs that differ each time
+    options.CostSeed = []     % Seed for new costs for all; [] keeps costs, and fills in missing ones
     options.FigNum = []       % Figure to plot in; [] for none, -1 for fast mode
 end
 
@@ -238,8 +247,12 @@ end
 filled_polytopes = polytopes;
 num_poly = length(polytopes);
 
-% Make one random cost per polytope. With a costSeed, the numbers come from
-% a separate random number stream, so MATLAB's own stream is not changed.
+% Make one random cost per polytope. Without a costSeed, only the polytopes
+% that have no cost use theirs; but one is made for each, so that the n-th
+% polytope always gets the n-th number, and code that uses random numbers
+% after this call gets the same ones whether or not there were costs. With a
+% costSeed, the numbers come from a separate random number stream, so
+% MATLAB's own stream is not changed.
 if isempty(costSeed)
     costs = rand(num_poly,1);
 else
@@ -306,10 +319,28 @@ for ith_poly = 1:num_poly
     filled_polytopes(ith_poly).mean_radius = ...
         mean(radii);
     filled_polytopes(ith_poly).radii = radii;
-    filled_polytopes(ith_poly).cost = costs(ith_poly);
 
-    % Fill in empty parent_poly_id
-    filled_polytopes(ith_poly).parent_poly_id = [];
+    % A cost that is there is kept, unless a seed asks for new ones
+    if ~isempty(costSeed) || ~isfield(polytopes,'cost') || isempty(polytopes(ith_poly).cost)
+        filled_polytopes(ith_poly).cost = costs(ith_poly);
+    end
+
+    % A parent_poly_id that is there is kept. If not, fill in an empty one
+    if ~isfield(polytopes,'parent_poly_id')
+        filled_polytopes(ith_poly).parent_poly_id = [];
+    end
+end
+
+% With no polytopes at all, the loop above has not added any fields
+if 0==num_poly
+    sizeAsGiven = size(polytopes);
+    fieldNames = fieldnames(fcn_MapGen_polytopeFillEmptyPoly(-1));
+    for ith_field = 1:length(fieldNames)
+        if ~isfield(filled_polytopes,fieldNames{ith_field})
+            filled_polytopes(1).(fieldNames{ith_field}) = [];
+        end
+    end
+    filled_polytopes = reshape(filled_polytopes([]),sizeAsGiven);
 end
 
 

@@ -1,13 +1,14 @@
-function [polytopes, polytopeVertices] = fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints, V, C, AABB, stretch, figNum, options)
+function [polytopes, polytopeVertices, keptSeedPoints] = fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints, V, C, AABB, stretch, figNum, options)
 % fcn_MapGen_generatePolysFromVoronoiAABB
 % creates polytopes given seed points, V and C matrices from Voronoi
 % tiling, and stretch matrix
 %
 % FORMAT:
 %
-%    [polytopes, polytopeVertices] = ...
+%    [polytopes, polytopeVertices, keptSeedPoints] = ...
 %        fcn_MapGen_generatePolysFromVoronoiAABB(...
-%        seedPoints, V, C, AABB, stretch, (FigNum=figNum))
+%        seedPoints, V, C, AABB, stretch, ...
+%        (FlagRemoveEdgePolytopes=flag), (FigNum=figNum))
 %
 %    The older form, with the figure number by position, still works. It is
 %    kept for existing code, and will be removed some day.
@@ -17,9 +18,12 @@ function [polytopes, polytopeVertices] = fcn_MapGen_generatePolysFromVoronoiAABB
 %     seedPoints: an Nx2 list of seed points in [x y] format, where x and y
 %     are columns
 %
-%     V: the V matrix resulting from Voronoi calculations
-%
-%     C: the C matrix resulting from Voronoi calculations
+%     V, C: the corners and the cells of the Voronoi diagram, from
+%     [V,C] = voronoin(seedPoints). MATLAB's voronoin stops with an error
+%     for 1 or 2 seed points, and for seed points that are all in one line.
+%     For these give V = [] and C = {}: their cells are found from the
+%     seed points alone, as they also are for coordinates that are too large
+%     for voronoin. A repeated seed point counts once.
 %
 %     AABB: the axis-aligned bounding box, in format of
 %     [xmin ymin xmax ymax], wherein the resulting polytopes must be
@@ -29,6 +33,9 @@ function [polytopes, polytopeVertices] = fcn_MapGen_generatePolysFromVoronoiAABB
 %     calculated, in format of [xmagnification ymagnification]
 %
 %     (OPTIONAL INPUTS, given as Name=Value pairs)
+%
+%     FlagRemoveEdgePolytopes: 0 (default) crops the polytopes that cross
+%     the edge of the AABB, so that the map fills it. 1 leaves them out.
 %
 %     FigNum: a figure number to plot results. Default is [] (no figure).
 %     If set to -1, skips any input checking or debugging, no figures will
@@ -43,6 +50,8 @@ function [polytopes, polytopeVertices] = fcn_MapGen_generatePolysFromVoronoiAABB
 %     polytopeVertices: an Mx3 list of the corners of the cells before they
 %     are cropped to the AABB, in [cellNumber x y] format. Unused rows are
 %     NaN.
+%
+%     keptSeedPoints: the seed point of each polytope, one row for each
 %
 % DEPENDENCIES:
 %
@@ -104,6 +113,21 @@ function [polytopes, polytopeVertices] = fcn_MapGen_generatePolysFromVoronoiAABB
 %   % position, still works
 % - Checks its inputs with MATLAB's own functions, not with DebugTools
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Works for 1 or 2 seed points, and for seed points in one line, which
+%   % have no V and C: give [] and {} for them (B032)
+% - Works for repeated seed points: each place counts once
+% - Works for coordinates that are large for the size of the box, such as
+%   % UTM meters (B049)
+% - The plot is stretched as the polytopes are, numbers each polytope at
+%   % its own seed point, and fits boxes that are far from the origin
+% - Removed plotting code that was switched off and did not work
+%
+% 2026_12_26 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - New option FlagRemoveEdgePolytopes, and output keptSeedPoints:
+%   % fcn_MapGen_generatePolysFromTiling, which had a copy of this code, now
+%   % calls this function
 
 % TO-DO:
 % 
@@ -120,6 +144,7 @@ arguments
     AABB
     stretch
     figNum = []            % OLD positional 6th input, kept for existing callers
+    options.FlagRemoveEdgePolytopes = []    % 1 to leave out polytopes that cross the box; [] or 0 to crop them
     options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
 end
 
@@ -216,12 +241,44 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
 
+% A repeated seed point counts once. V and C do not fit the points then
+uniqueSeedPoints = unique(seedPoints,'rows','stable');
+if size(uniqueSeedPoints,1)<size(seedPoints,1)
+    seedPoints = uniqueSeedPoints;
+    C = {};
+end
+
+% If the coordinates are large for the size of the box, such as UTM meters
+% for a small map, rounding makes the corners that voronoin gives wrong
+boxSize = [AABB(3)-AABB(1), AABB(4)-AABB(2)];
+if max(abs([seedPoints(:); AABB(:)]))>1E3*min(abs(boxSize))
+    C = {};
+end
+
+% No Voronoi cells that can be used? Then find each one from the seed
+% points, inside a box that is larger by one box size on every side. These
+% steps are done near the origin, where rounding is smallest
+if isempty(C)
+    V = [Inf Inf]; % for a cell that has no part in the larger box
+    C = cell(size(seedPoints,1),1);
+    for ith_poly = 1:size(seedPoints,1)
+        cellVertices = fcn_MapGen_verticesCropCellToAABB(seedPoints-AABB(1:2), ith_poly, [-boxSize 2*boxSize], FigNum=-1);
+        if isempty(cellVertices)
+            C{ith_poly} = 1;
+        else
+            Ncorners = size(cellVertices,1)-1;
+            C{ith_poly} = size(V,1)+(1:Ncorners);
+            V = [V; cellVertices(1:Ncorners,:)+AABB(1:2)]; %#ok<AGROW>
+        end
+    end
+end
+
 %% Initiate data structures
 num_poly = size(seedPoints,1);
 polytopes(num_poly)  = fcn_MapGen_polytopeFillEmptyPoly((-1));
 
 Npolys = length(polytopes);
-Nvertices_per_poly = max(20, max(cellfun(@numel,C))+1); % Room for the largest cell, closed
+Nvertices_per_poly = max(20, max(cellfun(@numel,C))+2); % Room for the largest cell, closed, and a row of NaN after it
 Nvertices_per_map = Npolys*Nvertices_per_poly;
 polytopeVertices = nan(Nvertices_per_map,3);
 % all_neighbors = nan(Nvertices_per_map,1);
@@ -237,7 +294,7 @@ for ith_poly = 1:Npolys
 
     % Remove ill-conditioned points by setting the ones really, really far
     % away to infinity
-    scale = max(AABB,[],'all') - min(AABB,[],'all');
+    scale = max(AABB(3)-AABB(1), AABB(4)-AABB(2));
     center = [AABB(1)+AABB(3), AABB(2)+AABB(4)]/2;
     distances_from_center = sum((vertices_open-center).^2,2).^0.5;
     near_infinite = (distances_from_center/scale)>1E5;
@@ -270,8 +327,19 @@ for poly = 1:num_poly % pull each cell from the voronoi diagram
     vertices = polytopeVertices(polytopeVertices(:,1)==poly,2:3);
 
     % Are any corners outside the AABB, or at infinity? If so, must crop
-    if ~all(fcn_MapGen_AABBisWithin(AABB,vertices,-1)==1)
+    isInside = all(fcn_MapGen_AABBisWithin(AABB,vertices,-1)==1);
+    if ~isInside && isequal(options.FlagRemoveEdgePolytopes,1)
+        cropped_vertices = []; % the user does not want this one
+    elseif ~isInside
         cropped_vertices = fcn_MapGen_verticesCropCellToAABB(seedPoints, poly, AABB, FigNum=-1);
+
+        % Far from the origin, rounding can put two corners at one place:
+        % keep one
+        sideLengths = sqrt(sum(diff(cropped_vertices).^2,2));
+        if any(sideLengths<=4*eps(max(abs(AABB))))
+            cropped_vertices = cropped_vertices(sideLengths>4*eps(max(abs(AABB))),:);
+            cropped_vertices = [cropped_vertices; cropped_vertices(1,:)]; %#ok<AGROW>
+        end
     else
         cropped_vertices = vertices;
     end
@@ -294,6 +362,7 @@ end
 
 % remove the empty polytopes
 polytopes = polytopes(keepPolytope);
+keptSeedPoints = seedPoints(keepPolytope,:); % the seed point of each polytope that is left
 
 % Apply the stretch
 num_poly = length(polytopes);
@@ -302,7 +371,8 @@ for poly = 1:num_poly % pull each cell from the voronoi diagram
 end % Ends for loop for stretch
 
 % Fill in all the other fields
-polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes,[], -1);
+isNonconvex = 1; % V and C from elsewhere may hold cells with an inward corner
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, isNonconvex, -1);
 
 %§
 %% Plot the results (for debugging)?
@@ -323,9 +393,6 @@ if flag_do_plots
     clf(figHandle);
     axesHandle = axes('Parent',figHandle);
     hold(axesHandle,'on');
-    scale = max(AABB,[],'all') - min(AABB,[],'all');
-    new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
-    axis(axesHandle,new_axis);
 
     % plot the polytopes    
     % fcn_MapGen_OLD_plotPolytopes(polytopes,figNum,'b',2);
@@ -337,10 +404,10 @@ if flag_do_plots
     h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
 
     % plot all vertices
-    plot(axesHandle,polytopeVertices(:,2),polytopeVertices(:,3),'.-', 'Color',0.8*[1 1 1],'Linewidth',1, 'MarkerSize',20, 'DisplayName','vertices');
+    plot(axesHandle,polytopeVertices(:,2)*stretch(1),polytopeVertices(:,3)*stretch(2),'.-', 'Color',0.8*[1 1 1],'Linewidth',1, 'MarkerSize',20, 'DisplayName','vertices');
 
     % plot the seed points in red
-    plot(axesHandle,seedPoints(:,1),seedPoints(:,2),'r.','Markersize',10, 'DisplayName', 'seedPoints');
+    plot(axesHandle,seedPoints(:,1)*stretch(1),seedPoints(:,2)*stretch(2),'r.','Markersize',10, 'DisplayName', 'seedPoints');
 
     % plot the means in black
     temp = zeros(length(polytopes),2);
@@ -354,7 +421,7 @@ if flag_do_plots
     % number the polytopes at seed points?
     if 1==flag_do_debug
         for ith_poly = 1:length(polytopes)
-            text_location = seedPoints(ith_poly,:);
+            text_location = keptSeedPoints(ith_poly,:).*stretch;
             text(axesHandle,text_location(1,1),text_location(1,2),sprintf('%.0d',ith_poly));
         end
     end
@@ -365,31 +432,13 @@ if flag_do_plots
     %         text(text_location(1,1),text_location(1,2),sprintf('%.0d',ith_poly));
     %     end
 
-    % plot the connections between the polytope neighbors
-    if 1==0
-        % Clean up and sort the vertices so that we can associate neighbors
-        polytopeVertices_no_nan = polytopeVertices(~isnan(polytopeVertices(:,1)),:);
-        sorted_polytopeVertices = sortrows(polytopeVertices_no_nan,[2 3]);
-
-        % Remove repeats
-        sorted_polytopeVertices = unique(sorted_polytopeVertices,'rows','stable');
-
-        % Remove infinities
-        sorted_polytopeVertices = sorted_polytopeVertices(~isinf(sorted_polytopeVertices(:,2)));
-
-        Nrealvertices = floor(length(sorted_polytopeVertices(:,1))/3);
-        data = zeros(Nrealvertices*6,2);
-        for ith_poly = 1:Nrealvertices
-            row_offset = (ith_poly-1)*3;
-            neighbors = sorted_polytopeVertices(row_offset+1:row_offset+3,1);
-
-            for jth_neighbor = 2:length(neighbors)
-                neigh_offset = (ith_poly-1)*6 + ((jth_neighbor-2)*3);
-                data(neigh_offset+1:neigh_offset+3,:) = [seedPoints(neighbors(1),:); seedPoints(neighbors(jth_neighbor),:); nan nan];
-            end
-        end
-        plot(axesHandle,data(:,1),data(:,2),'-','Linewidth',0.5);
-    end
+    % Show the box with some room around it. This comes last, since
+    % fcn_MapGen_plotPolytopes sets limits of its own
+    xOfBox = sort(AABB([1 3])*stretch(1)); % the box, stretched as the map is
+    yOfBox = sort(AABB([2 4])*stretch(2));
+    scale = max(diff(xOfBox),diff(yOfBox));
+    new_axis = [xOfBox(1)-scale/2 xOfBox(2)+scale/2 yOfBox(1)-scale/2 yOfBox(2)+scale/2];
+    axis(axesHandle,new_axis);
 
 end % Ends the flag_do_plot if statement
 

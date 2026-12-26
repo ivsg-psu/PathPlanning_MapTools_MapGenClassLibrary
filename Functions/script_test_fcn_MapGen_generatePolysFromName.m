@@ -20,6 +20,13 @@
 % - Added TEST cases 20001 to 20006: the older form, both forms at once, the
 %   % axis limits and style, and inputs that are refused
 % - Checks each case's own figure, not gcf
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20007 and 20008: plot_flag decides whether there is a
+%   % plot (B037), and extra spaces in the name; and refused disp_name inputs
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20009 and 20010: the same name gives the same map (B050)
 
 % TO-DO:
 % 
@@ -60,7 +67,7 @@ disp_name = 0;
 
 % The call, exactly as you would type it:
 %   map_name  - the text that describes the map, defined above
-%   plot_flag - a number; it is not used
+%   plot_flag - 1: plot the map
 %   disp_name - 0: do not write the name of the map in the plot
 %   FigNum    - the figure to plot into (omit it for no plot)
 %   LineSpec  - 'r-' for red lines
@@ -305,6 +312,10 @@ badCalls = {
     {name, [1 1], 0},                                         'badPlotFlag';
     {name, 'a', 0},                                           'badPlotFlag';
     {name, NaN, 0},                                           'badPlotFlag';
+    {name, 1, [], 'FigNum', figNum},                          'badDispName';
+    {name, 1, 'a', 'FigNum', figNum},                         'badDispName';
+    {name, 1, 1, 'FigNum', figNum},                           'badDispName';
+    {name, 1, [1 0 0 1 0 0], 'FigNum', figNum},               'badDispName';
     {name, 1, 0, figNum},                                     'badNumberOfInputs';
     {name, 1, 0, figNum, 'r-'},                               'badNumberOfInputs';
     {name, 1, 0, figNum, 'r-', 1, [0 0 0], [], [], [], 1},    'tooManyInputs';
@@ -343,6 +354,57 @@ fcn_MapGen_generatePolysFromName("HST 1 30", 1, 0, figNum, 'c', 2); % c as in Co
 lineHandle = findobj(figHandle,'Type','line');
 assert(isequal(lineHandle.Color,[0 1 1]));
 assert(isequal(lineHandle.LineWidth,2));
+
+%% TEST case: plot_flag decides whether the map is plotted (B037)
+figNum = 20007;
+titleString = sprintf('TEST case: plot_flag decides whether the map is plotted (B037)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figure(figNum); close(figNum);
+
+for thisFlag = [0 2 -1] % anything but 1 is no plot
+    [polytopes, h_fig] = fcn_MapGen_generatePolysFromName("HST 1 30", thisFlag, 0, FigNum=figNum);
+    assert(isempty(h_fig) && numel(polytopes)==30);
+    [~, h_fig] = fcn_MapGen_generatePolysFromName("HST 1 30", thisFlag, 0, figNum, 'k-', 1);
+    assert(isempty(h_fig));
+    assert(isempty(findall(groot,'Type','figure','Number',figNum)));
+end
+
+[~, h_fig] = fcn_MapGen_generatePolysFromName("HST 1 30", 1, 0, FigNum=figNum);
+assert(isequal(h_fig.Number,figNum));
+
+%% TEST case: extra spaces in the name do no harm
+figNum = 20008;
+titleString = sprintf('TEST case: extra spaces in the name do no harm');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytopes1 = fcn_MapGen_generatePolysFromName("HST 1 30 SQT 0 1 0 1 SMV 0.02 0.005 1e-6 1234", 0, 0);
+polytopes2 = fcn_MapGen_generatePolysFromName(' HST  1 30 SQT 0  1 0 1   SMV 0.02 0.005 1e-6 1234 ', 0, 0);
+assert(isequal({polytopes1.vertices},{polytopes2.vertices}));
+
+%% TEST case: the same name gives exactly the same map, costs included (B050)
+figNum = 20009;
+titleString = sprintf('TEST case: the same name gives exactly the same map, costs included (B050)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% With shrinking, without it, and without trimming
+mapNames = ["HST 1 100 SQT 0 1 0 1 SMV 0.01 0.001 1e-6 1111", "HST 1 100 SQT 0 1 0 1", "HST 1 100"];
+for map_name = mapNames
+    rng(5);  firstMap = fcn_MapGen_generatePolysFromName(map_name, 0, 0);
+    rng(6);  rand(1,10); % other random numbers in between
+    secondMap = fcn_MapGen_generatePolysFromName(map_name, 0, 0);
+    assert(isequal(firstMap,secondMap));
+    assert(numel(unique([firstMap.cost]))==numel(firstMap)); % and not all the same cost
+end
+
+%% TEST case: a name gives the same costs as in earlier releases (B050)
+figNum = 20010;
+titleString = sprintf('TEST case: a name gives the same costs as in earlier releases (B050)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The numbers come from release MapGenClass_v2026_12_25
+polytopes = fcn_MapGen_generatePolysFromName("HST 1 100 SQT 0 1 0 1 SMV 0.01 0.001 1e-6 1111", 0, 0);
+expectedCosts = [0.834302388878400 0.649246948283128 0.124141711680993 0.227104532123558 0.981418009506825];
+assert(max(abs([polytopes(1:4).cost polytopes(end).cost]-expectedCosts))<1e-12);
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

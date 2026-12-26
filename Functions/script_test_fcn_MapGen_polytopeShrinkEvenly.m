@@ -19,6 +19,17 @@
 % - Added TEST cases 20006 to 20015: the older form, both forms at once, both
 %   % skeleton methods and their skeletons, and refused inputs
 % - Checks each case's own figure, not the current one
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20016 to 20023: extra, repeated and clockwise corners
+%   % (B038), shapes that shrink to a line (B042), right angles in turned
+%   % shapes, small, large and far shapes, almost regular shapes, and the
+%   % cost (B040)
+%
+% 2026_12_26 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST case 20024: almost symmetric shapes with inward corners (B055)
+% - In DEMO case 10003, cut deep enough for every polytope it can pick. It
+%   % failed for 7 of the 100, the ones that are almost round (B057)
 
 % TO-DO:
 % 
@@ -192,8 +203,10 @@ Npolys = length(trim_polytopes);
 rand_poly = 1+floor(rand*Npolys);
 unshrunkPolytope = trim_polytopes(rand_poly);
 
+% Cut until nothing is left, which is so for every polytope once the cut is as
+% large as its max_radius
 edge_cut_step = 0.002;
-for edgeCut = edge_cut_step:edge_cut_step:(unshrunkPolytope.max_radius/1.5+edge_cut_step)
+for edgeCut = edge_cut_step:edge_cut_step:(unshrunkPolytope.max_radius+edge_cut_step)
 
     % Call the function
     [shrunkPolytope, newVertices, newProjectionVectors, cutDistance]= ...
@@ -681,9 +694,9 @@ for edgeCut = [0 0.1 0.5 0.9]
     assert(abs(nonconvexResult.area-expectedArea)<2e-6*polytope.area);
 end
 
-%% TEST case: shapes that only the nonconvex method can shrink
+%% TEST case: an inward corner, a repeated and an extra corner, with nonconvex
 figNum = 20009;
-titleString = sprintf('TEST case: shapes that only the nonconvex method can shrink');
+titleString = sprintf('TEST case: an inward corner, a repeated and an extra corner, with nonconvex');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
 
 % An L of three unit squares, and a cut of 0.1. Both arms are 1 wide. By
@@ -835,6 +848,244 @@ for thisMethod = {'convex','nonconvex'}
     result = fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1, SkeletonMethod=thisMethod{1}, FigNum=-1);
     assert(strcmp(result.myOwnField,'kept'));
 end
+
+%% TEST case: extra, repeated and clockwise corners give the same as without
+figNum = 20016;
+titleString = sprintf('TEST case: extra, repeated and clockwise corners give the same as without');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% All of these are the unit square. A cut of 0.1 leaves a square of 0.8 by
+% 0.8, with 4 corners (B038)
+template = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]);
+outlines = {
+    [0 0; 0.5 0; 1 0; 1 1; 0 1; 0 0];              % an extra corner on a side
+    [0.5 0; 1 0; 1 1; 0 1; 0 0; 0.5 0];            % the first corner is extra
+    [0 0; 0.3 0; 0.6 0; 1 0; 1 1; 0 1; 0 0];       % two on one side
+    [0 0; 1 0; 1 0; 1 1; 0 1; 0 0];                % a repeated corner
+    [0 0; 0 0; 1 0; 1 1; 0 1; 0 0];                % the first is repeated
+    [0 0; 0 1; 1 1; 1 0; 0 0];                     % clockwise
+    [0 0; 0 1; 1 1; 1 0; 1 0; 0.5 0; 0 0];         % all of these
+    [0 0; 1 0; 1 1; 0 1]};                         % not closed
+for thisMethod = {'convex','nonconvex'}
+    for ith_case = 1:numel(outlines)
+        polytope = template;
+        polytope.vertices = outlines{ith_case};
+        result = fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1, SkeletonMethod=thisMethod{1}, FigNum=-1);
+        assert(isscalar(result), '%s, case %.0f', thisMethod{1}, ith_case);
+        assert(numel(result.xv)==4, '%s, case %.0f: %.0f corners', thisMethod{1}, ith_case, numel(result.xv));
+        assert(abs(result.area-0.64)<1e-12, '%s, case %.0f: area %.6f', thisMethod{1}, ith_case, result.area);
+        assert(max(abs(sortrows(round([result.xv' result.yv'],9))-[0.1 0.1; 0.1 0.9; 0.9 0.1; 0.9 0.9]),[],'all')<1e-12);
+    end
+end
+
+%% TEST case: a shape that is not convex gives an error that says what to do
+figNum = 20017;
+titleString = sprintf('TEST case: a shape that is not convex gives an error that says what to do');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+template = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]);
+starAngles = (90 + (0:5)'*144)*pi/180; % a five-pointed star, drawn in one line
+notConvex = {
+    [0 0; 2 0; 2 1; 1 1; 1 2; 0 2; 0 0];   % an inward corner
+    [cos(starAngles) sin(starAngles)];     % turns left at every corner, but crosses itself
+    [0 0; 1 1; 1 0; 0 1; 0 0]};            % a bow tie
+for ith_case = 1:numel(notConvex)
+    polytope = template;
+    polytope.vertices = notConvex{ith_case};
+    for thisFigNum = {[], -1}
+        errorID = ''; errorMessage = '';
+        try
+            fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1, thisFigNum{1});
+        catch ME
+            errorID = ME.identifier; errorMessage = ME.message;
+        end
+        assert(strcmp(errorID,'MapGen:polytopeShrinkEvenly:notConvex'), 'case %.0f: error ID "%s"', ith_case, errorID);
+        assert(contains(errorMessage,'SkeletonMethod=''nonconvex'''));
+    end
+end
+
+%% TEST case: a shape that shrinks to a line is gone at that depth
+figNum = 20018;
+titleString = sprintf('TEST case: a shape that shrinks to a line is gone at that depth');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A 2 by 1 rectangle, and one with a pointed end: both are flat at 0.5 (B042)
+rectangle = fcn_INTERNAL_makePolytope([0 0; 2 0; 2 1; 0 1; 0 0]);
+pointed   = fcn_INTERNAL_makePolytope([0 0; 4 0; 4.5 0.5; 4 1; 0 1; 0 0]);
+for thisMethod = {'convex','nonconvex'}
+    for polytope = [rectangle pointed]
+        [~, ~, ~, depths] = fcn_MapGen_polytopeShrinkEvenly(polytope, 0, SkeletonMethod=thisMethod{1}, FigNum=-1);
+        assert(abs(depths(end)-0.5)<1e-12, '%s: last depth %.6f', thisMethod{1}, depths(end));
+        for edgeCut = [0.5 0.6 0.9 3]
+            result = fcn_MapGen_polytopeShrinkEvenly(polytope, edgeCut, SkeletonMethod=thisMethod{1}, FigNum=-1);
+            if strcmp(thisMethod{1},'convex')
+                assert(isscalar(result) && all(isnan(result.vertices),'all') && result.area==0, 'cut %.2f', edgeCut);
+            else
+                assert(isempty(result), 'cut %.2f', edgeCut);
+            end
+        end
+    end
+    % Just before: by hand, 2-0.98 by 1-0.98
+    result = fcn_MapGen_polytopeShrinkEvenly(rectangle, 0.49, SkeletonMethod=thisMethod{1}, FigNum=-1);
+    assert(abs(result.area-1.02*0.02)<1e-12);
+end
+
+%% TEST case: right angles in turned shapes
+figNum = 20019;
+titleString = sprintf('TEST case: right angles in turned shapes');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The sine of a right angle can be rounded to a little more than 1. That
+% stopped the function for about 1 in 10 of these. By hand, a cut of 0.2
+% leaves 1.6 by 0.6 of a 2 by 1 rectangle, and 0.6^2 of a square
+for theta = linspace(0,2*pi,101)
+    rotation = [cos(theta) sin(theta); -sin(theta) cos(theta)];
+    rectangle = fcn_INTERNAL_makePolytope([0 0; 2 0; 2 1; 0 1; 0 0]*rotation);
+    square    = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]*rotation);
+    for thisMethod = {'convex','nonconvex'}
+        result = fcn_MapGen_polytopeShrinkEvenly(rectangle, 0.2, SkeletonMethod=thisMethod{1}, FigNum=-1);
+        assert(isreal(result.vertices) && abs(result.area-0.96)<1e-12, 'angle %.4f: area %.6f', theta, result.area);
+        result = fcn_MapGen_polytopeShrinkEvenly(square, 0.2, SkeletonMethod=thisMethod{1}, FigNum=-1);
+        assert(isreal(result.vertices) && abs(result.area-0.36)<1e-12, 'angle %.4f: area %.6f', theta, result.area);
+    end
+end
+
+%% TEST case: very small, very large and far away shapes
+figNum = 20020;
+titleString = sprintf('TEST case: very small, very large and far away shapes');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The same shapes at every size and place: the part of the area that is left
+% must be the same, to what the rounding of the coordinates allows. The
+% reference is at size 1, checked with polybuffer
+template = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]);
+hexagonAngles = (0:6)'*pi/3;
+hexagon = [cos(hexagonAngles) sin(hexagonAngles)]; hexagon(end,:) = hexagon(1,:);
+shapes = {
+    [0 0; 3 0; 4 2; 2 3; 0 2.5; 0 0]/4,         {'convex','nonconvex'};
+    hexagon,                                    {'convex','nonconvex'};
+    [0 0; 2 0; 2 1; 1 1; 1 2; 0 2; 0 0]/2,      {'nonconvex'}};
+sizeAndPlace = [1e-9 0; 1e-6 0; 1e-4 0; 1e3 0; 1e6 0; 1e7 0; 1 1e3; 1 5e6; 100 5e6]; % size, distance from the origin
+for ith_shape = 1:size(shapes,1)
+    for thisMethod = shapes{ith_shape,2}
+        polytope = template; polytope.vertices = shapes{ith_shape,1};
+        atSizeOne = fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1, SkeletonMethod=thisMethod{1}, FigNum=-1);
+        expectedArea = area(polybuffer(polyshape(polytope.vertices(1:end-1,:)),-0.1,'JointType','miter'));
+        assert(abs(atSizeOne.area-expectedArea)<1e-6);
+        for ith_case = 1:size(sizeAndPlace,1)
+            thisSize = sizeAndPlace(ith_case,1); place = sizeAndPlace(ith_case,2)*[1 0.8];
+            polytope.vertices = shapes{ith_shape,1}*thisSize + place;
+            result = fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1*thisSize, SkeletonMethod=thisMethod{1}, FigNum=-1);
+            roundoff = 1e-9 + 100*eps(max(abs(polytope.vertices),[],'all'))/thisSize;
+            assert(isscalar(result) && abs(result.area/thisSize^2-atSizeOne.area)<roundoff, ...
+                'shape %.0f, %s, case %.0f: area %g, expected %g', ith_shape, thisMethod{1}, ith_case, result.area/thisSize^2, atSizeOne.area);
+        end
+    end
+end
+
+%% TEST case: almost regular shapes
+figNum = 20021;
+titleString = sprintf('TEST case: almost regular shapes');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The sides of a regular polygon all vanish at one depth; here, at almost the
+% same one. The nonconvex method ran forever for these. The cut is half of
+% the depth at which nothing is left, so a quarter of the area is left
+template = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]);
+for Ncorners = [5 6 12]
+    theta = (0:Ncorners-1)'*2*pi/Ncorners + 0.3;
+    for Ndigits = [4 5 7 9]
+        corners = round([cos(theta) sin(theta)],Ndigits);
+        polytope = template; polytope.vertices = [corners; corners(1,:)];
+        fullArea = polyarea(corners(:,1),corners(:,2));
+        for thisMethod = {'convex','nonconvex'}
+            result = fcn_MapGen_polytopeShrinkEvenly(polytope, cos(pi/Ncorners)/2, SkeletonMethod=thisMethod{1}, FigNum=-1);
+            assert(isscalar(result) && abs(result.area-fullArea/4)<10*10^-Ndigits, ...
+                '%.0f corners, %.0f digits, %s: area %g', Ncorners, Ndigits, thisMethod{1}, result.area);
+        end
+    end
+end
+
+%% TEST case: the cost and the parent are kept, and no random numbers are used
+figNum = 20022;
+titleString = sprintf('TEST case: the cost and the parent are kept, and no random numbers are used');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A square, and a bar that splits in two at a cut of 0.3 (B040)
+polytope = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]);
+polytope.cost = 0.123;
+polytope.parent_poly_id = 7;
+bar = polytope;
+bar.vertices = [0 0; 2 0; 2 0.8; 3 0.8; 3 0; 5 0; 5 2; 3 2; 3 1.2; 2 1.2; 2 2; 0 2; 0 0];
+
+rng(1); expectedNext = rand;
+rng(1);
+results = [fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1) ...
+    fcn_MapGen_polytopeShrinkEvenly(polytope, 0.6) ... % nothing is left
+    fcn_MapGen_polytopeShrinkEvenly(polytope, 0.1, SkeletonMethod='nonconvex') ...
+    fcn_MapGen_polytopeShrinkEvenly(bar, 0.3, SkeletonMethod='nonconvex') ...
+    fcn_MapGen_polytopeShrinkEvenly(polytope, 0.6, SkeletonMethod='nonconvex')]; % none
+assert(rand==expectedNext); % the random numbers go on where they were
+assert(numel(results)==5);
+assert(isequal([results.cost],0.123*ones(1,5)));
+assert(isequal([results.parent_poly_id],7*ones(1,5)));
+
+% A polytope without a cost gets a random one, from 0 to 1
+result = fcn_MapGen_polytopeShrinkEvenly(rmfield(polytope,'cost'), 0.1);
+assert(isscalar(result.cost) && result.cost>=0 && result.cost<=1);
+
+%% TEST case: the class of the cut does not change the result
+figNum = 20023;
+titleString = sprintf('TEST case: the class of the cut does not change the result');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytope = fcn_INTERNAL_makePolytope([0 0; 5 0; 5 5.5; 0 5.5; 0 0]);
+expected = fcn_MapGen_polytopeShrinkEvenly(polytope, 1, FigNum=-1);
+for thisClass = {'int8','uint16','single'}
+    result = fcn_MapGen_polytopeShrinkEvenly(polytope, cast(1,thisClass{1}), FigNum=-1);
+    assert(isa(result.vertices,'double') && isequal(result.vertices,expected.vertices), 'class %s', thisClass{1});
+end
+errorID = fcn_INTERNAL_errorOf(polytope, 0.1+1i);
+assert(strcmp(errorID,'MapGen:polytopeShrinkEvenly:badEdgeCut'));
+
+%% TEST case: almost symmetric shapes with inward corners
+figNum = 20024;
+titleString = sprintf('TEST case: almost symmetric shapes with inward corners');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The nonconvex method ran forever for some of these (B055). If this case does
+% not end, VertexSkeleton is older than release VSkel_2026_12_26. The first
+% shape is a turned L; the others are stars whose corners are off by about
+% 1e-11, for some of which the library needs the second try
+polytope = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]);
+shapes = {[0 0; 1.960133 0.397339; 1.761464 1.377405; 0.781397 1.178736; 0.582728 2.158802; -0.397339 1.960133]};
+theta = (0:9)'*pi/5;
+star = [cos(theta) sin(theta)].*(1+mod((0:9)',2))/4;
+for ith_star = 1:40
+    offsets = 1e-11*[sin(ith_star*(1:10)') cos(ith_star*(1:10)'.^2)];
+    turn = [cos(ith_star) sin(ith_star); -sin(ith_star) cos(ith_star)];
+    shapes{end+1} = star*turn + offsets; %#ok<SAGROW>
+end
+Nstopped = 0; % how often the library itself stops
+for ith_shape = 1:numel(shapes)
+    corners = shapes{ith_shape};
+    polytope.vertices = corners([1:end 1],:);
+    [~, ~, ~, depths] = fcn_MapGen_polytopeShrinkEvenly(polytope, 0, SkeletonMethod='nonconvex', FigNum=-1);
+    assert(all(isfinite(depths)));
+    edgeCut = 0.3*depths(end);
+    result = fcn_MapGen_polytopeShrinkEvenly(polytope, edgeCut, SkeletonMethod='nonconvex', FigNum=-1);
+    expectedArea = area(polybuffer(polyshape(corners),-edgeCut,'JointType','miter','MiterLimit',1000));
+    assert(abs(sum([result.area])-expectedArea)<1e-6, 'shape %.0f: area %g, expected %g', ith_shape, sum([result.area]), expectedArea);
+    allCorners = vertcat(result.vertices);
+    assert(all(inpolygon(allCorners(:,1),allCorners(:,2),corners(:,1),corners(:,2))));
+    try
+        scaledCorners = (corners-corners(1,:))*1000/max(max(corners,[],1)-min(corners,[],1));
+        fcn_VSkel_polytopeFindVertexSkeleton(scaledCorners([1:end 1],:), -1);
+    catch
+        Nstopped = Nstopped+1;
+    end
+end
+fprintf(1,'   The library alone stops for %.0f of these %.0f shapes.\n', Nstopped, numel(shapes));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

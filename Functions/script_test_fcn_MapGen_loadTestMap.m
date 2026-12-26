@@ -44,6 +44,9 @@
 % - The demos show the new form of the call, with FigNum=
 % - Added TEST cases: the older form, both forms at once, and inputs that
 %   % are not allowed
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST case 20018: the stored costs come with the maps (B040)
 
 % TO-DO:
 % 
@@ -549,6 +552,40 @@ for badIndex = {'5', "5", {5}, true}
     assert(strcmp(errorID,'MapGen:loadTestMap:badMapIndex'), 'error ID "%s"', errorID);
 end
 
+
+%% TEST case: maps 1 to 6 and 8 come with their stored costs (B040)
+figNum = 20018;
+titleString = sprintf('TEST case: maps 1 to 6 and 8 come with their stored costs (B040)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+dataFolder = fullfile(fileparts(fileparts(which('fcn_MapGen_loadTestMap'))),'Data');
+storedMaps = {2 'flood_plain_1'; 3 'flood_plain_2'; 4 'flood_plain_3'; 5 'flood_plain_4'; 6 'flood_plain_5'; 8 'april_24_example_josh'};
+for ith_map = 1:size(storedMaps,1)
+    stored = load(fullfile(dataFolder,['DATA_fcn_MapGen_loadTestMap_' storedMaps{ith_map,2} '.mat']));
+    if isfield(stored,storedMaps{ith_map,2})
+        stored = stored.(storedMaps{ith_map,2});
+    else
+        stored = stored.polytopes;
+    end
+    polytopes = fcn_MapGen_loadTestMap(storedMaps{ith_map,1});
+    assert(isequal([polytopes.cost],[stored.cost]));
+    if isfield(stored,'parent_poly_id')
+        assert(isequal([polytopes.parent_poly_id],[stored.parent_poly_id]));
+    end
+end
+
+% Map 1 is put together from three files
+polytopes = fcn_MapGen_loadTestMap(1);
+again = fcn_MapGen_loadTestMap(1);
+assert(isequal([polytopes.cost],[again.cost]));
+
+% A boundary comes first, with one cost of its own; the others keep theirs
+for mapIndex = 5:6
+    withBoundary = fcn_MapGen_loadTestMap(mapIndex, AddBoundary=1);
+    without = fcn_MapGen_loadTestMap(mapIndex);
+    assert(isscalar(withBoundary(1).cost));
+    assert(isequal([withBoundary(2:end).cost],[without.cost]));
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

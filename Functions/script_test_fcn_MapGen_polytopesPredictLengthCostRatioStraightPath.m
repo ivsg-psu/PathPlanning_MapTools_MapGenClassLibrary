@@ -15,6 +15,9 @@
 % - The demos show the new form of the call, with FigNum=
 % - Added TEST cases: the older form, both forms at once, and inputs that
 %   % are not allowed
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases, up to figure 20007: see the titles
 
 % TO-DO:
 %
@@ -207,6 +210,60 @@ for ith_case = 1:size(badCalls,1)
     assert(strcmp(errorID,['MapGen:polytopesPredictLengthCostRatioStraightPath:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
 
+
+%% TEST case: a start equal to the finish, columns, and an empty map
+figNum = 20005;
+titleString = sprintf('TEST case: a start equal to the finish, columns, and an empty map');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkToGapSize(pre_shrink_polytopes, 0.02, -1);
+rng(1);
+expected = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.02, 0, 0.5, 1, 0.5);
+rng(1); % the ratio comes from the whole field, not from the path
+r_lc = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes, 0.02, 0.5, 0.5, 0.5, 0.5);
+assert(abs(r_lc-expected) < 1e-12);
+rng(1);
+r_lc = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes', polytopes', 0.02, 0, 0.5, 1, 0.5);
+assert(isequal(r_lc, expected));
+
+% Nothing to cross costs nothing extra
+r_lc = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(pre_shrink_polytopes, polytopes([]), 0.02, 0, 0.5, 1, 0.5);
+assert(isequal(r_lc,1));
+
+%% TEST case: the ratio is worked out from the cost, for a map of any size
+figNum = 20006;
+titleString = sprintf('TEST case: the ratio is worked out from the cost, for a map of any size');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% One square with a cost of 0.4: a line always crosses it once. The function
+% takes it as a circle with a radius of min_radius*sin(90/2) = 0.5 widths,
+% so with an average width of pi/4 of the map: 1 + 0.4*pi/4
+for mapSize = [0.01 1 50]
+    square = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',mapSize*[0 0; 1 0; 1 1; 0 1; 0 0]), 0, -1);
+    square.cost = 0.4;
+    r_lc = fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(square, square, 0, 0, 0, 1, 1);
+    assert(abs(r_lc - (1+0.4*pi/4)) < 1e-9);
+end
+
+% A polytope without a cost is an error that says so
+errorID = '';
+try
+    fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(square, rmfield(square,'cost'), 0, 0, 0, 1, 1);
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:polytopesPredictLengthCostRatioStraightPath:noCost'));
+
+%% TEST case: the figure shows the polytopes and the path
+figNum = 20007;
+titleString = sprintf('TEST case: the figure shows the polytopes and the path');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+square = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[0 0; 1 0; 1 1; 0 1; 0 0]), 0, -1);
+fcn_MapGen_polytopesPredictLengthCostRatioStraightPath(square, square, 0, -1, 0.5, 2, 0.5, FigNum=figNum);
+pathLines = findobj(findall(groot,'Type','figure','Number',figNum),'Type','line','Color',[0 0 1]);
+assert(isscalar(pathLines) && isequal(pathLines.XData,[-1 2]));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

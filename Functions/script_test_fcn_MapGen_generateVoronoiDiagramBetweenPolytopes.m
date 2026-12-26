@@ -18,6 +18,9 @@
 % - The demos show the new form of the call, with FigNum=
 % - Added TEST cases: the older form, both forms at once, and inputs that
 %   % are not allowed
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases, up to figure 20010: see the titles
 
 % TO-DO:
 %
@@ -322,6 +325,77 @@ for ith_case = 1:size(badCalls,1)
     assert(strcmp(errorID,['MapGen:generateVoronoiDiagramBetweenPolytopes:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
 
+
+%% TEST case: an empty map, a column, and polytopes that vanished
+figNum = 20008;
+titleString = sprintf('TEST case: an empty map, a column, and polytopes that vanished');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+makeSquare = @(x,y) fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[x y; x+1 y; x+1 y+1; x y+1; x y]), 0, -1);
+polytopes = [makeSquare(0,0) makeSquare(3,1) makeSquare(1,4)];
+vanished = polytopes(1);
+vanished.vertices = nan(4,2); vanished.xv = nan(1,3); vanished.yv = nan(1,3); vanished.area = 0;
+for isNonconvex = 0:1
+    [vx,vy] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes, isNonconvex);
+    [vx2,vy2] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes([polytopes vanished]', isNonconvex);
+    assert(isequal(vx,vx2) && isequal(vy,vy2));
+    [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes([]), isNonconvex, FigNum=figNum);
+    assert(isequal(size(vx),[2 0]) && isequal(size(vy),[2 0]) && isempty(h));
+end
+
+%% TEST case: every side is cut in half, also the last one
+figNum = 20009;
+titleString = sprintf('TEST case: every side is cut in half, also the last one');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The side from the last corner to the first is by far the shortest, 0.2.
+% With the next longest, 3, half of it would be too long a step. Listing the
+% same corners from another start must give the same diagram
+corners = [0 0; 3 0; 3 3; 0 3; 0 0.2];
+polytopeA = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',corners([1:5 1],:)), 1, -1);
+polytopeB = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',corners([4 5 1 2 3 4],:)), 1, -1);
+[vxA,vyA] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopeA, 1);
+[vxB,vyB] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopeB, 1);
+Nexpected = 2*3/0.1; % at least this many points on the two longest sides
+assert(size(vxA,2) > Nexpected && size(vxB,2) > Nexpected);
+assert(abs(size(vxA,2)-size(vxB,2)) < 0.1*size(vxA,2));
+
+%% TEST case: polytopes that touch, and small maps far from the origin
+figNum = 20010;
+titleString = sprintf('TEST case: polytopes that touch, and small maps far from the origin');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Touching squares share corners; no warning may come from that
+makeSquare = @(x,y) fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[x y; x+1 y; x+1 y+1; x y+1; x y]), 0, -1);
+polytopes = [makeSquare(0,0) makeSquare(1,0) makeSquare(0,1)];
+lastwarn('');
+for isNonconvex = 0:1
+    [vx,~] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes, isNonconvex);
+    assert(~isempty(vx) && isempty(lastwarn));
+end
+
+% A map 0.4 wide, in UTM meters: the lines are those of the same map near
+% (0,0), moved. The numbers there are about 1e-9 apart
+place = [500000 4500000];
+small = [makeSquare(0,0) makeSquare(3,1) makeSquare(1,3)];
+near = small; far = small;
+for ith_poly = 1:3
+    near(ith_poly) = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',0.1*small(ith_poly).vertices), 0, -1);
+    near(ith_poly).cost = 0;
+    far(ith_poly) = near(ith_poly);
+    far(ith_poly).vertices = near(ith_poly).vertices + place;
+    far(ith_poly).xv = near(ith_poly).xv + place(1);
+    far(ith_poly).yv = near(ith_poly).yv + place(2);
+end
+[vxNear,vyNear] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(near, 0);
+[vxFar,vyFar,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(far, 0, FigNum=figNum);
+isInside = @(x,y) all(abs(x)<1 & abs(y)<1, 1); % the lines that end near the map
+linesNear = isInside(vxNear,vyNear); linesFar = isInside(vxFar-place(1),vyFar-place(2));
+lengthNear = sum(hypot(diff(vxNear(:,linesNear)),diff(vyNear(:,linesNear))));
+lengthFar  = sum(hypot(diff(vxFar(:,linesFar)),diff(vyFar(:,linesFar))));
+assert(abs(lengthNear-lengthFar) < 1e-5);
+allX = get(h(1),'XData');
+assert(min(abs(allX-place(1))) < 1); % the drawn lines are at the place too
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

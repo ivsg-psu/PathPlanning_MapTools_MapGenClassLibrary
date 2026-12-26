@@ -18,6 +18,11 @@
 % - Added TEST cases: the older form gives the same, both forms at once are
 %   % an error, and which inputs are refused
 % - Each plotting case checks its own figure, not gcf
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST case 20009: small matrices and dilation levels from 0 to
+%   % beyond their size, against distances worked out cell by cell
+% - Added TEST case 20010: only zeros and ones are accepted (B048)
 
 % TO-DO:
 %
@@ -402,6 +407,43 @@ for ith_case = 1:numel(badLevels)
 end
 for ith_case = 1:numel(badShifts)
     fcn_INTERNAL_checkErrors({@() fcn_MapGen_gridDilateOccupancyByN(eye(3),1,DilationIndexShift=badShifts{ith_case})}, {'badDilationIndexShift'});
+end
+
+%% TEST case: only zeros and ones, or true and false, are accepted (B048)
+figNum = 20010;
+titleString = sprintf('TEST case: only zeros and ones, or true and false, are accepted (B048)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+for thisMatrix = {[0 2; 0 0], [0 0.5; 1 0], uint8([0 0; 7 1]), [0 Inf; 0 1]}
+    fcn_INTERNAL_checkErrors({@() fcn_MapGen_gridDilateOccupancyByN(thisMatrix{1},1)}, {'badOccupancyMatrix'});
+end
+for thisMatrix = {[0 1; 0 0], [false true; false false], uint8([0 1; 0 0]), single([0 1; 0 0])}
+    assert(isequal([1 1; 0 1], fcn_MapGen_gridDilateOccupancyByN(thisMatrix{1},1)));
+end
+
+%% TEST case: every cell within the dilation level is filled, and no other, also for large levels
+figNum = 20009;
+titleString = sprintf('TEST case: every cell within the dilation level is filled, and no other, also for large levels');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+stream = RandStream('mt19937ar','Seed',3);
+for ith_test = 1:200
+    nRows = randi(stream,[2 9]);
+    mCols = randi(stream,[2 9]);
+    dilationLevel = randi(stream,[0 11]);
+    occupancyMatrix = double(rand(stream,nRows,mCols)<0.2);
+
+    % The distance of each cell from each occupied cell
+    [cols, rows] = meshgrid(1:mCols,1:nRows);
+    expected = occupancyMatrix;
+    [occupiedRows, occupiedCols] = find(occupancyMatrix);
+    for ith_cell = 1:numel(occupiedRows)
+        expected((rows-occupiedRows(ith_cell)).^2 + (cols-occupiedCols(ith_cell)).^2 <= dilationLevel^2) = 1;
+    end
+
+    [dilatedMatrix, dilationIndexShift] = fcn_MapGen_gridDilateOccupancyByN(occupancyMatrix, dilationLevel);
+    assert(isequal(dilatedMatrix,expected), '%.0f x %.0f, level %.0f', nRows, mCols, dilationLevel);
+    assert(isequal(expected, fcn_MapGen_gridDilateOccupancyByN(occupancyMatrix, 1, DilationIndexShift=dilationIndexShift)));
 end
 
 %% Fast Mode Tests

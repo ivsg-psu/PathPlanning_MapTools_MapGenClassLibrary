@@ -29,6 +29,10 @@
 %   % an error, and which inputs are refused
 % - Each plotting case checks its own figure, not gcf
 % - Added TEST case 20011: a cell array of names alone (B023)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20012 and 20013: 1, 2 and 3 seed points (B032), and
+%   % names in a string array
 
 % TO-DO:
 % 
@@ -858,6 +862,48 @@ rng(1); assert(isequaln(expectedMap, fcn_MapGen_generatePolysFromSeedGeneratorNa
 assert(abs(sum([expectedMap.area])-1)<1E-6);
 stretchedMap = fcn_MapGen_generatePolysFromSeedGeneratorNames(names, ranges, MapStretch={[2 3],[2 3]});
 assert(abs(sum([stretchedMap.area])-6)<1E-6);
+
+%% TEST case: 1, 2 or 3 seed points fill the box (B032)
+figNum = 20012;
+titleString = sprintf('TEST case: 1, 2 or 3 seed points fill the box (B032)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+% Before the fix, 1 and 2 points stopped with an error
+for thisName = {'haltonset','sobolset','lhsdesign','latin','rand','randn'}
+    for Npoints = 1:3
+        clf(figHandle);
+        polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames(thisName{1}, [5 4+Npoints], AABBs=[1 2 4 3], FigNum=figNum);
+        assert(isequal(numel(polytopes),Npoints), '%s, %.0f points', thisName{1}, Npoints);
+        assert(abs(sum([polytopes.area])-3)<1E-6, '%s, %.0f points', thisName{1}, Npoints);
+    end
+end
+
+% One point from each of two generators
+[polytopes, eachGeneratorPolytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames({'rand','randn'}, {[1 1],[1 1]});
+assert(isequal(numel(polytopes),2));
+assert(abs(sum([polytopes.area])-1)<1E-6);
+assert(abs(eachGeneratorPolytopes{1}.area-1)<1E-6);
+assert(abs(eachGeneratorPolytopes{2}.area-1)<1E-6);
+
+% A small box in UTM meters: this stopped with an error (B049)
+polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 50], AABBs=[4.5e5 4.5e6 4.5e5+0.5 4.5e6+0.5]);
+assert(isequal(numel(polytopes),50) && abs(sum([polytopes.area])-0.25)<1E-6);
+
+% Two generators that give the same points: this stopped with an error. Each
+% place counts once
+polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames({'haltonset','haltonset'}, {[1 9],[5 12]});
+assert(isequal(numel(polytopes),12));
+assert(abs(sum([polytopes.area])-1)<1E-6);
+
+%% TEST case: names in a string array are the same as in a cell array
+figNum = 20013;
+titleString = sprintf('TEST case: names in a string array are the same as in a cell array');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+rng(1); fromCells   = fcn_MapGen_generatePolysFromSeedGeneratorNames({'rand','latin'}, {[1 20],[1 30]});
+rng(1); fromStrings = fcn_MapGen_generatePolysFromSeedGeneratorNames(["rand","latin"], {[1 20],[1 30]});
+assert(isequaln(fromStrings,fromCells));
 
 %% TEST case: inputs that are refused
 figNum = 20010;

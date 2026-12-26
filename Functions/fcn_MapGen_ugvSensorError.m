@@ -30,9 +30,9 @@ options...
 %     -angular_uncertainty is a cell array of constants
 %         -- entry 1: domega (uncertainty of sensor pointing angle around the
 %         x axis)
-%         -- entry 1: dpsi (uncertainty of sensor pointing angle around the
+%         -- entry 2: dpsi (uncertainty of sensor pointing angle around the
 %         y axis)
-%         -- entry 1: dkappa (uncertainty of sensor pointing angle around the
+%         -- entry 3: dkappa (uncertainty of sensor pointing angle around the
 %         z axis)
 %     
 %     -laser_uncertainty is a cell array of constants
@@ -132,7 +132,7 @@ options...
 % 
 %     DY_err: Error in the y position
 % 
-%     DZ_err: Error in the z position
+%     DZ_err: Error in the z position. Always 0: the terrain is taken as flat
 % 
 % 
 % DEPENDENCIES:
@@ -173,6 +173,9 @@ options...
 % - Options can be given by name, FigNum=3; the older form still works
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - The header says that the inputs are cell arrays, as the code needs
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - A figure number shows the points and their errors; it showed nothing
 
 % TO-DO:
 % 
@@ -276,7 +279,6 @@ end
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
 if (0==flag_max_speed) && ~isempty(figNum)
-    figure(figNum);
     flag_do_plots = 1;
 end
 
@@ -455,7 +457,20 @@ DZ_err = 0*DX_err; % Placeholder for 3d solution
 
 
 if flag_do_plots
-    % Nothing to plot here
+    % Where the points are, seen from the sensor at (0,0), and their errors
+    figHandle = figure(figNum);
+    clf(figHandle);
+    axesHandle = axes('Parent',figHandle);
+    hold(axesHandle,'on');
+    grid(axesHandle,'on');
+    pointX = (R.*cosd(beta+kappa)).*ones(size(DX_err));
+    pointY = (R.*sind(beta+kappa)).*ones(size(DX_err));
+    errorbar(axesHandle, pointX(:), pointY(:), DY_err(:), DY_err(:), DX_err(:), DX_err(:), 'b.', 'DisplayName', 'points, with their errors in x and y');
+    plot(axesHandle, 0, 0, 'k^', 'MarkerFaceColor', 'k', 'DisplayName', 'sensor');
+    axis(axesHandle,'equal');
+    xlabel(axesHandle,'x');
+    ylabel(axesHandle,'y');
+    legend(axesHandle);
 end % Ends the flag_do_plot if statement    
 
 if flag_do_debug

@@ -41,7 +41,8 @@ function [polytopes, eachGeneratorPolytopes] = fcn_MapGen_generatePolysFromSeedG
 %     seedGeneratorRanges: a vector or cell array of vectors
 %     specifying the point ranges or settings for the seed generator type.
 %     Usually, the settings are the [low high] values for each of the
-%     methods above. The number of points is high-low. See the examples.
+%     methods above. The number of points is high-low+1, so that [5 5]
+%     gives one point. See the examples.
 %     Defaults are listed above.
 %
 %     (OPTIONAL INPUTS, given as Name=Value pairs)
@@ -115,6 +116,13 @@ function [polytopes, eachGeneratorPolytopes] = fcn_MapGen_generatePolysFromSeedG
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - The boxes and the stretches can be left out for a cell array of names
 %   % too, as the header says (B023)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Works for 1 or 2 seed points, and for seed points in one line (B032)
+% - Works if the generators give the same point more than once: it counts once
+% - Works for boxes that are far from the origin for their size (B049)
+% - Several names can also be given as a string array
+% - Corrected the number of points in the header
 
 % TO-DO:
 % 
@@ -135,6 +143,11 @@ arguments
     options.AABBs = []        % Box for each generator; [] for [0 0 1 1]
     options.MapStretch = []   % Stretch in x and y for each generator; [] for [1 1]
     options.FigNum = []       % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Several names in a string array are the same as a cell array of names
+if isstring(seedGeneratorNames) && ~isscalar(seedGeneratorNames)
+    seedGeneratorNames = cellstr(seedGeneratorNames);
 end
 
 % Merge the two forms: use whichever was given. Giving both is an error,
@@ -300,13 +313,13 @@ end
 AABB_final = [min_xy_offset max_xy_offset];
 
 % Calculate the Voronoi polytopes, % fill polytopes from tiling
-[V,C] = voronoin(all_points);
+[V,C] = fcn_INTERNAL_findCells(all_points, AABB_final);
 polytopes = fcn_MapGen_generatePolysFromTiling(all_points,V,C, AABB_final, totalMapStretch,[], -1);
 
 % Repeat for each generator set
 if Ngenerators>1
     for ith_generator = 1:Ngenerators
-        [V,C] = voronoin(eachGeneratorSeedPoints{ith_generator});
+        [V,C] = fcn_INTERNAL_findCells(eachGeneratorSeedPoints{ith_generator}, AABB_final);
         eachGeneratorPolytopes{ith_generator,1} = fcn_MapGen_generatePolysFromTiling(...
             eachGeneratorSeedPoints{ith_generator},V,C, AABB_final, totalMapStretch, [], -1);
     end
@@ -411,6 +424,25 @@ else
     flagFits = isnumeric(inputValue);
 end
 end % Ends fcn_INTERNAL_fitsNames
+
+%% fcn_INTERNAL_findCells
+function [V, C] = fcn_INTERNAL_findCells(seedPoints, AABB)
+% The Voronoi cells of the seed points. voronoin stops with an error for
+% fewer than 3 different points and for points in one line, and its cells do
+% not fit the points if some are repeated. It also stops, or gives wrong corners,
+% for coordinates that are large for the size of the box. Then V and C are left
+% empty, and fcn_MapGen_generatePolysFromTiling finds the cells itself
+uniquePoints = unique(seedPoints,'rows','stable');
+flagRepeated = size(uniquePoints,1)<size(seedPoints,1);
+flagInOneLine = size(uniquePoints,1)<3 || rank(uniquePoints-uniquePoints(1,:))<2;
+flagIsFarAway = max(abs([seedPoints(:); AABB(:)]))>1E3*min(AABB(3)-AABB(1), AABB(4)-AABB(2));
+if flagRepeated || flagInOneLine || flagIsFarAway
+    V = [];
+    C = {};
+else
+    [V,C] = voronoin(seedPoints);
+end
+end % Ends fcn_INTERNAL_findCells
 
 %% fcn_INTERNAL_generateSetPoints
 function seedPoints = fcn_INTERNAL_generateSetPoints(name, set_range, AABB)

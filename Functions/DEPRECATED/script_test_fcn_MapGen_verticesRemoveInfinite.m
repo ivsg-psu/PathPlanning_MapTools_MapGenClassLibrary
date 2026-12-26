@@ -20,12 +20,17 @@
 % - Added TEST cases 20101 to 20103: the older form, both forms at once,
 %   % and inputs that are not allowed
 % - Checks each case's own figure, not the current one
+% - Moved to Functions/DEPRECATED with its function. Added TEST case 20104:
+%   % the warning to use another function (B046)
 
 % TO-DO:
-% 
+%
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - fill in to-do items here.
 
+% The function warns that it is kept only for existing code. That warning is
+% tested in TEST case 20104, and is off in all other cases
+warning('off','MapGen:verticesRemoveInfinite:useCropCell');
 
 %% Set up the workspace
 close all
@@ -164,6 +169,28 @@ for ith_case = 1:size(badInputs,1)
     end
     assert(strcmp(errorID,['MapGen:verticesRemoveInfinite:' badInputs{ith_case,5}]), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
+
+
+%% TEST case: the first call warns, and names the function to use instead (B046)
+figNum = 20104;
+titleString = sprintf('TEST case: the first call warns, and names the function to use instead (B046)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+triangle = [1 0 0; 1 1 0; 1 0 1; 1 0 0];
+warningID = 'MapGen:verticesRemoveInfinite:useCropCell';
+clear fcn_MapGen_verticesRemoveInfinite % so that the next call is a first call
+warning('on',warningID);
+lastwarn('');
+fcn_MapGen_verticesRemoveInfinite(triangle, [0.2 0.2], [0 0 1 1], 4, -1);
+[warningText, foundID] = lastwarn;
+assert(strcmp(foundID,warningID));
+assert(contains(warningText,'fcn_MapGen_verticesCropCellToAABB(seedPoints, seedIndex, AABB)'));
+
+% Only the first call warns
+lastwarn('');
+fcn_MapGen_verticesRemoveInfinite(triangle, [0.2 0.2], [0 0 1 1], 4, -1);
+assert(isempty(lastwarn));
+warning('off',warningID);
 
 
 %% Fast Mode Tests
@@ -305,6 +332,9 @@ assert(~any(figHandles==figNum));
 % close all;
 
 %% BUG
+
+%% Turn the warning back on
+warning('on','MapGen:verticesRemoveInfinite:useCropCell');
 
 %% Fail conditions
 if 1==0

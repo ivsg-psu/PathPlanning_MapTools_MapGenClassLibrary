@@ -7,6 +7,10 @@
 %
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - first write of script
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20005 20006
+
 
 % TO-DO:
 %
@@ -110,6 +114,42 @@ for ith_case = 1:size(badFormats,1)
     end
     assert(strcmp(errorID,'MapGen:plotPolytopes:badPlotFormat'), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
+
+%% TEST case: the same part twice is an error, as in MATLAB's plot
+figNum = 20005;
+titleString = sprintf('TEST case: the same part twice is an error, as in MATLAB''s plot');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% (each of these is an error in plot(0,0,...) as well)
+badFormats = {'rg','rr','ox','---','-:','r-r','o_'};
+for ith_case = 1:numel(badFormats)
+    errorID = '';
+    try
+        fcn_MapGen_plotFormatFromText(badFormats{ith_case}, "plotPolytopes"); % the name can be a string
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:plotPolytopes:badPlotFormat'), 'case %.0f: error ID "%s"', ith_case, errorID);
+    plotAlsoStops = false;
+    try
+        testFigure = figure('Visible','off');
+        plot(axes('Parent',testFigure),0,0,badFormats{ith_case});
+    catch
+        plotAlsoStops = true;
+    end
+    close(testFigure);
+    assert(plotAlsoStops, 'case %.0f', ith_case);
+end
+
+%% TEST case: the markers _ and |
+figNum = 20006;
+titleString = sprintf('TEST case: the markers _ and |');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+plotFormat = fcn_MapGen_plotFormatFromText('b_', 'plotPolytopes');
+assert(isequal(plotFormat.Marker,'_') && isequal(plotFormat.Color,[0 0 1]));
+plotFormat = fcn_MapGen_plotFormatFromText('-|', 'plotPolytopes');
+assert(isequal(plotFormat.Marker,'|') && isequal(plotFormat.LineStyle,'-'));
 
 %% Fast Mode Tests
 % Figures start with 8

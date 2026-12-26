@@ -11,6 +11,10 @@
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Added TEST cases 20004 and 20005: the warning to use the VertexSkeleton
 %   % library instead, and refused inputs
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST case 20006: the same corners as fcn_MapGen_polytopeShrinkEvenly
+%   % for the shapes that used to go wrong (B038, B042)
 
 % TO-DO:
 %
@@ -268,6 +272,41 @@ for ith_case = 1:size(badInputs,1)
     assert(strcmp(errorID,['MapGen:polytopeShrinkEvenly_FAST:' badInputs{ith_case,3}]), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
 
+
+%% TEST case: the same corners as the full function, for difficult shapes
+figNum = 20006;
+titleString = sprintf('TEST case: the same corners as the full function, for difficult shapes');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Extra, repeated and clockwise corners, a turned rectangle, a far one, and a
+% tiny one. The number is a cut that leaves some of the shape (B038)
+turned = [0 0; 2 0; 2 1; 0 1; 0 0]*[cos(1) sin(1); -sin(1) cos(1)];
+difficult = {
+    [0 0; 0.5 0; 1 0; 1 1; 0 1; 0 0], 0.1;
+    [0 0; 1 0; 1 0; 1 1; 0 1; 0 0],   0.1;
+    [0 0; 0 1; 1 1; 1 0; 0 0],        0.1;
+    turned,                           0.1;
+    turned+[5e5 4e6],                 0.1;
+    turned*1e-7,                      1e-8};
+polytope = fcn_INTERNAL_makeSquare([0 0], 1);
+rng(1); expectedNext = rand;
+rng(1);
+for ith_case = 1:size(difficult,1)
+    polytope.vertices = difficult{ith_case,1};
+    result   = fcn_MapGen_polytopeShrinkEvenly_FAST(polytope, difficult{ith_case,2}, -1);
+    expected = fcn_MapGen_polytopeShrinkEvenly(polytope, difficult{ith_case,2}, -1);
+    assert(isequal(result.vertices,expected.vertices), 'case %.0f', ith_case);
+    assert(all(isfinite(result.vertices),'all'), 'case %.0f', ith_case);
+end
+assert(rand==expectedNext); % no random numbers are used
+
+% A 2 by 1 rectangle is flat at a cut of 0.5: one point is left, given twice
+% (B042)
+polytope.vertices = [0 0; 2 0; 2 1; 0 1; 0 0];
+for edgeCut = [0.5 0.7 3]
+    result = fcn_MapGen_polytopeShrinkEvenly_FAST(polytope, edgeCut, -1);
+    assert(max(abs(result.vertices-[1 0.5; 1 0.5]),[],'all')<1e-12, 'cut %.1f', edgeCut);
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

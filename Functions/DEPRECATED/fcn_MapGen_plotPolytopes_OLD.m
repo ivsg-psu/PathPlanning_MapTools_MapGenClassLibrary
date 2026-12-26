@@ -1,4 +1,4 @@
-function [fig] = fcn_MapGen_plotPolytopes(polytopes,fig_num,line_spec,line_width,varargin)
+function [fig] = fcn_MapGen_plotPolytopes_OLD(polytopes,fig_num,line_spec,line_width,varargin)
 
 warning('on','backtrace');
 warning('fcn_MapGen_plotPolytopes_OLD is being deprecated. Use fcn_MapGen_plotPolytopes instead.');
@@ -7,7 +7,7 @@ warning('fcn_MapGen_plotPolytopes_OLD is being deprecated. Use fcn_MapGen_plotPo
 % fcn_MapGen_plotPolytopes plots a set of polytopes given user-defined
 % inputs
 %
-% [FIG_HANDLE]=fcn_MapGen_plotPolytopes(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH)
+% [FIG_HANDLE]=fcn_MapGen_plotPolytopes_OLD(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH)
 % returns:
 % a figure with the polytopes plotted as specified
 %
@@ -29,26 +29,26 @@ warning('fcn_MapGen_plotPolytopes_OLD is being deprecated. Use fcn_MapGen_plotPo
 % LINE_WIDTH: width of the line to be plotted
 % By default the axes will be determined by the plot function
 %
-% [FIG]=fcn_MapGen_plotPolytopes(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,COLOR)
+% [FIG]=fcn_MapGen_plotPolytopes_OLD(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,COLOR)
 % allows the user to specify the input:
 % COLOR: a 1-by-3 vector to specify the RGB plot colors [Red Green Blue],
 % where 0 <= Red,Green,Blue <= 1
 %
-% [FIG]=fcn_MapGen_plotPolytopes(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,AXIS_LIMITS)
+% [FIG]=fcn_MapGen_plotPolytopes_OLD(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,AXIS_LIMITS)
 % allows the user to specify the input:
 % AXIS_LIMTS: a 1-by-4 vector to specify the start and end of the x and y
 % axes, [xstart xend ystart yend]
 %
-% [FIG]=fcn_MapGen_plotPolytopes(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,AXIS_STYLE)
+% [FIG]=fcn_MapGen_plotPolytopes_OLD(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,AXIS_STYLE)
 % allows the user to specify the input:
 % AXIS_STYLE: controls the style of the axis, such as square or equal
 %
-% [FIG]=fcn_MapGen_plotPolytopes(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,FILL_INFO)
+% [FIG]=fcn_MapGen_plotPolytopes_OLD(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,FILL_INFO)
 % allows the user to specify the input:
 % FILL_INFO: a 1-by-5 vector to specify wether or not there is fill, the
 % color of fill, and the opacity of the fill [Y/N, R, G, B, alpha]
 %
-% [FIG]=fcn_MapGen_plotPolytopes(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,COLOR,AXIS_LIMITS,AXIS_STYLE,FILL_INFO)
+% [FIG]=fcn_MapGen_plotPolytopes_OLD(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,COLOR,AXIS_LIMITS,AXIS_STYLE,FILL_INFO)
 % allows the user to specify any combination of all four inputs in any
 % order after LINE_WIDTH
 %
@@ -67,10 +67,10 @@ warning('fcn_MapGen_plotPolytopes_OLD is being deprecated. Use fcn_MapGen_plotPo
 %      (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
 %      (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
 %      (-1));
-%      fig1 = fcn_MapGen_plotPolytopes(polytopes,[],'-',2,[0.5 0 0]);
-%      fig2 = fcn_MapGen_plotPolytopes(polytopes,998,'-',2,[0 0 0.5],[0 mapx 0 mapy]);
-%      fig3 = fcn_MapGen_plotPolytopes(polytopes,999,'-',2,[0 0.5 0],[0 mapx 0 mapy],'square');
-%      fig4 = fcn_MapGen_plotPolytopes(polytopes,1000,'-',2,[0 0 0],[0 mapx 0 mapy],'square',[1 0 0 0 0.5]);
+%      fig1 = fcn_MapGen_plotPolytopes_OLD(polytopes,[],'-',2,[0.5 0 0]);
+%      fig2 = fcn_MapGen_plotPolytopes_OLD(polytopes,998,'-',2,[0 0 0.5],[0 mapx 0 mapy]);
+%      fig3 = fcn_MapGen_plotPolytopes_OLD(polytopes,999,'-',2,[0 0.5 0],[0 mapx 0 mapy],'square');
+%      fig4 = fcn_MapGen_plotPolytopes_OLD(polytopes,1000,'-',2,[0 0 0],[0 mapx 0 mapy],'square',[1 0 0 0 0.5]);
 %      seedGeneratorNames = 'haltonset';
 %      seedGeneratorRanges = [101 200];
 %      AABBs = [0 0 1 1];
@@ -81,10 +81,10 @@ warning('fcn_MapGen_plotPolytopes_OLD is being deprecated. Use fcn_MapGen_plotPo
 %     (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
 %     (mapStretchs),...       % vector or cellArrayOf_vectors to specify how to stretch X and Y axis for each set
 %     (-1));
-%      fcn_MapGen_plotPolytopes(polytopes2,fig1,'r-',2)
-%      fcn_MapGen_plotPolytopes(polytopes2,fig2,'b--',2,[0 mapx 0 mapy])
-%      fcn_MapGen_plotPolytopes(polytopes2,fig3,'g-',3,[0 mapx 0 mapy],'square')
-%      fcn_MapGen_plotPolytopes(polytopes2,fig4,'k-',3,[0 mapx 0 mapy],'square',[1 0 0 0 0.5])
+%      fcn_MapGen_plotPolytopes_OLD(polytopes2,fig1,'r-',2)
+%      fcn_MapGen_plotPolytopes_OLD(polytopes2,fig2,'b--',2,[0 mapx 0 mapy])
+%      fcn_MapGen_plotPolytopes_OLD(polytopes2,fig3,'g-',3,[0 mapx 0 mapy],'square')
+%      fcn_MapGen_plotPolytopes_OLD(polytopes2,fig4,'k-',3,[0 mapx 0 mapy],'square',[1 0 0 0 0.5])
 %
 % For examples, see: script_test_fcn_MapGen_plotPolytopes.m
 %
@@ -107,6 +107,9 @@ warning('fcn_MapGen_plotPolytopes_OLD is being deprecated. Use fcn_MapGen_plotPo
 % 2025_04_25 by Sean Brennan
 % -- added global debugging options
 % -- switched input checking to fcn_DebugTools_checkInputsToFunctions
+% 2026_12_26 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- the function has the name of its file, and returns the figure also when
+%    it is given an axes (B056)
 
 % TO DO
 % -- none
@@ -185,6 +188,7 @@ else
     % go to a new figure
     if isgraphics(fig_num,'axes')
         axes(fig_num);
+        fig = ancestor(fig_num,'figure');
     else
         fig = figure(fig_num); % open specific figure
     end
@@ -274,8 +278,12 @@ else
 end
 
 
-axis(axis_limits);
-axis(axis_style);
+if ~isempty(axis_limits)
+    axis(axis_limits);
+end
+if ~isempty(axis_style)
+    axis(axis_style);
+end
 
 
 

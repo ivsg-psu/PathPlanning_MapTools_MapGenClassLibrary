@@ -5,6 +5,10 @@
 %
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - first write of the test script (B012)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20005 20006 20007
+
 
 % TO-DO:
 %
@@ -140,6 +144,61 @@ for ith_set = 1:10
     assert(abs(totalArea-10)<1e-9); % the box is 5 by 2
 end
 
+
+%% TEST case: a cell in an extremely long box keeps its corners (B053)
+figNum = 20005;
+titleString = sprintf('TEST case: a cell in an extremely long box keeps its corners (B053)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Three seed points in a row, at the left end of the box: the middle one's
+% cell runs from x = 1 to 2.25, however long the box is
+for thisLength = 10.^[3 8 9 10 12]
+    cellVertices = fcn_MapGen_verticesCropCellToAABB([0.5 0.5; 1.5 0.5; 3 0.5], 2, [0 0 thisLength 1]);
+    assert(isequal(size(cellVertices),[5 2]), 'length %g', thisLength);
+    assert(max(abs(sortrows(cellVertices(1:4,:))-[1 0; 1 1; 2.25 0; 2.25 1]),[],'all')<1e-9);
+    cellVertices = fcn_MapGen_verticesCropCellToAABB([0.5 0.5; 0.5 1.5; 0.5 3], 2, [0 0 1 thisLength]);
+    assert(max(abs(sortrows(cellVertices(1:4,:))-[0 1; 0 2.25; 1 1; 1 2.25]),[],'all')<1e-9);
+end
+
+%% TEST case: the size and place of the box do not matter
+figNum = 20006;
+titleString = sprintf('TEST case: the size and place of the box do not matter');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+randomStream = RandStream('mt19937ar','Seed',4);
+unitSeeds = rand(randomStream,30,2);
+sizesAndPlaces = {1e-6 [0 0]; 1e6 [0 0]; 100 [5e5 4.1e6]; 0.01 [5e5 4.1e6]}; % the last two: UTM meters
+for ith_case = 1:size(sizesAndPlaces,1)
+    boxSize = sizesAndPlaces{ith_case,1};
+    corner = sizesAndPlaces{ith_case,2};
+    AABB = [corner corner+boxSize];
+    % The coordinates are rounded this much, in fractions of the box
+    rounding = 1e-12 + 100*eps(max(AABB))/boxSize;
+    totalArea = 0;
+    for ith_seed = 1:30
+        cellVertices = fcn_MapGen_verticesCropCellToAABB(corner+boxSize*unitSeeds, ith_seed, AABB);
+        unitCell = fcn_MapGen_verticesCropCellToAABB(unitSeeds, ith_seed, [0 0 1 1]);
+        assert(isequal(size(cellVertices),size(unitCell)));
+        fractions = (cellVertices-corner)/boxSize;
+        distances = hypot(fractions(:,1)-unitCell(:,1)', fractions(:,2)-unitCell(:,2)');
+        assert(max(min(distances,[],2))<rounding, 'case %.0f, seed %.0f', ith_case, ith_seed);
+        % Corners at a wall are exactly on it
+        nearWall = abs(cellVertices-AABB(3:4))<rounding*boxSize;
+        walls = repmat(AABB(3:4),size(cellVertices,1),1);
+        assert(isequal(cellVertices(nearWall),walls(nearWall)));
+        totalArea = totalArea + polyarea(fractions(:,1),fractions(:,2));
+    end
+    assert(abs(totalArea-1)<rounding);
+end
+
+%% TEST case: whole-number classes give the same cell
+figNum = 20007;
+titleString = sprintf('TEST case: whole-number classes give the same cell');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+expectedVertices = fcn_MapGen_verticesCropCellToAABB([1 1; 3 1], 2, [0 0 4 4]);
+assert(isequal(sortrows(expectedVertices(1:4,:)),[2 0; 2 4; 4 0; 4 4]));
+assert(isequal(fcn_MapGen_verticesCropCellToAABB(uint8([1 1; 3 1]), 2, uint8([0 0 4 4])), expectedVertices));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

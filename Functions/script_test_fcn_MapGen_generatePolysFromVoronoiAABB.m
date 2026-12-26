@@ -24,6 +24,10 @@
 % - Added TEST cases: the older form gives the same, both forms at once are
 %   % an error, and which inputs are refused
 % - Each plotting case checks its own figure, not gcf
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20006 and 20007: few seed points (B032), and the plot
+%   % of a stretched map
 
 % TO-DO:
 % 
@@ -200,6 +204,41 @@ for ith_case = 1:numel(badSeedPoints)
 end
 for ith_case = 1:numel(badStretches)
     fcn_INTERNAL_checkErrors({@() fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints,V,C,[0 0 1 1],badStretches{ith_case})}, {'badStretch'});
+end
+
+%% TEST case: 1, 2 or 3 seed points, also in one line (B032)
+figNum = 20006;
+titleString = sprintf('TEST case: 1, 2 or 3 seed points, also in one line (B032)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% voronoin cannot find these cells, so V and C are empty
+fewSeedPoints = {[0.3 0.4]; [0.3 0.4; 0.7 0.6]; [0.2 0.3; 0.8 0.4; 0.5 0.9]; ...
+    [0.2 0.2; 0.5 0.5; 0.8 0.8]; [0.2 0.5; 0.5 0.5; 0.8 0.5]};
+for ith_set = 1:numel(fewSeedPoints)
+    seedPoints = fewSeedPoints{ith_set};
+    polytopes = fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints, [], {}, [0 0 1 1], [2 3]);
+    assert(isequal(numel(polytopes),size(seedPoints,1)));
+    assert(abs(sum([polytopes.area])-6)<1e-6, 'set %.0f', ith_set);
+end
+
+% A repeated seed point counts once
+polytopes = fcn_MapGen_generatePolysFromVoronoiAABB([0.2 0.3; 0.7 0.6; 0.2 0.3], [], {}, [0 0 1 1], [1 1]);
+assert(isequal(numel(polytopes),2) && abs(sum([polytopes.area])-1)<1e-6);
+
+%% TEST case: the plot of a stretched map, far from the origin
+figNum = 20007;
+titleString = sprintf('TEST case: the plot of a stretched map, far from the origin');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+[seedPoints, V, C] = fcn_INTERNAL_loadExampleData;
+polytopes = fcn_MapGen_generatePolysFromVoronoiAABB(seedPoints+[1000 0], V+[1000 0], C, [1000 0 1001 1], [2 1], FigNum=figNum);
+axesHandle = findobj(figHandle,'Type','axes');
+limits = axis(axesHandle); % little more than the stretched box, from 2000 to 2002
+assert(limits(1)>=1999 && limits(2)<=2003 && limits(3)>=-1 && limits(4)<=2);
+seedLine = findobj(axesHandle,'DisplayName','seedPoints');
+for ith_poly = 1:numel(polytopes)
+    assert(inpolygon(seedLine.XData(ith_poly),seedLine.YData(ith_poly),polytopes(ith_poly).vertices(:,1),polytopes(ith_poly).vertices(:,2)));
 end
 
 %% Fast Mode Tests

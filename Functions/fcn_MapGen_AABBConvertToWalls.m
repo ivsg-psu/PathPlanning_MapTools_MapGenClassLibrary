@@ -64,6 +64,12 @@ function walls = fcn_MapGen_AABBConvertToWalls(AABB, figNum, options)
 % - Options can be given by name, FigNum=3; the older form still works
 % - Checks its input with MATLAB's own functions, so no library is needed
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The plot leaves half of the box's own width and height around it. Boxes
+%   % far from the origin were drawn very small (B054)
+% - A box without a limit, or with its limits in the wrong order, can be
+%   % plotted too
 
 % TO-DO:
 %
@@ -194,9 +200,15 @@ if flag_do_plots
     grid(axesHandle,'on');
     grid(axesHandle,'minor');
 
-    scale = max(AABB,[],'all') - min(AABB,[],'all');
-    new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
-    axis(axesHandle,new_axis);
+    % Leave half of the box's width and height around it. (A box without a
+    % limit, or without a width or height, gets MATLAB's own axes)
+    xOfBox = sort(double(AABB([1 3])));
+    yOfBox = sort(double(AABB([2 4])));
+    marginX = diff(xOfBox)/2;
+    marginY = diff(yOfBox)/2;
+    if all(isfinite(AABB)) && marginX>0 && marginY>0
+        axis(axesHandle,[xOfBox(1)-marginX xOfBox(2)+marginX yOfBox(1)-marginY yOfBox(2)+marginY]);
+    end
 
     % Plot the walls
     plot(axesHandle,walls(:,1),walls(:,2),'b-');

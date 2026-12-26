@@ -7,6 +7,10 @@
 %
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - first write of script
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20004
+
 
 % TO-DO:
 %
@@ -85,6 +89,19 @@ catch ME
     errorMessage = ME.message;
 end
 assert(endsWith(errorMessage,'Missing: xv, area.'), 'The message was: %s', errorMessage);
+
+%% TEST case: the name of the caller can be a string
+figNum = 20004;
+titleString = sprintf('TEST case: the name of the caller can be a string');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+errorID = '';
+try
+    fcn_MapGen_checkPolytopes(5, "polytopesSetCosts");
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:polytopesSetCosts:badPolytopes'));
 
 %% Fast Mode Tests
 % Figures start with 8

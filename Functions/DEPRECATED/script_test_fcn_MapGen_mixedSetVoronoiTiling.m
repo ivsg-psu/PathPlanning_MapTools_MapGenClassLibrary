@@ -61,7 +61,7 @@ if 1==0
     line_width = 2;
     axis_limits = [0 1 0 1];
     axis_stype = 'equal';
-    fcn_MapGen_plotPolytopes(polytopes,fig_num,'b',line_width,axis_limits,axis_stype);
+    fcn_MapGen_plotPolytopes_OLD(polytopes,fig_num,'b',line_width,axis_limits,axis_stype);
 
     step = 0.01;
     for ith_step = 0:step:9

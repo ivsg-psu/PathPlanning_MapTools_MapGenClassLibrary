@@ -12,6 +12,9 @@
 % - The demos show the new form of the call, with FigNum=
 % - Added TEST cases: the older form, both forms at once, and inputs that
 %   % are not allowed
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases, up to figure 20008: see the titles
 
 % TO-DO:
 %
@@ -86,7 +89,7 @@ assert(DX_err >= 0.08);
 assert(DY_err >= 0.08);
 assert(DZ_err == 0);
 
-% Make sure the figure opened up (it stays empty: nothing is drawn)
+% Make sure the figure opened up
 assert(~isempty(findall(groot,'Type','figure','Number',figNum)));
 
 %% DEMO case: Error over a grid of points in front of the vehicle
@@ -277,6 +280,17 @@ for ith_case = 1:size(badCalls,1)
     assert(strcmp(errorID,['MapGen:ugvSensorError:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
 
+
+%% TEST case: the figure shows every point with its errors
+figNum = 20008;
+titleString = sprintf('TEST case: the figure shows every point with its errors');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+[DX_err, DY_err] = fcn_MapGen_ugvSensorError({[1; 2], [0; 60], 30}, {0.1, 0.2, 0}, {0, 0, 0}, {0, 0}, FigNum=figNum);
+errorBars = findobj(findall(groot,'Type','figure','Number',figNum),'Type','errorbar');
+assert(isscalar(errorBars));
+assert(max(abs(errorBars.XData-[cosd(30) 0])) < 1e-12 && max(abs(errorBars.YData-[0.5 2])) < 1e-12);
+assert(isequal(errorBars.XPositiveDelta(:),DX_err) && isequal(errorBars.YPositiveDelta(:),DY_err));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

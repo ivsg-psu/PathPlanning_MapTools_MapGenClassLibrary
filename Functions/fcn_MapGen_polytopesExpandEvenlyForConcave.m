@@ -28,7 +28,11 @@ function expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytope
 %
 % OUTPUTS:
 %
-%     expandedPolytopes: structure of expanded polytopes
+%     expandedPolytopes: structure of expanded polytopes. Each keeps its
+%     cost and its parent_poly_id. If an obstacle grows around a free space
+%     and closes it in, the hole is filled, since a polytope cannot have a
+%     hole. A warning says so, with the identifier
+%     MapGen:polytopesExpandEvenlyForConcave:holeFilled
 %
 % DEPENDENCIES:
 %
@@ -76,6 +80,14 @@ function expandedPolytopes = fcn_MapGen_polytopesExpandEvenlyForConcave(polytope
 % - Checks its inputs without DebugTools: with MATLAB's own functions, and
 %   % fcn_MapGen_checkPolytopes
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The obstacles keep their cost, and any other field that does not depend
+%   % on the corners. Before, only the corners were passed on (B040)
+% - A hole that closes inside a growing obstacle is filled, with a warning.
+%   % Before, all fields of that obstacle were NaN
+% - An empty array of polytopes gives an empty array, not an error
+% - A polytope without any area gives an error that says so
 
 % TO-DO:
 % 
@@ -181,14 +193,23 @@ end
 %See: http://patorjk.com/software/taag/#p=display&f=Big&t=Main
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
-clear expandedPolytopes;
-for p = 1:length(polytopes)
+expandedPolytopes = polytopes; % keeps the cost and all else that does not depend on the corners
+for p = 1:numel(polytopes)
     this_polytope = polytopes(p); % look at one polytope
     this_polyshape = polyshape(this_polytope.vertices); % convert it to matlab polyshape
     scaled_polyshape = polybuffer(this_polyshape,expansionDistance,'JointType','miter','MiterLimit',2); % use polyshape to enlarge it by a buffer
+    if scaled_polyshape.NumHoles>0
+        warning('MapGen:polytopesExpandEvenlyForConcave:holeFilled', ...
+            'Polytope %.0f closed in a free space while it grew. The hole is filled.', p);
+        scaled_polyshape = rmholes(scaled_polyshape);
+    end
+    if 1~=scaled_polyshape.NumRegions
+        error('MapGen:polytopesExpandEvenlyForConcave:notOnePiece', ...
+            'Polytope %.0f cannot be expanded: its corners enclose %.0f separate areas, not one.', p, scaled_polyshape.NumRegions);
+    end
     new_vertices = scaled_polyshape.Vertices; % extract the vertices from the polyshape
     new_vertices = [new_vertices; new_vertices(1,:)]; %#ok<AGROW> % duplicate first vertex at end of array
-    expandedPolytopes(p).vertices = new_vertices; %#ok<AGROW> % store vertices in expanded poly struct array
+    expandedPolytopes(p).vertices = new_vertices; % store vertices in expanded poly struct array
 end
 expandedPolytopes= fcn_MapGen_polytopesFillFieldsFromVertices(expandedPolytopes,1, -1); % fill polytopes from vertices
 

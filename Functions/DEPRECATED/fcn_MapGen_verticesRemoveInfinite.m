@@ -3,6 +3,19 @@ function bounded_vertices = fcn_MapGen_verticesRemoveInfinite(...
 % fcn_MapGen_verticesRemoveInfinite
 % removes infinite vertices created by Voronoi tiling steps
 %
+% DEPRECATED: kept only for existing code. The corners that it puts in the
+% place of the infinite ones are GUESSES, and maps made with them stopped or
+% did not fill the box (B012). The function itself also stops with an error
+% for many maps, for example when a cell has only one finite corner (71 of
+% 200 random maps, 2026-12-25). Use instead:
+%
+%    cellVertices = fcn_MapGen_verticesCropCellToAABB(seedPoints, seedIndex, AABB)
+%
+% It finds the part of one seed point's cell that is inside the box, from
+% the seed points, without guessing; call it once for each cell. This
+% function warns so, once in a MATLAB session. To turn off the warning:
+%   warning('off','MapGen:verticesRemoveInfinite:useCropCell')
+%
 % FORMAT:
 %
 %    [bounded_vertices] = ...
@@ -37,8 +50,9 @@ function bounded_vertices = fcn_MapGen_verticesRemoveInfinite(...
 %
 % OUTPUTS:
 %
-%     bounded_vertices: the resulting vertices of the polytope, forced to
-%     fit within the AABB
+%     bounded_vertices: the vertices as given, in [ID x y] format, with each
+%     infinite one replaced by guessed points at the walls of the AABB. The
+%     other vertices are not cropped to the AABB.
 %
 % DEPENDENCIES:
 %
@@ -89,6 +103,10 @@ function bounded_vertices = fcn_MapGen_verticesRemoveInfinite(...
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
 % - The debugging plot opens its own figure: its number had no value before
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Deprecated, and moved to Functions/DEPRECATED: its corners are guesses.
+%   % It warns once to use fcn_MapGen_verticesCropCellToAABB (B046)
 
 % TO-DO:
 % 
@@ -105,6 +123,17 @@ arguments
     Nvertices_per_poly
     figNum = []            % OLD positional 5th input, kept for existing callers
     options.FigNum = []    % Figure to plot in; [] for none, -1 for fast mode
+end
+
+% Warn once in a MATLAB session (until "clear functions")
+persistent flagHasWarned
+if isempty(flagHasWarned)
+    flagHasWarned = true;
+    warning('MapGen:verticesRemoveInfinite:useCropCell', ...
+        ['fcn_MapGen_verticesRemoveInfinite is kept only for existing code: the corners it puts in ' ...
+        'the place of infinite ones are guesses, and can be wrong. Use ' ...
+        'fcn_MapGen_verticesCropCellToAABB(seedPoints, seedIndex, AABB) instead, once for each cell. ' ...
+        '(This warning is given once.)']);
 end
 
 % Merge the two forms: use whichever was given. Giving both is an error,

@@ -19,6 +19,10 @@
 % - Calls use the new form, with FigNum=
 % - Added TEST cases 20001 to 20003: the older form, both forms at once, and
 %   % refused inputs. Checks each case's own figure, not gcf
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20004 and 20005: the same seed gives the same map (B050),
+%   % and 20006: a box with nothing inside
 
 % TO-DO:
 % 
@@ -243,6 +247,39 @@ for ith_case = 1:numel(badValues)
     end
     assert(strcmp(errorID,'MapGen:polytopeMapGen:badBoundingBox'), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
+
+%% TEST case: the same shrink seed gives exactly the same map, costs included (B050)
+figNum = 20004;
+titleString = sprintf('TEST case: the same shrink seed gives exactly the same map, costs included (B050)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+rng(5);  firstMap = fcn_MapGen_polytopeMapGen([1 100],[0 0 1 1],0.03,0.002,1e-4,1111);
+rng(6);  rand(1,10); % other random numbers in between
+secondMap = fcn_MapGen_polytopeMapGen([1 100],[0 0 1 1],0.03,0.002,1e-4,1111);
+assert(isequal(firstMap,secondMap));
+
+% Another seed gives other costs
+otherMap = fcn_MapGen_polytopeMapGen([1 100],[0 0 1 1],0.03,0.002,1e-4,1112);
+assert(~isequal([firstMap.cost],[otherMap.cost]));
+
+%% TEST case: a shrink seed gives the same costs as in earlier releases (B050)
+figNum = 20005;
+titleString = sprintf('TEST case: a shrink seed gives the same costs as in earlier releases (B050)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The numbers come from release MapGenClass_v2026_12_25
+polytopes = fcn_MapGen_polytopeMapGen([1 100],[0 0 1 1],0.03,0.002,1e-4,1111);
+expectedCosts = [0.834302388878400 0.649246948283128 0.124141711680993 0.227104532123558 0.981418009506825];
+assert(max(abs([polytopes(1:4).cost polytopes(end).cost]-expectedCosts))<1e-12);
+
+%% TEST case: a bounding box with no polytope inside gives an empty map
+figNum = 20006;
+titleString = sprintf('TEST case: a bounding box with no polytope inside gives an empty map');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+[polytopes, allPoints] = fcn_MapGen_polytopeMapGen([1 100],[5 5 6 6],0.03,0.002,1e-4,1111);
+assert(isempty(polytopes));
+assert(isequal(size(allPoints),[0 5]));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

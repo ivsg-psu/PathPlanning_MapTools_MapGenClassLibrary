@@ -14,6 +14,9 @@
 % - The demos show the new form of the call, with FigNum=
 % - Added TEST cases: the older form, both forms at once, and inputs that
 %   % are not allowed
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases, up to figure 20010: see the titles
 
 % TO-DO:
 %
@@ -22,8 +25,6 @@
 %   % experimental_linear_density_mean, which fcn_MapGen_statsPolytopes
 %   % finds from 10 randomly placed sample lines. FAST case 80002 fixes
 %   % the seed with rng(1) to compare the modes.
-% - With a figure number the function also opens two unnumbered histogram
-%   % figures (figure; with no number), and only clears figure figNum.
 % - An older, unfinished test is in
 %   % Functions\SCRIPTS_comeBackLater\script_test_fcn_MapGen_polytopesPredictUnoccupancyRatio.m
 
@@ -206,6 +207,112 @@ for ith_case = 1:size(badCalls,1)
     assert(strcmp(errorID,['MapGen:polytopesPredictUnoccupancyRatio:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
 
+
+%% TEST case: the corner pieces of a square and a hexagon are exact (B052)
+figNum = 20005;
+titleString = sprintf('TEST case: the corner pieces of a square and a hexagon are exact (B052)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Shrinking by half a gap frees a strip along each side, and at each corner a
+% kite of (half gap)^2*cot(angle/2). For a square 0.5 wide and a gap of 0.02,
+% the free area is 0.5^2 - 0.48^2 = 0.0196, of a box of 0.25
+square = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',0.5*[0 0; 1 0; 1 1; 0 1; 0 0]), 0, -1);
+shrunkSquare = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',0.01+0.48*[0 0; 1 0; 1 1; 0 1; 0 0]), 0, -1);
+unocc_ests = fcn_MapGen_polytopesPredictUnoccupancyRatio(square, shrunkSquare, 0.02);
+assert(abs(unocc_ests.A_unocc_meas - 0.0196/0.25) < 1e-12);
+assert(abs(unocc_ests.A_unocc_est_parallelograms_and_kites - 0.0196/0.25) < 1e-12);
+assert(abs(unocc_ests.A_unocc_est_parallelograms_and_kites_avg - 0.0196/0.25) < 1e-12);
+
+% A hexagon: the sides move in by 0.01
+corners = [cosd(0:60:360)' sind(0:60:360)'];
+hexagon = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',0.3*corners), 0, -1);
+shrunkHexagon = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',(0.3-0.01/cosd(30))*corners), 0, -1);
+unocc_ests = fcn_MapGen_polytopesPredictUnoccupancyRatio(hexagon, shrunkHexagon, 0.02);
+freePart = (hexagon.area-shrunkHexagon.area)/(0.6*0.6*sind(60)); % of the box around the hexagon
+assert(abs(unocc_ests.A_unocc_est_parallelograms_and_kites - freePart) < 1e-12);
+
+%% TEST case: corners with different angles each get their own kite (B052)
+figNum = 20006;
+titleString = sprintf('TEST case: corners with different angles each get their own kite (B052)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A house: angles 90, 90, 135, 90, 135. The kites are d^2*cot(135/2) =
+% 0.41421*d^2, and each corner of 90 degrees gives d^2
+house = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[0 0; 2 0; 2 2; 1 3; 0 2; 0 0]/4), 0, -1);
+unocc_ests = fcn_MapGen_polytopesPredictUnoccupancyRatio(house, house, 0.02);
+corners = 0.01^2*(3 + 2*cotd(135/2));
+expected = (0.02/2*sum(house.distances) + corners)/(0.5*0.75);
+assert(abs(unocc_ests.A_unocc_est_parallelograms_and_kites - expected) < 1e-12);
+
+%% TEST case: the gap along a line comes from the slopes of the sides (B052)
+figNum = 20007;
+titleString = sprintf('TEST case: the gap along a line comes from the slopes of the sides (B052)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A square on its corner: every side is at 45 degrees, so a gap of 0.02 is
+% 0.02*sqrt(2) long on a horizontal line. A line crosses the one polytope,
+% with a gap before and after it. The map is 2 wide
+diamond = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[1 0; 0 1; -1 0; 0 -1; 1 0]), 0, -1);
+unocc_ests = fcn_MapGen_polytopesPredictUnoccupancyRatio(diamond, diamond, 0.02);
+assert(abs(unocc_ests.L_unocc_est_gap_size - 2*0.02*sqrt(2)/2) < 1e-12);
+assert(abs(unocc_ests.L_unocc_est_gap_size_normal - 2*0.02/2) < 1e-12);
+
+%% TEST case: the ratios do not depend on the size or place of the map
+figNum = 20008;
+titleString = sprintf('TEST case: the ratios do not depend on the size or place of the map');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 12], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkEvenly(pre_shrink_polytopes, 0.01, -1);
+rng(1);
+expected = fcn_MapGen_polytopesPredictUnoccupancyRatio(pre_shrink_polytopes, polytopes, 0.02, -1);
+estimateNames = setdiff(fieldnames(expected),'mean_exp_rad');
+for mapSize = [0.01 30]
+    moveAndScale = @(p) struct('vertices', p.vertices*mapSize + [700 -300]*mapSize);
+    bigPre  = fcn_MapGen_polytopesFillFieldsFromVertices(arrayfun(moveAndScale, pre_shrink_polytopes), 0, -1);
+    bigPoly = fcn_MapGen_polytopesFillFieldsFromVertices(arrayfun(moveAndScale, polytopes), 0, -1);
+    rng(1);
+    unocc_ests = fcn_MapGen_polytopesPredictUnoccupancyRatio(bigPre, bigPoly, 0.02*mapSize, -1);
+    for ith_name = 1:length(estimateNames)
+        % those that come from the radius distributions work in steps
+        tolerance = 1e-6 + 0.03*contains(estimateNames{ith_name},{'d_eff','exp_r'});
+        assert(abs(unocc_ests.(estimateNames{ith_name})-expected.(estimateNames{ith_name})) < tolerance, ...
+            'size %g, %s: %.4f, not %.4f', mapSize, estimateNames{ith_name}, unocc_ests.(estimateNames{ith_name}), expected.(estimateNames{ith_name}));
+    end
+end
+
+%% TEST case: polytopes that shrank to nothing, columns, and empty maps
+figNum = 20009;
+titleString = sprintf('TEST case: polytopes that shrank to nothing, columns, and empty maps');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 12], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkEvenly(pre_shrink_polytopes, 0.01, -1);
+rng(1);
+expected = fcn_MapGen_polytopesPredictUnoccupancyRatio(pre_shrink_polytopes, polytopes, 0.02, -1);
+vanished = polytopes(1);
+vanished.vertices = nan(4,2); vanished.xv = nan(1,3); vanished.yv = nan(1,3); vanished.distances = nan(3,1); vanished.area = 0;
+rng(1);
+unocc_ests = fcn_MapGen_polytopesPredictUnoccupancyRatio(pre_shrink_polytopes', [polytopes vanished]', 0.02, -1);
+assert(isequal(unocc_ests, expected));
+errorID = '';
+try
+    fcn_MapGen_polytopesPredictUnoccupancyRatio(pre_shrink_polytopes, vanished, 0.02);
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:polytopesPredictUnoccupancyRatio:noPolytopes'));
+
+%% TEST case: the figure shows two histograms, and no other figure opens
+figNum = 20010;
+titleString = sprintf('TEST case: the figure shows two histograms, and no other figure opens');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+close all;
+fcn_MapGen_polytopesPredictUnoccupancyRatio(fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1), fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1), 0.02, FigNum=figNum);
+figHandle = findall(groot,'Type','figure');
+assert(isscalar(figHandle) && figHandle.Number==figNum);
+assert(numel(findobj(figHandle,'Type','histogram'))==2);
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

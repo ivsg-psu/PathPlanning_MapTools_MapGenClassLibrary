@@ -29,6 +29,11 @@
 %   % inputs that are refused
 % - Checks each case's own figure, not gcf
 % - Took out a copy of another function's FAST cases, which was commented out
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20009 to 20011: columns and matrices of polytopes, no
+%   % polytopes, one point, a figure without a number, a very small polytope
+% - Added FAST case 80001: a figure number of -1 plots nothing (B035)
 
 % TO-DO:
 % 
@@ -354,9 +359,7 @@ polytope = struct('vertices',[0 0; 4 2; 2 4; 0 0]);
 linesPlotted = [fcn_MapGen_plotPolytopes(polytope), ...
     fcn_MapGen_plotPolytopes(polytope, 'r'), ...
     fcn_MapGen_plotPolytopes(polytope, 'p'), ...
-    fcn_MapGen_plotPolytopes(polytope, 'p', []), ...
-    fcn_MapGen_plotPolytopes(polytope, [], [], -1), ...
-    fcn_MapGen_plotPolytopes(polytope, FigNum=-1)];
+    fcn_MapGen_plotPolytopes(polytope, 'p', [])];
 for ith_line = 1:numel(linesPlotted)
     assert(isequal(ancestor(linesPlotted(ith_line),'figure'),figHandle));
 end
@@ -424,6 +427,58 @@ end
 figHandles = get(groot, 'Children');
 assert(~any(figHandles==figNum));
 
+%% TEST case: a row, a column and a matrix of polytopes are all plotted completely (B035)
+figNum = 20009;
+titleString = sprintf('TEST case: a row, a column and a matrix of polytopes are all plotted completely (B035)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum);
+
+% Four triangles, side by side
+clear polytopes
+for ith_poly = 1:4
+    polytopes(ith_poly).vertices = [0 0; 1 0; 1 1; 0 0] + [2*ith_poly 0]; %#ok<SAGROW>
+    polytopes(ith_poly).cost = 0.5;
+end
+expectedX = [];
+for ith_poly = 1:4
+    expectedX = [expectedX, polytopes(ith_poly).vertices(:,1)', NaN]; %#ok<AGROW>
+end
+for thisArray = {polytopes, polytopes', reshape(polytopes,2,2)}
+    clf(figHandle);
+    h_plot = fcn_MapGen_plotPolytopes(thisArray{1}, FillFormat=[1 1 0 0 0.5], FigNum=figNum);
+    assert(isequaln(h_plot.XData,expectedX));
+    assert(isequal(numel(findall(figHandle,'Type','patch')),4));
+end
+
+%% TEST case: no polytopes give an empty plot, and one point gives a dot
+figNum = 20010;
+titleString = sprintf('TEST case: no polytopes give an empty plot, and one point gives a dot');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+h_plot = fcn_MapGen_plotPolytopes(struct('vertices',{}), FillFormat=[1 1 0 0 0.5], FigNum=figNum);
+assert(isscalar(h_plot) && all(isnan(h_plot.XData)));
+
+h_plot = fcn_MapGen_plotPolytopes(struct('vertices',[1 2]), FigNum=figNum);
+assert(isequal(h_plot.Marker,'.'));
+h_plot = fcn_MapGen_plotPolytopes(struct('vertices',[1 2]), 'ro', [], figNum); % a marker that is given is kept
+assert(isequal(h_plot.Marker,'o'));
+
+% A very small polytope that is not closed off is closed too
+h_plot = fcn_MapGen_plotPolytopes(struct('vertices',1e-8*[0 0; 1 0; 1 1]), FigNum=figNum);
+assert(isequaln(h_plot.XData,1e-8*[0 1 1 0 NaN]));
+
+%% TEST case: works in a current figure that has no number
+figNum = 20011;
+titleString = sprintf('TEST case: works in a current figure that has no number');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+close all;
+figHandle = figure('IntegerHandle','off');
+
+h_plot = fcn_MapGen_plotPolytopes(struct('vertices',[0 0; 4 2; 2 4; 0 0]));
+assert(isequal(ancestor(h_plot,'figure'),figHandle));
+close(figHandle);
+
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -441,8 +496,17 @@ assert(~any(figHandles==figNum));
 % Figures start with 8
 
 close all;
-fprintf(1,'Figure: 8XXXXXX: FAST mode cases (NONE for plotting!)\n');
-% (a figure number of -1 plots into the current figure: see case 20005)
+fprintf(1,'Figure: 8XXXXXX: FAST mode cases\n');
+
+%% FAST case: a figure number of -1 plots nothing (B035)
+figNum = 80001;
+fprintf(1,'Figure: %.0f: FAST mode, figNum=-1\n',figNum);
+close all;
+
+polytope = struct('vertices',[0 0; 4 2; 2 4; 0 0]);
+assert(isempty(fcn_MapGen_plotPolytopes(polytope, FigNum=-1)));
+assert(isempty(fcn_MapGen_plotPolytopes(polytope, 'r', [], -1)));
+assert(isempty(findall(groot,'Type','figure')));
 
 
 %% BUG cases

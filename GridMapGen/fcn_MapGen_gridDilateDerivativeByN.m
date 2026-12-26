@@ -23,9 +23,11 @@ function [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMul
 %
 % INPUTS:
 % 
-%     inputMatrix: N-by-M matrix
+%     inputMatrix: N-by-M matrix of numbers. They may be below 0
 %   
-%     derivativeOrder: number of cells (or pixels) to dilate by
+%     derivativeOrder: 1 for the first derivative, 2 for the second, and so
+%     on; 0 gives the matrix itself. It must be smaller than N and than M,
+%     since a derivative of order k takes k+1 cells
 % 
 %     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
@@ -36,8 +38,8 @@ function [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMul
 %     RightDilationMultiplier: an M-by-M matrix that is precalculated from
 %     prior calls to the function, passed in to speed up the code. This
 %     input supercedes any dilation level values. See outputs listed below.
-%     NOTE: both left and right multipliers must be entered for them to be
-%     used. Otherwise, the matrix is recalculated.
+%     NOTE: both left and right multipliers must be entered, or none. One
+%     alone is an error, whichever way it is given.
 %
 %     FigNum: a figure number to plot results. Default is [] (no figure).
 %     If set to -1, skips any input checking or debugging, no figures will
@@ -45,9 +47,12 @@ function [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMul
 %
 % OUTPUTS:
 % 
-%     rowDerivative: a matrix of the derivatives in the row direction
+%     rowDerivative: a matrix of the derivatives in the row direction. The
+%     last derivativeOrder rows have no derivative of their own, since the
+%     cells beyond the edge are missing: they repeat the last row that has
 %
-%     colDerivative: a matrix of the derivatives in the col direction
+%     colDerivative: a matrix of the derivatives in the col direction, with
+%     the last derivativeOrder columns in the same way
 %
 %     leftDilationMultiplier: the NxN left multiplier of the
 %     inputMatrix to produce the fullDerivative. This is output so that,
@@ -103,6 +108,16 @@ function [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMul
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Accepts its own multipliers when they are given back to it: they hold
 %   % negative numbers, which the input check refused (B022)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - One multiplier without the other is always an error. Before, a left one
+%   % given alone by position was ignored without a word, and so was either
+%   % one in fast mode (B036)
+% - For order 2 and higher, the last rows and columns were wrong, since only
+%   % one row and column was replaced; for order 0, the last ones were
+%   % replaced though they were right. Now as many as the order
+% - An order too high for the size of the matrix is refused
+% - Accepts numbers below 0, and whole-number types such as uint8
 
 % TO DO
 % -- none
@@ -123,11 +138,7 @@ end
 
 % Merge the two forms: use whichever was given. Giving both is an error,
 % since it is not clear which was meant. An empty one counts as not given.
-if nargin==3 && isempty(options.RightDilationMultiplier)
-    % A call with 3 inputs by position gives a left multiplier without a
-    % right one. It is not used, as before.
-    leftDilationMultiplier = [];
-end
+
 if isempty(leftDilationMultiplier)
     leftDilationMultiplier = options.LeftDilationMultiplier;
 elseif ~isempty(options.LeftDilationMultiplier)
@@ -145,6 +156,18 @@ if isempty(figNum)
 elseif ~isempty(options.FigNum)
     error('MapGen:gridDilateDerivativeByN:bothForms', ...
         'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
+% The multipliers go together: both, or none. This is checked in fast mode
+% too, since one alone cannot be used, and would otherwise go unnoticed
+if isempty(leftDilationMultiplier) ~= isempty(rightDilationMultiplier)
+    if isempty(rightDilationMultiplier)
+        error('MapGen:gridDilateDerivativeByN:badRightDilationMultiplier', ...
+            'LeftDilationMultiplier was given, but RightDilationMultiplier was not. Give both, or none.');
+    else
+        error('MapGen:gridDilateDerivativeByN:badLeftDilationMultiplier', ...
+            'RightDilationMultiplier was given, but LeftDilationMultiplier was not. Give both, or none.');
+    end
 end
 
 %% Debugging and Input checks
@@ -197,11 +220,11 @@ if (0==flag_max_speed)
         % arguments block above
 
         % Check the inputMatrix input: 2 or more rows and columns of
-        % numbers (or true and false), 0 or larger
+        % numbers (or true and false)
         if ~(isnumeric(inputMatrix) || islogical(inputMatrix)) || ~ismatrix(inputMatrix) || any(size(inputMatrix)<2) ...
-                || any(isnan(inputMatrix),'all') || any(inputMatrix<0,'all')
+                || any(isnan(inputMatrix),'all')
             error('MapGen:gridDilateDerivativeByN:badInputMatrix', ...
-                'inputMatrix must have 2 or more rows and 2 or more columns of numbers, 0 or larger, with no NaN.');
+                'inputMatrix must have 2 or more rows and 2 or more columns of numbers, with no NaN.');
         end
 
         % Check the derivativeOrder input: one whole number, 0 or larger
@@ -209,28 +232,24 @@ if (0==flag_max_speed)
             error('MapGen:gridDilateDerivativeByN:badDerivativeOrder', ...
                 'derivativeOrder must be one whole number, 0 or larger.');
         end
+        if isempty(leftDilationMultiplier) && derivativeOrder>=min(size(inputMatrix))
+            error('MapGen:gridDilateDerivativeByN:badDerivativeOrder', ...
+                'derivativeOrder must be smaller than the number of rows, and than the number of columns, of inputMatrix.');
+        end
 
-        % Check the multipliers: both or none
-        if ~isempty(leftDilationMultiplier) && isempty(rightDilationMultiplier)
-            error('MapGen:gridDilateDerivativeByN:badRightDilationMultiplier', ...
-                'LeftDilationMultiplier was given, but RightDilationMultiplier was not. Give both, or none.');
-        end
-        if ~isempty(rightDilationMultiplier) && isempty(leftDilationMultiplier)
-            error('MapGen:gridDilateDerivativeByN:badLeftDilationMultiplier', ...
-                'RightDilationMultiplier was given, but LeftDilationMultiplier was not. Give both, or none.');
-        end
+        % Check the multipliers, if given
         % (Negative numbers are allowed: the multipliers that this function
         % calculates have them, since a derivative is a difference)
         if ~isempty(leftDilationMultiplier)
             nRows = size(inputMatrix,1);
             mColumns = size(inputMatrix,2);
             if ~(isnumeric(leftDilationMultiplier) || islogical(leftDilationMultiplier)) ...
-                    || ~isequal(size(leftDilationMultiplier),[nRows nRows])
+                    || ~isequal(size(leftDilationMultiplier),[nRows nRows]) || any(isnan(leftDilationMultiplier),'all')
                 error('MapGen:gridDilateDerivativeByN:badLeftDilationMultiplier', ...
                     'LeftDilationMultiplier must be a square matrix of numbers, with as many rows as inputMatrix.');
             end
             if ~(isnumeric(rightDilationMultiplier) || islogical(rightDilationMultiplier)) ...
-                    || ~isequal(size(rightDilationMultiplier),[mColumns mColumns])
+                    || ~isequal(size(rightDilationMultiplier),[mColumns mColumns]) || any(isnan(rightDilationMultiplier),'all')
                 error('MapGen:gridDilateDerivativeByN:badRightDilationMultiplier', ...
                     'RightDilationMultiplier must be a square matrix of numbers, with as many columns as inputMatrix.');
             end
@@ -279,16 +298,30 @@ if 1==flag_calculateMultipliers
     end
 end
 
+% MATLAB does not multiply matrices of whole-number types, such as uint8
+if isinteger(inputMatrix)
+    inputMatrix = double(inputMatrix);
+end
+
 % fullDerivative = leftDilationMultiplier*inputMatrix*rightDilationMultiplier';
 rowDerivative  = leftDilationMultiplier*inputMatrix;
 colDerivative  = inputMatrix*rightDilationMultiplier';
 
-% Last column will not be correct because not possible to find derivative
-% there
-colDerivative(:,end)  = colDerivative(:,end-1);
-% Last row will not be correct because not possible to find derivative
-% there
-rowDerivative(end,:)  = rowDerivative(end-1,:);
+% The last columns and rows are not correct, because it is not possible to
+% find a derivative there: one of order k needs the k cells that follow.
+% They repeat the last column (or row) that is correct. The order is read
+% from the multipliers, since they may come from an earlier call: the first
+% row of a multiplier of order k has its last nonzero number in column k+1.
+Ncols = size(inputMatrix,2);
+colOrder = find(rightDilationMultiplier(1,:),1,'last') - 1;
+if ~isempty(colOrder) && colOrder>0
+    colDerivative(:,Ncols-colOrder+1:end) = repmat(colDerivative(:,Ncols-colOrder),1,colOrder);
+end
+Nrows = size(inputMatrix,1);
+rowOrder = find(leftDilationMultiplier(1,:),1,'last') - 1;
+if ~isempty(rowOrder) && rowOrder>0
+    rowDerivative(Nrows-rowOrder+1:end,:) = repmat(rowDerivative(Nrows-rowOrder,:),rowOrder,1);
+end
 
 
 
@@ -333,29 +366,6 @@ if flag_do_plots
     image(axesHandle,colorizedImage);
     colormap(axesHandle,cmap);
     title(axesHandle,'colDerivative','FontSize',10);
-
-    if 1==0
-        % Create Sobel kernels
-        sobel_horizontal = fspecial('sobel');  % Emphasizes horizontal edges
-        sobel_vertical = sobel_horizontal';    % Transpose to emphasize vertical edges
-
-        % Apply the filters using convolution
-        Gx = imfilter(inputMatrix, sobel_horizontal);
-        Gy = imfilter(inputMatrix, sobel_vertical);
-
-        axesHandle = subplot(2,2,4,'Parent',figHandle);
-        colorizedImage = fcn_INTERNAL_rescaleToColors(-Gy, colorMin*7, colorMax*7, numColors);
-        image(axesHandle,colorizedImage);
-        colormap(axesHandle,cmap);
-        title(axesHandle,'Gx','FontSize',10);
-    end
-
-    % subplot(2,2,4);
-    % colorizedImage = fcn_INTERNAL_rescaleToColors(fullDerivative, min(fullDerivative,[],'all'), max(fullDerivative,[],'all'), numColors);
-    % image(axesHandle,colorizedImage);
-    % colormap(axesHandle,cmap);
-    % title(axesHandle,'fullDerivative','FontSize',10);
-
 
 end % Ends the flag_do_plot if statement
 

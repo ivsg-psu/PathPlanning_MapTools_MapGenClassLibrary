@@ -19,6 +19,10 @@
 % - Calls use the new form, with FigNum=
 % - Added TEST cases 20001 to 20003: the older form, both forms at once, and
 %   % refused inputs. Checks each case's own figure, not gcf
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20004 20005
+
 
 % TO-DO:
 % 
@@ -278,6 +282,40 @@ for ith_case = 1:numel(badValues)
     end
     assert(strcmp(errorID,'MapGen:polytopeProjectVerticesOntoWalls:badWallEnd'), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
+
+%% TEST case: the size and place of the walls do not matter
+figNum = 20004;
+titleString = sprintf('TEST case: the size and place of the walls do not matter');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+square = [0 0; 1 0; 1 1; 0 1; 0 0];
+interiorPoint = [0.5 0.5];
+vertices = [2 0.5; 1.5 1; 0.5 3; -1 0; 0.2 -4];
+expectedPoints = fcn_MapGen_polytopeProjectVerticesOntoWalls(interiorPoint, vertices, square(1:4,:), square(2:5,:));
+% By hand: straight up hits the middle of the top wall
+assert(any(max(abs(expectedPoints-[0.5 1]),[],2)<1e-12));
+% All of them are on the walls
+assert(all(min(abs([expectedPoints expectedPoints-1]),[],2)<1e-12));
+for thisCase = {1e-9 [0 0]; 1e-6 [0 0]; 1e6 [0 0]; 100 [5e5 4e6]}'
+    walls = square*thisCase{1}+thisCase{2};
+    projectedPoints = fcn_MapGen_polytopeProjectVerticesOntoWalls(interiorPoint*thisCase{1}+thisCase{2}, vertices*thisCase{1}+thisCase{2}, walls(1:4,:), walls(2:5,:));
+    assert(max(abs((projectedPoints-thisCase{2})/thisCase{1}-expectedPoints),[],'all')<1e-9, 'size %g', thisCase{1});
+end
+
+%% TEST case: a vertex at the interior point, and whole-number classes
+figNum = 20005;
+titleString = sprintf('TEST case: a vertex at the interior point, and whole-number classes');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The last wall is a single point; with the vertex at the interior point,
+% this stopped
+wall_start = [0 0; 1 0; 1 1; 0 1; 3 3];
+wall_end   = [1 0; 1 1; 0 1; 0 0; 3 3];
+projectedPoints = fcn_MapGen_polytopeProjectVerticesOntoWalls([0.5 0.5], [0.5 0.5; 2 0.5], wall_start, wall_end);
+assert(isequal(sortrows(projectedPoints),[0.5 0.5; 1 0.5]));
+
+projectedPoints = fcn_MapGen_polytopeProjectVerticesOntoWalls(uint8([2 2]), uint8([0 2; 5 2]), uint8(4*wall_start(1:4,:)), uint8(4*wall_end(1:4,:)));
+assert(isequal(sortrows(projectedPoints),[0 2; 4 2]));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

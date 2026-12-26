@@ -18,7 +18,8 @@ function [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes
 % for existing code, and will be removed some day.
 %
 % INPUTS:
-%     polytopes - the initial polytope field
+%     polytopes - the initial polytope field. An empty one gives no lines, and
+%     polytopes with corners that are NaN are left out
 %
 %     is_nonconvex - boolean flag indicating if there are or are not non-convex polytopes
 %
@@ -84,6 +85,12 @@ function [vx,vy,h] = fcn_MapGen_generateVoronoiDiagramBetweenPolytopes(polytopes
 % - Options can be given by name, FigNum=3; the older form still works
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Every plotting command names its figure or axes
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - For nonconvex polytopes, the side from the last corner to the first is
+%   % looked at too when choosing how closely to place the points
+% - Works for an empty map, for polytopes that shrank to nothing, for polytopes
+%   % that touch, and for small maps far from the origin
 
 % TO-DO:
 % 
@@ -166,8 +173,11 @@ if (0==flag_max_speed)
         end
 
         % Check the is_nonconvex input
-        if ~isnumeric(is_nonconvex) && ~islogical(is_nonconvex)
+        if ~(isnumeric(is_nonconvex) || islogical(is_nonconvex)) || ~isscalar(is_nonconvex) || isnan(is_nonconvex)
             error('MapGen:generateVoronoiDiagramBetweenPolytopes:badIsNonconvex', 'is_nonconvex must be 0 or 1.');
+        end
+        if is_nonconvex && ~isfield(polytopes,'vertices')
+            error('MapGen:generateVoronoiDiagramBetweenPolytopes:badPolytopes', 'For nonconvex polytopes, the field vertices is needed too.');
         end
 
     end
@@ -176,7 +186,6 @@ end
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
 if (0==flag_max_speed) && ~isempty(figNum)
-    figure(figNum);
     flag_do_plots = 1;
 end
 
@@ -192,25 +201,67 @@ end
 %See: http://patorjk.com/software/taag/#p=display&f=Big&t=Main
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
+% The corners, as rows. A polytope that shrank to nothing may have corners
+% that are NaN; it is left out
+polytopes = reshape(polytopes,1,[]);
+if ~isempty(polytopes)
+    polytopes = polytopes(arrayfun(@(p) all(isfinite(p.xv(:))) && all(isfinite(p.yv(:))), polytopes));
+end
+if isempty(polytopes)
+    % No polytopes, so no lines between them
+    vx = zeros(2,0);
+    vy = zeros(2,0);
+    h = [];
+    if flag_do_plots
+        clf(figure(figNum));
+    end
+    if flag_do_debug
+        fprintf(1,'ENDING function: %s, in file: %s\n\n',st(1).name,st(1).file);
+    end
+    return
+end
+allX = cell2mat(arrayfun(@(p) reshape(p.xv,1,[]), polytopes, 'UniformOutput', false));
+allY = cell2mat(arrayfun(@(p) reshape(p.yv,1,[]), polytopes, 'UniformOutput', false));
+
 if ~is_nonconvex
-    seedX = [polytopes.xv];
-    seedY = [polytopes.yv];
+    seedPoints = [allX' allY'];
 else
-    % min of diff between all points /2 so at least every side is cut in half
-    distances = diff([[polytopes.xv]',[polytopes.yv]']);
-    min_distance_between_verts = min(sqrt(sum(distances.*distances,2)));
-    % poly_map_stats = fcn_MapGen_statsPolytopes(polytopes);
-    % % want to ensure that a side with length of 2 std dev below mean is still interpolated at least in half
-    % resolution = (poly_map_stats.average_side_length - 2*poly_map_stats.std_side_length)/2;
+    % min of distance between all points /2 so at least every side is cut in half
+    sideLengths = [];
+    for ith_poly = 1:numel(polytopes)
+        theseX = polytopes(ith_poly).xv(:);
+        theseY = polytopes(ith_poly).yv(:);
+        sideLengths = [sideLengths; hypot(diff([theseX; theseX(1)]), diff([theseY; theseY(1)]))]; %#ok<AGROW>
+    end
+    shortestSide = min(sideLengths(sideLengths>1e-9*max(sideLengths)));
+    % The steps from one polytope to the next in the list count too, unless
+    % the two touch: a step of about 0 would need endless points
+    listSteps = hypot(diff(allX), diff(allY));
+    min_distance_between_verts = min([shortestSide listSteps(listSteps>1e-3*shortestSide)]);
     resolution = min_distance_between_verts/2;
     interpolated_polytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytopes, resolution);
-    % Polytopes that touch can have points in common. MATLAB's voronoi would
-    % leave out the repeats itself, with a warning
-    seedPoints = unique([[interpolated_polytopes.xv]' [interpolated_polytopes.yv]'],'rows','stable');
-    seedX = seedPoints(:,1)';
-    seedY = seedPoints(:,2)';
+    seedPoints = [[interpolated_polytopes.xv]' [interpolated_polytopes.yv]'];
 end
-[vx,vy] = voronoi(seedX, seedY);
+% Polytopes that touch can have points in common. MATLAB's voronoi would
+% leave out the repeats itself, with a warning
+seedPoints = unique(seedPoints,'rows','stable');
+if size(seedPoints,1)<3
+    error('MapGen:generateVoronoiDiagramBetweenPolytopes:notEnoughPoints', ...
+        'The polytopes must have at least 3 different corners in all.');
+end
+seedX = seedPoints(:,1)';
+seedY = seedPoints(:,2)';
+
+% Far from (0,0), for the size of the map, rounding would spoil the lines:
+% they are then worked out near (0,0) and moved back
+mapShift = [0 0];
+mapSize = max(max(seedPoints)-min(seedPoints));
+if max(abs(seedPoints),[],'all') > 1e5*mapSize
+    mapShift = mean(seedPoints,1);
+end
+[vx,vy] = voronoi(seedX-mapShift(1), seedY-mapShift(2));
+vx = vx + mapShift(1);
+vy = vy + mapShift(2);
 
 % The plot handles, h. With a figure number, they are made in the plotting
 % section below. Without one, MATLAB's voronoi draws into the current
@@ -218,7 +269,8 @@ end
 % never in fast mode
 h = [];
 if ~flag_do_plots && (0==flag_max_speed) && nargout>=3
-    h = voronoi(seedX, seedY);
+    h = voronoi(seedX-mapShift(1), seedY-mapShift(2));
+    fcn_INTERNAL_moveLines(h, mapShift);
 end
 
 %% Plot the results (for debugging)?
@@ -243,7 +295,8 @@ if flag_do_plots
 
     % The Voronoi diagram, then the polytopes in black. The axes show the
     % polytopes: some Voronoi edges run on very far
-    h = voronoi(axesHandle, seedX, seedY);
+    h = voronoi(axesHandle, seedX-mapShift(1), seedY-mapShift(2));
+    fcn_INTERNAL_moveLines(h, mapShift);
     plotFormat.LineWidth = 2;
     plotFormat.LineStyle = '-';
     plotFormat.Color = [0 0 0];
@@ -262,3 +315,15 @@ end
 
 
 end % Ends the function
+
+%% Functions follow
+
+%% fcn_INTERNAL_moveLines
+function fcn_INTERNAL_moveLines(h, mapShift)
+% Moves the lines that voronoi drew near (0,0) back to where the map is
+if any(mapShift~=0)
+    for ith_line = 1:numel(h)
+        set(h(ith_line), 'XData', get(h(ith_line),'XData')+mapShift(1), 'YData', get(h(ith_line),'YData')+mapShift(2));
+    end
+end
+end % Ends fcn_INTERNAL_moveLines

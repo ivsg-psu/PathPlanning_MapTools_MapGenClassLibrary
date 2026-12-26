@@ -52,6 +52,8 @@ warning('fcn_polytope_editing_set_all_costs is being deprecated. Use fcn_MapGen_
 % 2025_04_25 by Sean Brennan
 % -- added global debugging options
 % -- switched input checking to fcn_DebugTools_checkInputsToFunctions
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- cost is the number given; it was a copy of the whole polytope (B051)
 
 % TO DO
 % -- it may be possibel to speed this up with setfield() or extract field instead of a loop
@@ -149,7 +151,7 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
 for poly_idx = 1:length(polytopes)
-    polytopes(poly_idx).cost = setfield(polytopes(poly_idx),'cost',desiredCost);
+    polytopes(poly_idx).cost = desiredCost;
 end
 new_cost_polytopes = polytopes;
 

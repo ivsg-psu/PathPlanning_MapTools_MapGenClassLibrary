@@ -30,9 +30,12 @@ function [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo( ...
 %     SnapType:
 %         0 - (default) snap to projection from middle of AABB wall
 %         1 - snap to closest wall,
-%         2 - project the vector to closest wall.
+%         2 - project the vector to closest wall: the first wall in its
+%             direction, however long the vector is.
 %             for option 2: testPoint must have 2 rows representing
-%             [start; end] of vector
+%             [start; end] of vector, and the start must be inside the box
+%     For options 0 and 1, a test point that is outside the box, or on a
+%     wall, is returned as it is.
 %
 %     FigNum: a figure number to plot results. Default is [] (no figure).
 %     If set to -1, skips any input checking or debugging, no figures will
@@ -43,7 +46,8 @@ function [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo( ...
 %     snapPoint: the resulting snap point, in format [x y]
 %
 %     wallNumber: the wall that was hit: 1 is the bottom, 2 the right, 3
-%     the top, 4 the left
+%     the top, 4 the left. For a point outside the box, this is the wall in
+%     its direction, seen from the middle of the AABB.
 %
 % DEPENDENCIES:
 %
@@ -103,6 +107,13 @@ function [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo( ...
 %   % still works
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - SnapType=1 goes to the wall that is truly closest, in any box. It chose
+%   % the wall by the angle from the middle, right only for a square (B043)
+% - Refuses a SnapType that is not 0, 1 or 2 (B044), and a number of points
+%   % that does not fit the SnapType
+% - SnapType=2 works when the vector ends outside the box; it stopped
 
 % TO-DO:
 % 
@@ -203,14 +214,22 @@ end
 % Does user want to specify flag_snapType?
 flag_snapType = 0;  % Set default
 if ~isempty(snapType)
-    flag_snapType = snapType;
-    if 2 == flag_snapType && (1 == flag_check_inputs)
-        % Check the snapType input, make sure it is one number
-        if ~isnumeric(flag_snapType) || ~isscalar(flag_snapType)
-            error('MapGen:AABBsnapTo:badSnapType', ...
-                'SnapType must be one number: 0, 1 or 2.');
-        end
+    if ~isscalar(snapType) || ~(isnumeric(snapType) || islogical(snapType)) || ~any(snapType==[0 1 2])
+        error('MapGen:AABBsnapTo:badSnapType', ...
+            'SnapType must be one number: 0, 1 or 2.');
     end
+    flag_snapType = snapType;
+end
+
+% Snap type 2 needs the start and end of a vector, the others one point
+Npoints = size(testPoint,1);
+if Npoints ~= 1+(2==flag_snapType)
+    error('MapGen:AABBsnapTo:badTestPoint', ...
+        'testPoint must have %.0f row(s) for SnapType=%.0f, but it has %.0f.', 1+(2==flag_snapType), flag_snapType, Npoints);
+end
+if 1==flag_check_inputs && 2==flag_snapType && isequal(testPoint(1,:),testPoint(2,:))
+    error('MapGen:AABBsnapTo:badTestPoint', ...
+        'The two rows of testPoint are the same, so the vector has no direction.');
 end
 
 % Does user want to show the plots?
@@ -238,12 +257,10 @@ walls = [...
     axisAlignedBoundingBox(1,1) axisAlignedBoundingBox(1,2)];
 
 center = [mean([axisAlignedBoundingBox(1,1) axisAlignedBoundingBox(1,3)]),mean([axisAlignedBoundingBox(1,2) axisAlignedBoundingBox(1,4)])];
-vector = testPoint - center;
-angle = atan2(vector(2),vector(1));
 
-% Is the point within the AABB?
-if fcn_MapGen_AABBisWithin(axisAlignedBoundingBox,testPoint, -1)
-    
+% Is the point within the AABB? (Of a vector, only its start has to be)
+if fcn_MapGen_AABBisWithin(axisAlignedBoundingBox,testPoint(1,:), -1)
+
     % Snap via projection, or nearest wall?
     if flag_snapType == 0    % Use projection from center of AABB to wall
         [rawDistance,rawSnapPoint,rawWallNumber] = ...
@@ -265,21 +282,37 @@ if fcn_MapGen_AABBisWithin(axisAlignedBoundingBox,testPoint, -1)
 
         
     elseif flag_snapType == 1     % Use nearest wall
-        snapPoint = testPoint;
-        if angle>=-pi/4 && angle<pi/4  % This is the x-max wall
-            snapPoint(1,1) = axisAlignedBoundingBox(1,3);
-            wallNumber = 2;
-        elseif angle>=pi/4 && angle<pi*3/4 % This is the y-max wall
-            snapPoint(1,2) = axisAlignedBoundingBox(1,4);
+        % Compare the distances to the four walls
+        box = double(axisAlignedBoundingBox);
+        point = double(testPoint);
+        wallDistances = [point(1,2)-box(1,2), box(1,3)-point(1,1), ...
+            box(1,4)-point(1,2), point(1,1)-box(1,1)]; % bottom, right, top, left
+
+        % Distances this close are a tie; the rest is rounding
+        tieTolerance = 1E-12*max(box(3:4)-box(1:2)) + 4*eps(max(abs(box)));
+        isClosest = wallDistances <= min(wallDistances)+tieTolerance;
+
+        % Of a tie, take the right wall if it is one of them, and otherwise
+        % the wall that comes first in the order bottom, right, top, left.
+        % But top before right, and left before top, if just those two are
+        % tied
+        if isequal(isClosest,[false true true false])
             wallNumber = 3;
-        elseif angle>=-3*pi/4 && angle<(-pi/4) % This is the y-min wall
-            snapPoint(1,2) = axisAlignedBoundingBox(1,2);
-           wallNumber = 1;
-         else % This is the x-min wall
-            snapPoint(1,1) = axisAlignedBoundingBox(1,1);
-           wallNumber = 4;
-         end
-    elseif flag_snapType == 2    % Use user-entered vector projection
+        elseif isequal(isClosest,[false false true true])
+            wallNumber = 4;
+        elseif isClosest(2)
+            wallNumber = 2;
+        else
+            wallNumber = find(isClosest,1);
+        end
+
+        % Walls 1 and 3 set y; walls 2 and 4 set x
+        wallPositions = axisAlignedBoundingBox(1,[2 3 4 1]);
+        columnToSet = 1 + mod(wallNumber,2);
+        snapPoint = testPoint;
+        snapPoint(1,columnToSet) = wallPositions(1,wallNumber);
+
+    else    % Snap type 2: use user-entered vector projection
 
         [rawDistance,rawSnapPoint,rawWallNumber] = ...
             fcn_Path_findSensorHitOnWall(...
@@ -298,9 +331,10 @@ if fcn_MapGen_AABBisWithin(axisAlignedBoundingBox,testPoint, -1)
         snapPoint = rawSnapPoint(bestIndex,:);
         wallNumber = rawWallNumber(bestIndex,:);
 
-    else
-        error('Unrecognized projection type!');
     end
+elseif flag_snapType == 2
+    error('MapGen:AABBsnapTo:badTestPoint', ...
+        'For SnapType=2, the vector must start inside the box, but it starts at [%g %g].', testPoint(1,1), testPoint(1,2));
 else % Point is outside the box - no need to snap
     [rawDistance,~,rawWallNumber] = ...
         fcn_Path_findSensorHitOnWall(...

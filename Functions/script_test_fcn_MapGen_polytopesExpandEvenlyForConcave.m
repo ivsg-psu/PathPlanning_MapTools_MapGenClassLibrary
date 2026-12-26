@@ -31,6 +31,9 @@
 %   % that are not allowed
 % - Checks each case's own figure, not the current one
 % - DEMO case 10002 draws into its own figure, not into figure 7
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20005 to 20007: costs are kept (B040), holes, and arrays
 
 % TO-DO:
 % 
@@ -315,6 +318,79 @@ end
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
 assert(~any(figHandles==figNum));
+
+%% TEST case: the obstacles keep their cost (B040)
+figNum = 20005;
+titleString = sprintf('TEST case: the obstacles keep their cost (B040)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+
+result = fcn_MapGen_polytopesExpandEvenlyForConcave(polytopes, 0.1);
+assert(isequal([result.cost],[0.25 0.75]));
+assert(isequal([result.parent_poly_id],[7 9]));
+assert(max(abs([result.area]-[4.2*1.2 2.2*2.2]))<1e-12);
+
+% Costs that are not there are random, as before
+rng(1); expectedCosts = [rand rand];
+rng(1); result = fcn_MapGen_polytopesExpandEvenlyForConcave(rmfield(polytopes,'cost'), 0.1);
+assert(isequal([result.cost],expectedCosts));
+
+%% TEST case: a hole that closes inside a growing obstacle is filled, with a warning
+figNum = 20006;
+titleString = sprintf('TEST case: a hole that closes inside a growing obstacle is filled, with a warning');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A frame of 9 x 6, open by a gap of 1 at the top
+frame = struct('vertices',[0 0; 9 0; 9 6; 5 6; 5 5; 8 5; 8 1; 1 1; 1 5; 4 5; 4 6; 0 6; 0 0]);
+frame = fcn_MapGen_polytopesFillFieldsFromVertices(frame, 1, -1);
+warningID = 'MapGen:polytopesExpandEvenlyForConcave:holeFilled';
+warningState = warning('off',warningID);  lastwarn('','');
+result = fcn_MapGen_polytopesExpandEvenlyForConcave(frame, 0.6);
+[~, foundID] = lastwarn;
+warning(warningState);
+assert(strcmp(foundID,warningID));
+
+% The gap is closed, so the outline is the whole rectangle, moved outward
+assert(abs(result.area-(9+1.2)*(6+1.2))<1e-9);
+assert(~any(isnan(result.vertices),'all'));
+
+% A gap that stays open leaves no hole, and gives no warning
+lastwarn('','');
+result = fcn_MapGen_polytopesExpandEvenlyForConcave(frame, 0.2);
+[~, foundID] = lastwarn;
+assert(~strcmp(foundID,warningID) && ~isnan(result.area));
+
+%% TEST case: column arrays, polytopes without some of the fields or without area, and none
+figNum = 20007;
+titleString = sprintf('TEST case: column arrays, polytopes without some of the fields or without area, and none');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+leanPolytopes = rmfield(polytopes,{'radii','mean_radius','min_radius','parent_poly_id'});
+
+expected = fcn_MapGen_polytopesExpandEvenlyForConcave(polytopes, 0.1);
+assert(isequal(fcn_MapGen_polytopesExpandEvenlyForConcave(polytopes', 0.1),expected'));
+result = fcn_MapGen_polytopesExpandEvenlyForConcave(leanPolytopes, 0.1);
+assert(isequal([result.area],[expected.area]) && isequal([result.cost],[0.25 0.75]));
+assert(isempty(fcn_MapGen_polytopesExpandEvenlyForConcave(polytopes([]), 0.1)));
+
+polytopes(1).vertices = nan(5,2); % as after shrinking until nothing is left
+errorID = '';
+try
+    fcn_MapGen_polytopesExpandEvenlyForConcave(polytopes, 0.1);
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:polytopesExpandEvenlyForConcave:notOnePiece'), 'error ID "%s"', errorID);
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

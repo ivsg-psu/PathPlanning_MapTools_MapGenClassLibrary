@@ -20,6 +20,9 @@
 % - Added TEST cases: the older form, both forms at once, and inputs
 %   % that are not allowed
 % - Checks each case's own figure, not the current one
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST case 20004: the figure shows the polytopes
 
 % TO-DO:
 % 
@@ -84,7 +87,7 @@ assert(isfield(polytopesWithNewCost,'parent_poly_id'));
 assert(isequal(length(polytopes),length(polytopesWithNewCost))); 
 
 % Check variable values
-new_costs = extractfield(polytopesWithNewCost, 'cost');
+new_costs = [polytopesWithNewCost.cost];
 assert(isequal(new_costs , desiredCost*ones(1,length(polytopes))));
 
 % Make sure the figure is there. (This function only clears it.)
@@ -137,7 +140,7 @@ NdrawnByPosition = numel(findobj(figHandle,'Type','line'));
 
 assert(isequaln(outByPosition,outByName));
 assert(isequal(NdrawnByPosition,NdrawnByName));
-assert(NdrawnByName==0);
+assert(NdrawnByName>0);
 
 % Without a plot, and in fast mode, the results are the same too
 for noPlot = {[], -1}
@@ -207,6 +210,23 @@ end
 figHandles = get(groot, 'Children');
 assert(~any(figHandles==figNum));
 
+%% TEST case: the figure shows the polytopes, also for a cost above 1
+figNum = 20004;
+titleString = sprintf('TEST case: the figure shows the polytopes, also for a cost above 1');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+figHandle = figure(figNum); clf(figHandle);
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+
+result = fcn_MapGen_polytopesSetCosts(polytopes, 3, FigNum=figNum);
+assert(isequal([result.cost],[3 3]));
+assert(~isempty(findall(figHandle,'Type','line')));
+assert(isequal(numel(findall(figHandle,'Type','patch')),2)); % one shaded area each
+
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
@@ -255,7 +275,7 @@ assert(isfield(polytopesWithNewCost,'parent_poly_id'));
 assert(isequal(length(polytopes),length(polytopesWithNewCost))); 
 
 % Check variable values
-new_costs = extractfield(polytopesWithNewCost, 'cost');
+new_costs = [polytopesWithNewCost.cost];
 assert(isequal(new_costs , desiredCost*ones(1,length(polytopes))));
 
 % Make sure plot did NOT open up
@@ -293,7 +313,7 @@ assert(isfield(polytopesWithNewCost,'parent_poly_id'));
 assert(isequal(length(polytopes),length(polytopesWithNewCost))); 
 
 % Check variable values
-new_costs = extractfield(polytopesWithNewCost, 'cost');
+new_costs = [polytopesWithNewCost.cost];
 assert(isequal(new_costs , desiredCost*ones(1,length(polytopes))));
 
 % Make sure plot did NOT open up

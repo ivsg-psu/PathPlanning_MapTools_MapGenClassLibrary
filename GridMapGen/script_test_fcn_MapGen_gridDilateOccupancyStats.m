@@ -18,6 +18,7 @@
 % - Added TEST cases: the older form gives the same, both forms at once are
 %   % an error, and which inputs are refused
 % - Each plotting case checks its own figure, not gcf
+% - TEST case 20003 checks that the plot shows the pixels that are counted
 
 % TO-DO:
 %
@@ -154,6 +155,7 @@ byPosition = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, figNum);
 assert(isequal(byName,byPosition));
 assert(isequal(byName,sum(occupancyMatrix(:)>=1)/108));
 assert(isequal(size(imageByName),[12 9]));
+assert(isequal(imageByName==2, occupancyMatrix>=1)); % black where counted as occupied
 assert(isequal(imageByName, get(findobj(figHandle,'Type','image'),'CData')));
 
 % A matrix of true and false works too

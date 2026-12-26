@@ -16,6 +16,9 @@
 % - The demos show the new form of the call, with FigNum=
 % - Added TEST cases: the older form, both forms at once, and inputs that
 %   % are not allowed
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases, up to figure 20011: see the titles
 
 % TO-DO:
 %
@@ -289,6 +292,46 @@ for ith_case = 1:size(badCalls,1)
     assert(strcmp(errorID,['MapGen:ugvSensorErrorBubble:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
 
+
+%% TEST case: an empty map, a matrix of polytopes, and one that vanished
+figNum = 20009;
+titleString = sprintf('TEST case: an empty map, a matrix of polytopes, and one that vanished');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+makeSquare = @(x,y) fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[x y; x+1 y; x+1 y+1; x y+1; x y]), 0, -1);
+polytopes = [makeSquare(1,0) makeSquare(3,0); makeSquare(5,0) makeSquare(7,0)];
+err = fcn_MapGen_ugvSensorErrorBubble(polytopes, 0, 5);
+assert(isequal(size(err),[1 4]));
+assert(isequal(err, fcn_MapGen_ugvSensorErrorBubble(polytopes(:)', 0, 5)));
+assert(isempty(fcn_MapGen_ugvSensorErrorBubble(polytopes([]), 0, 5)));
+
+vanished = polytopes(1);
+vanished.vertices = nan(4,2); vanished.xv = nan(1,3); vanished.yv = nan(1,3); vanished.area = 0;
+errWithVanished = fcn_MapGen_ugvSensorErrorBubble([polytopes(:)' vanished], 0, 5);
+assert(isequal(errWithVanished(1:4),err) && isempty(errWithVanished(5).bubble));
+
+%% TEST case: the resolution must be a whole number
+figNum = 20010;
+titleString = sprintf('TEST case: the resolution must be a whole number');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+for badResolution = [0 -1 4.5 NaN Inf]
+    errorID = '';
+    try
+        fcn_MapGen_ugvSensorErrorBubble(fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[1 0; 2 0; 2 1; 1 1; 1 0]), 0, -1), 0, badResolution);
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:ugvSensorErrorBubble:badBubbleResolution'), '%g: error ID "%s"', badResolution, errorID);
+end
+
+%% TEST case: the figure shows the polytopes and their bubbles
+figNum = 20011;
+titleString = sprintf('TEST case: the figure shows the polytopes and their bubbles');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+fcn_MapGen_ugvSensorErrorBubble([fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[1 0; 2 0; 2 1; 1 1; 1 0]), 0, -1) fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[1 0; 2 0; 2 1; 1 1; 1 0]), 0, -1)], 0, 5, FigNum=figNum);
+assert(numel(findobj(findall(groot,'Type','figure','Number',figNum),'Type','patch'))==4); % 2 polytopes, 2 bubbles
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

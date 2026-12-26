@@ -16,6 +16,8 @@
 % - Calls use the new form, with FigNum=
 % - Added TEST cases 20001 to 20003: the older form, both forms at once, and
 %   % refused inputs. Checks each case's own figure, not gcf
+% - Added TEST cases 20004 and 20005: polytopes of any size and place (B031),
+%   % fine circles, and points without corners
 
 % TO-DO:
 % 
@@ -197,6 +199,7 @@ badValues = {
     [];                           % nothing
     [1 2 3];                      % three columns
     [0 0; NaN 1];                 % a NaN
+    [0 0; 1 0; Inf Inf];          % an infinite corner
     true(3,2);                    % true and false
     cat(3,[0 0; 1 1],[0 0; 1 1])  % two matrices, stacked
     };
@@ -211,6 +214,42 @@ for ith_case = 1:numel(badValues)
     end
     assert(strcmp(errorID,'MapGen:polytopeRemoveColinearVertices:badInputVertices'), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
+
+%% TEST case: polytopes of any size and place keep their corners, and only those (B031)
+figNum = 20004;
+titleString = sprintf('TEST case: polytopes of any size and place keep their corners, and only those (B031)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The corners, and the same with extra points on every side, one of them
+% right next to a corner, and a repeated corner
+corners   = [0 0; 1 0; 1 0.999; 0.999 1; 0 1];
+withExtra = [0.3 0; 1 0; 1 0; 1 0.2; 1 0.7; 1 0.999; 0.9995 0.9995; 0.999 1; 0.5 1; 0 1; 0 0.6; 0 0; 0.3 0];
+for polytopeSize = 10.^(-6:2:6)
+    for place = {[0 0],[500000 4500000]} % the second is UTM meters
+        if any(place{1}) && polytopeSize<1
+            continue % the numbers are too coarse there for such small corners
+        end
+        cleanedVertices = fcn_MapGen_polytopeRemoveColinearVertices(withExtra*polytopeSize+place{1});
+        result = (cleanedVertices-place{1})/polytopeSize;
+        message = sprintf('size %g at %s', polytopeSize, mat2str(place{1}));
+        assert(isequal(size(result),size(corners)), message);
+        assert(max(abs(sortrows(round(result,6))-sortrows(corners)),[],'all')<1E-6, message);
+    end
+end
+
+%% TEST case: circles of many points, points on one line, and a single point
+figNum = 20005;
+titleString = sprintf('TEST case: circles of many points, points on one line, and a single point');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Each point of a fine circle is almost on the line between its neighbors.
+% The circle must stay a circle all the same
+angles = linspace(0,2*pi,20001)';
+cleanedVertices = fcn_MapGen_polytopeRemoveColinearVertices([cos(angles) sin(angles)]);
+assert(abs(polyarea(cleanedVertices(:,1),cleanedVertices(:,2))-pi)<1E-5);
+
+assert(isempty(fcn_MapGen_polytopeRemoveColinearVertices([0 0; 1 1; 3 3; 2 2])));
+assert(isempty(fcn_MapGen_polytopeRemoveColinearVertices([4 5])));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

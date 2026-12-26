@@ -20,6 +20,11 @@
 % - Added TEST cases 20009 to 20011: the older form, a matrix SeedMap
 %   % together with a MapSize, and inputs that are refused
 % - Checks each case's own figure, not gcf
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20012 to 20014: a SeedMap matrix with one number, or of
+%   % whole-number type; multipliers that are refused (B036); the text in the
+%   % plot of a small map
 
 %% Set up the workspace
 close all
@@ -434,6 +439,59 @@ assert(flagErrorThrown);
 figHandles = get(groot, 'Children');
 assert(~any(figHandles==fig_num));
 
+
+%% TEST case: a SeedMap with the same number everywhere, or of a whole-number type
+figNum = 20012;
+titleString = sprintf('TEST case: a SeedMap with the same number everywhere, or of a whole-number type');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The same number everywhere: nothing stands out, so nothing is occupied.
+% (With a dilation, a constant map stays constant except for rounding)
+for thisNumber = [0 1]
+    occupancyMatrix = fcn_MapGen_gridGenerateRandomOccupancyMap(SeedMap=thisNumber*ones(5,6));
+    assert(isequal(size(occupancyMatrix),[5 6]) && ~any(occupancyMatrix,'all'));
+end
+
+seedMap = round(255*rand(RandStream('mt19937ar','Seed',4),20,30));
+assert(isequal(fcn_MapGen_gridGenerateRandomOccupancyMap(SeedMap=seedMap), ...
+    fcn_MapGen_gridGenerateRandomOccupancyMap(SeedMap=uint8(seedMap))));
+
+%% TEST case: multipliers and ratios that are refused (B036)
+figNum = 20013;
+titleString = sprintf('TEST case: multipliers and ratios that are refused (B036)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+badCalls = {
+    {'LeftDilationMultiplier', eye(6)},                                       'badRightDilationMultiplier';
+    {'RightDilationMultiplier', eye(7)},                                      'badLeftDilationMultiplier';
+    {'LeftDilationMultiplier', eye(7), 'RightDilationMultiplier', eye(7)},    'badLeftDilationMultiplier';
+    {'LeftDilationMultiplier', eye(6), 'RightDilationMultiplier', eye(6)},    'badRightDilationMultiplier';
+    {'OccupancyRatio', 1.5},                                                  'badOccupancyRatio'};
+for ith_case = 1:size(badCalls,1)
+    errorID = '';
+    try
+        fcn_MapGen_gridGenerateRandomOccupancyMap('MapSize', [6 7], badCalls{ith_case,1}{:});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,['MapGen:gridGenerateRandomOccupancyMap:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+% Both, of the right sizes, are accepted
+occupancyMatrix = fcn_MapGen_gridGenerateRandomOccupancyMap(MapSize=[6 7], LeftDilationMultiplier=eye(6), RightDilationMultiplier=eye(7));
+assert(isequal(size(occupancyMatrix),[6 7]));
+
+%% TEST case: the text in the plot of a small map is inside the axes
+figNum = 20014;
+titleString = sprintf('TEST case: the text in the plot of a small map is inside the axes');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+fcn_MapGen_gridGenerateRandomOccupancyMap(MapSize=[10 12], SeedMap=1, FigNum=figNum);
+textHandle = findall(figHandle,'Type','text','BackgroundColor',[1 1 1]);
+assert(isscalar(textHandle));
+textHandle.Units = 'normalized';
+assert(all(textHandle.Position(1:2)>0) && all(textHandle.Position(1:2)<1));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

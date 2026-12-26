@@ -42,8 +42,8 @@ function [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = fcn_
 %     RightDilationMultiplier: an M-by-M matrix that is precalculated from
 %     prior calls to the function, passed in to speed up the code. This
 %     input supercedes any dilation level values. See outputs listed below.
-%     NOTE: both left and right multipliers must be entered for them to be
-%     used. Otherwise, the matrix is recalculated.
+%     NOTE: both left and right multipliers must be entered, or none. One
+%     alone is an error, whichever way it is given.
 %
 %     FigNum: a figure number to plot results. Default is [] (no figure).
 %     If set to -1, skips any input checking or debugging, no figures will
@@ -104,6 +104,13 @@ function [dilatedMatrix, leftDilationMultiplier, rightDilationMultiplier] = fcn_
 %   % position, still works
 % - Checks its inputs with MATLAB's own functions, not with DebugTools
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - One multiplier without the other is always an error. Before, a left one
+%   % given alone by position was ignored without a word, and so was either
+%   % one in fast mode (B036)
+% - Accepts a matrix of whole-number type, such as uint8; it stopped
+% - Refuses multipliers with NaN
 
 % TO DO
 % -- none
@@ -124,11 +131,7 @@ end
 
 % Merge the two forms: use whichever was given. Giving both is an error,
 % since it is not clear which was meant. An empty one counts as not given.
-if nargin==3 && isempty(options.RightDilationMultiplier)
-    % A call with 3 inputs by position gives a left multiplier without a
-    % right one. It is not used, as before.
-    leftDilationMultiplier = [];
-end
+
 if isempty(leftDilationMultiplier)
     leftDilationMultiplier = options.LeftDilationMultiplier;
 elseif ~isempty(options.LeftDilationMultiplier)
@@ -146,6 +149,18 @@ if isempty(figNum)
 elseif ~isempty(options.FigNum)
     error('MapGen:gridDilateByN:bothForms', ...
         'The figure number was given twice, by position and as FigNum=... Give it once, as FigNum=...');
+end
+
+% The multipliers go together: both, or none. This is checked in fast mode
+% too, since one alone cannot be used, and would otherwise go unnoticed
+if isempty(leftDilationMultiplier) ~= isempty(rightDilationMultiplier)
+    if isempty(rightDilationMultiplier)
+        error('MapGen:gridDilateByN:badRightDilationMultiplier', ...
+            'LeftDilationMultiplier was given, but RightDilationMultiplier was not. Give both, or none.');
+    else
+        error('MapGen:gridDilateByN:badLeftDilationMultiplier', ...
+            'RightDilationMultiplier was given, but LeftDilationMultiplier was not. Give both, or none.');
+    end
 end
 
 %% Debugging and Input checks
@@ -211,25 +226,17 @@ if (0==flag_max_speed)
                 'dilationLevel must be one whole number, 0 or larger.');
         end
 
-        % Check the multipliers: both or none
-        if ~isempty(leftDilationMultiplier) && isempty(rightDilationMultiplier)
-            error('MapGen:gridDilateByN:badRightDilationMultiplier', ...
-                'LeftDilationMultiplier was given, but RightDilationMultiplier was not. Give both, or none.');
-        end
-        if ~isempty(rightDilationMultiplier) && isempty(leftDilationMultiplier)
-            error('MapGen:gridDilateByN:badLeftDilationMultiplier', ...
-                'RightDilationMultiplier was given, but LeftDilationMultiplier was not. Give both, or none.');
-        end
+        % Check the multipliers, if given
         if ~isempty(leftDilationMultiplier)
             nRows = size(occupancyMatrix,1);
             mColumns = size(occupancyMatrix,2);
             if ~(isnumeric(leftDilationMultiplier) || islogical(leftDilationMultiplier)) ...
-                    || ~isequal(size(leftDilationMultiplier),[nRows nRows]) || any(leftDilationMultiplier<0,'all')
+                    || ~isequal(size(leftDilationMultiplier),[nRows nRows]) || ~all(leftDilationMultiplier>=0,'all')
                 error('MapGen:gridDilateByN:badLeftDilationMultiplier', ...
                     'LeftDilationMultiplier must be a square matrix of numbers, 0 or larger, with as many rows as occupancyMatrix.');
             end
             if ~(isnumeric(rightDilationMultiplier) || islogical(rightDilationMultiplier)) ...
-                    || ~isequal(size(rightDilationMultiplier),[mColumns mColumns]) || any(rightDilationMultiplier<0,'all')
+                    || ~isequal(size(rightDilationMultiplier),[mColumns mColumns]) || ~all(rightDilationMultiplier>=0,'all')
                 error('MapGen:gridDilateByN:badRightDilationMultiplier', ...
                     'RightDilationMultiplier must be a square matrix of numbers, 0 or larger, with as many columns as occupancyMatrix.');
             end
@@ -276,6 +283,11 @@ if 1==flag_calculateMultipliers
         leftDilationMultiplier    = leftOperator^dilationLevel;
         rightDilationMultiplier   = rightOperator^dilationLevel;
     end
+end
+
+% MATLAB does not multiply matrices of whole-number types, such as uint8
+if isinteger(occupancyMatrix)
+    occupancyMatrix = double(occupancyMatrix);
 end
 
 dilatedMatrix=leftDilationMultiplier*occupancyMatrix*rightDilationMultiplier;

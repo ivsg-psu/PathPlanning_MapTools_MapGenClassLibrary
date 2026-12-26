@@ -11,7 +11,7 @@ seedGeneratorNames = 'haltonset';
 seedGeneratorRanges = [1 20];
 AABBs = [0 0 1 1];
 mapStretchs = [1 1];
-[polytopes] = fcn_MapGen_voronoiTiling(...
+[polytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
     seedGeneratorNames,...  % string or cellArrayOf_strings with the name of the seed generator to use
     seedGeneratorRanges,... % vector or cellArrayOf_vectors with the range of points from generator to use
     (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
@@ -25,5 +25,5 @@ des_cost = 0.1;
 new_cost_polytopes = ...
     fcn_polytope_editing_set_all_costs(polytopes, des_cost);
 
-new_costs = extractfield(new_cost_polytopes, 'cost');
+new_costs = [new_cost_polytopes.cost];
 assert(isequal(new_costs , des_cost*ones(1,length(polytopes))));

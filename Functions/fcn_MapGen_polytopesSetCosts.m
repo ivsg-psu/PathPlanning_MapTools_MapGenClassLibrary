@@ -40,6 +40,7 @@ function polytopesWithNewCost = fcn_MapGen_polytopesSetCosts(polytopes, desiredC
 % DEPENDENCIES:
 %
 %     fcn_MapGen_checkPolytopes
+%     fcn_MapGen_plotPolytopes
 %
 % EXAMPLES:
 %
@@ -74,6 +75,10 @@ function polytopesWithNewCost = fcn_MapGen_polytopesSetCosts(polytopes, desiredC
 % - Checks its inputs without DebugTools: with MATLAB's own functions, and
 %   % fcn_MapGen_checkPolytopes
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - With a figure number, plots the polytopes, shaded by their cost. Before,
+%   % the figure was only cleared
 
 % TO-DO:
 % 
@@ -201,6 +206,19 @@ polytopesWithNewCost = polytopes;
 if flag_do_plots
     figHandle = figure(figNum);
     clf(figHandle);
+
+    % The polytopes, shaded by cost: the higher the cost, the darker. The
+    % shade must be from 0 to 1, but a cost can be more
+    if ~isempty(polytopesWithNewCost)
+        polytopesToPlot = polytopesWithNewCost;
+        [polytopesToPlot.cost] = deal(min(1,desiredCost));
+        plotFormat.LineWidth = 2;
+        plotFormat.LineStyle = '-';
+        plotFormat.Color = [0 0 0];
+        fillFormat = [1 0 0 0 0.5];
+        fcn_MapGen_plotPolytopes(polytopesToPlot, (plotFormat), (fillFormat), (figNum));
+        title(figHandle.CurrentAxes, sprintf('All costs: %g', desiredCost));
+    end
 
 end % Ends the flag_do_plot if statement
 

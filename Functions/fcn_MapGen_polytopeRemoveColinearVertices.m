@@ -24,8 +24,10 @@ function cleanedVertices = fcn_MapGen_polytopeRemoveColinearVertices(inputVertic
 % OUTPUTS:
 %
 %     cleanedVertices: an Mx2 matrix of [x y] points, where no vertices
-%     are repeated
-%   
+%     are repeated. A point counts as on a straight edge, or as a repeat,
+%     if it is within 1e-7 times the polytope's size. If all points are on
+%     one line, the output is empty.
+%
 % DEPENDENCIES:
 % 
 %     (none outside base MATLAB)
@@ -63,6 +65,13 @@ function cleanedVertices = fcn_MapGen_polytopeRemoveColinearVertices(inputVertic
 %   % works
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Plots by handle; layout follows the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The size and place of the polytope no longer matter: the tolerance is a
+%   % fraction of its size. Small polytopes lost corners, large ones kept
+%   % points on straight sides (B031)
+% - The corners keep their original numbers, not rounded to 7 decimals
+% - Refuses infinite corners, which were left out without a word
 
 % TO-DO:
 % 
@@ -137,9 +146,9 @@ if (0==flag_max_speed)
         % arguments block above
 
         % Check the inputVertices input: at least 1 row and 2 columns of numbers, [x y]
-        if ~isnumeric(inputVertices) || ~ismatrix(inputVertices) || isempty(inputVertices) || size(inputVertices,2)~=2 || any(isnan(inputVertices),'all')
+        if ~isnumeric(inputVertices) || ~ismatrix(inputVertices) || isempty(inputVertices) || size(inputVertices,2)~=2 || ~all(isfinite(inputVertices),'all')
             error('MapGen:polytopeRemoveColinearVertices:badInputVertices', ...
-                'inputVertices must have at least 1 row and 2 columns of numbers, [x y], with no NaN.');
+                'inputVertices must have at least 1 row and 2 columns of numbers, [x y], with no NaN or Inf.');
         end
 
     end
@@ -162,38 +171,63 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 
-% Remove repeats
-[uniqueVertices,~,~] = unique(round(inputVertices,7),'rows','stable');
-
-% Use the cross-product to eliminate co-linear points
-Npoints = length(uniqueVertices(:,1));
-crossResults = nan(Npoints,1);
-for ith_point = 1:Npoints
-    
-    if ith_point>1
-        previous_vector = [uniqueVertices(ith_point,:)-uniqueVertices(ith_point-1,:), 0];
-    else % must wrap around
-        previous_vector = [uniqueVertices(end,:)-uniqueVertices(1,:), 0];
-    end
-    
-    if ith_point<Npoints
-        subsequent_vector = [uniqueVertices(ith_point+1,:)-uniqueVertices(ith_point,:), 0];
-    else % must wrap around
-        subsequent_vector = [uniqueVertices(1,:)-uniqueVertices(Npoints,:), 0];
-    end
-    
-    cross_result = cross(previous_vector,subsequent_vector);
-    crossResults(ith_point,1) = cross_result(1,3);
-    
+% Work on a copy that is moved to the origin and scaled to a size of 1, so
+% that the tolerance means the same for a polytope of any size and place.
+% The output keeps the original numbers of the corners.
+originalVertices = double(inputVertices);
+lowCorner = min(originalVertices,[],1);
+polytopeSize = max(max(originalVertices,[],1)-lowCorner);
+if 0==polytopeSize
+    polytopeSize = 1; % All points are at one place
 end
 
-% Keep only points that "bend", e.g. have a non-zero cross-product
-tolerance = 1E-7; % Roughly floating point error
-keepIndices = abs(crossResults)>tolerance;
+% A point is "on a straight line" if it is less than this from the line, as
+% a fraction of the polytope's size. Far from the origin, such as UTM
+% meters, the numbers themselves can be coarser than that.
+numberSpacing = eps(max(abs(originalVertices),[],'all'))/polytopeSize;
+tolerance = max(1E-7, 4*numberSpacing);
+scaledVertices = (originalVertices-lowCorner)/polytopeSize;
 
-% Final polytope
-cleanedVertices = uniqueVertices(keepIndices,:);
+% Remove repeats
+[~,uniqueIndices] = unique(round(scaledVertices/tolerance),'rows','stable');
+scaledVertices = scaledVertices(uniqueIndices,:);
+Npoints = size(scaledVertices,1);
 
+% Start at the point farthest from the middle: that is always a true corner
+fromMiddle = scaledVertices - mean(scaledVertices,1);
+[~,startPoint] = max(sum(fromMiddle.^2,2));
+
+% Walk around the polytope. A point is left out if it, and all points left
+% out since the last corner, are on the line from that corner to the next
+% point. (Looking only at the two neighbors would remove a whole circle of
+% many points, since each one is almost on the line between its neighbors)
+flagIsCorner = false(Npoints,1);
+flagIsCorner(startPoint) = true;
+order = [startPoint:Npoints, 1:startPoint]'; % ends where it starts
+lastCorner = 1; % its place in the list called order
+for ith_point = 2:Npoints
+    cornerPoint = scaledVertices(order(lastCorner),:);
+    lineVector  = scaledVertices(order(ith_point+1),:) - cornerPoint;
+    pointVectors = scaledVertices(order(lastCorner+1:ith_point),:) - cornerPoint;
+    lineLength = hypot(lineVector(1),lineVector(2));
+    if lineLength>tolerance
+        distances = abs(lineVector(1)*pointVectors(:,2) - lineVector(2)*pointVectors(:,1))/lineLength;
+    else
+        distances = hypot(pointVectors(:,1),pointVectors(:,2)); % the line is only a point
+    end
+    if any(distances>tolerance)
+        flagIsCorner(order(ith_point)) = true;
+        lastCorner = ith_point;
+    end
+end
+
+% Points that are all on one line have no corners
+if nnz(flagIsCorner)<3
+    flagIsCorner(:) = false;
+end
+
+% Final polytope, in the order of the input
+cleanedVertices = inputVertices(uniqueIndices(flagIsCorner),:);
 
 
 %% Plot results?

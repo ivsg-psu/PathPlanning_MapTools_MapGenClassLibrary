@@ -90,6 +90,12 @@ function [projectedPoints] = ...
 %   % works
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Plots by handle; layout follows the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The size of the walls no longer matters: with very small ones, points
+%   % were not projected
+% - Whole-number classes, such as uint8, no longer stop it, nor does a vertex
+%   % at the interior point
 
 % TO-DO:
 % 
@@ -213,35 +219,50 @@ end
 % Convert the input xy data into polar coordinates, so that we can sort by
 % theta. If we don't do this, then sometimes (rarely) the walls of the
 % polytope will jump around producing very weird results.
+% Whole-number classes cannot hold the places of the hits
+if isinteger(interiorPoint), interiorPoint = double(interiorPoint); end
+if isinteger(vertices), vertices = double(vertices); end
+if isinteger(wall_start), wall_start = double(wall_start); end
+if isinteger(wall_end), wall_end = double(wall_end); end
+
 offset_points = vertices - interiorPoint;
 [theta,~]=cart2pol(offset_points(:,1),offset_points(:,2));
 [~,index_sorted] = sort(theta,'ascend');
 all_points = vertices(index_sorted,:);
+
+% Work at a size near 1, so that the tolerances fit. (See the function below)
+[scale, tolerance] = fcn_INTERNAL_scaleAndTolerance([wall_start; wall_end], [wall_start; wall_end; interiorPoint]);
 
 % Now see where the points hit via projection
 projectedPoints = 0*all_points;
 for ith_point = 1:length(all_points(:,1))
     
     % Define start and end of the sensor
-    sensor_vector_start = interiorPoint;
-    sensor_vector_end = all_points(ith_point,:);
+    sensor_vector_start = interiorPoint*scale;
+    sensor_vector_end = all_points(ith_point,:)*scale;
+
+    % A vertex at the interior point has no direction: keep it as it is
+    if norm(sensor_vector_end-sensor_vector_start)<=tolerance
+        projectedPoints(ith_point,:) = all_points(ith_point,:);
+        continue;
+    end
    
     [distance, location] = ...
         fcn_Path_findSensorHitOnWall(...
-        wall_start,...           % wall start
-        wall_end,...             % wall end
+        wall_start*scale,...     % wall start
+        wall_end*scale,...       % wall end
         sensor_vector_start,...  % sensor_vector_start
         sensor_vector_end,...    % sensor_vector_end
         (0), ...                 % (flag_search_return_type) -- 0 means first hit of any results,
         (0), ...                 % (flag_search_range_type)  -- 0 means only if overlapping wall/sensor, ...
-        ([]),...                 % (tolerance) -- default is eps * 1000,
+        (tolerance),...          % (tolerance)
         (-1));                   % (figNum) -- -1 means to use "fast mode")
     
     % Did we hit anything?
     if ~isnan(distance)
-        projectedPoints(ith_point,:) = location;
+        projectedPoints(ith_point,:) = location/scale;
     else
-        projectedPoints(ith_point,:) = sensor_vector_end;
+        projectedPoints(ith_point,:) = all_points(ith_point,:);
     end
     
 end
@@ -314,3 +335,25 @@ if flag_do_debug
 end
 
 end % Ends function
+
+
+%% Functions follow
+
+%% fcn_INTERNAL_scaleAndTolerance
+function [scale, tolerance] = fcn_INTERNAL_scaleAndTolerance(sizePoints, allPoints)
+% The scale brings the size of sizePoints to between 1 and 2, so that the
+% fixed tolerances of the Path library mean the same for a shape of any
+% size. It is a power of 2, which changes no digit of the numbers. The
+% tolerance is the usual one of that library, or more if the coordinates are
+% so large for the size of the shape that their rounding is coarser.
+extent = double(max(max(sizePoints,[],1)-min(sizePoints,[],1)));
+scale = 1;
+if isfinite(extent) && extent>0
+    scale = 2^(-floor(log2(extent)));
+end
+tolerance = eps*1000;
+largest = max(abs(allPoints(isfinite(allPoints))));
+if ~isempty(largest)
+    tolerance = max(tolerance, 10*double(eps(largest))*scale);
+end
+end % Ends fcn_INTERNAL_scaleAndTolerance

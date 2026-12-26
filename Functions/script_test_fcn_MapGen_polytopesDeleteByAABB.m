@@ -20,6 +20,9 @@
 % - Added TEST cases: the older form, both forms at once, and inputs
 %   % that are not allowed
 % - Checks each case's own figure, not the current one
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20004 and 20005: costs, touching the box, and arrays
 
 % TO-DO:
 % 
@@ -206,6 +209,41 @@ end
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
 assert(~any(figHandles==figNum));
+
+%% TEST case: the obstacles that are left keep their cost, and one that touches the box stays
+figNum = 20004;
+titleString = sprintf('TEST case: the obstacles that are left keep their cost, and one that touches the box stays');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+
+result = fcn_MapGen_polytopesDeleteByAABB(polytopes, [0 0 4 1]); % exactly the first obstacle
+assert(isequal(result,polytopes(1)));
+result = fcn_MapGen_polytopesDeleteByAABB(polytopes, [-1 -1 9 3]);
+assert(isequal(result,polytopes));
+result = fcn_MapGen_polytopesDeleteByAABB(polytopes, [0.1 0 9 3]); % crosses the first one
+assert(isequal(result,polytopes(2)));
+
+%% TEST case: column arrays, polytopes without some of the fields, and none
+figNum = 20005;
+titleString = sprintf('TEST case: column arrays, polytopes without some of the fields, and none');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+leanPolytopes = rmfield(polytopes,{'radii','mean_radius','min_radius','parent_poly_id'});
+
+assert(isequal(fcn_MapGen_polytopesDeleteByAABB(polytopes', [-1 -1 9 3]),polytopes));
+assert(isequal(fcn_MapGen_polytopesDeleteByAABB(leanPolytopes, [-1 -1 5 3]),leanPolytopes(1)));
+assert(isempty(fcn_MapGen_polytopesDeleteByAABB(polytopes([]), [0 0 1 1])));
+assert(isempty(fcn_MapGen_polytopesDeleteByAABB(polytopes, [20 20 21 21])));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
