@@ -617,7 +617,9 @@ Distributed under the MIT License. See `LICENSE` for more information.
 
 This code is still in development (alpha testing)
 
-### In progress
+### MapGenClass_v2026_12_25b
+
+Every function takes its options by name, none needs DebugTools any more, and shrinking uses the VertexSkeleton library, which can also shrink obstacles with corners that point inward. Nine older faults are fixed. Some old names are gone: see "What may break".
 
 What's new:
 
@@ -654,7 +656,7 @@ Fixed:
 What may break:
 
 * The old names of the grid map functions (table above).
-* **MapGen no longer lists the Geometry library** (GeometryClass) as one to install, since no MapGen function uses it. Code that got it only through MapGen must list it in its own dependencies.json.
+* **MapGen no longer lists the Geometry library** (GeometryClass) as one to install, since no MapGen function uses it. A repo must list every library that its own code calls in its own dependencies.json, and not count on getting one through another library.
 * Wrong inputs give new error identifiers, `MapGen:<function>:bad<Input>`. Some wrong inputs that used to slip through are now refused: 3D arrays, and text or true/false in place of numbers.
 * Calls of fcn_MapGen_generatePolysFromName that gave axis limits or a style now get them in the plot.
 

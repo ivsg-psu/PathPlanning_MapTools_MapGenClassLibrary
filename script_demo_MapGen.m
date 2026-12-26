@@ -289,9 +289,13 @@
 % - In the functions that shrink polytopes evenly
 %   % * they call the VertexSkeleton library, now in dependencies.json, with
 %   %   % a choice of SkeletonMethod (W013)
-% - Fixed B022 to B030: see README.md, "In progress"
+% - Fixed B022 to B030
 % - In script_demo_MapGen_expandObstacles
 %   % * the vehicle shrinks while the obstacle grows, side by side (W015)
+% - Removed GeometryClass from dependencies.json: no function here calls it
+% - See README.md, "Major release versions", release
+%   % MapGenClass_v2026_12_25b
+% (new release)
 
 
 % TO-DO:
