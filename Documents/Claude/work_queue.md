@@ -18,7 +18,7 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-26 00:26*
+*As of: 2026-12-26 00:27*
 
 ### #1 MapGen has no known bugs, and a release says so
 *MapGenClass_v2026_12_25b went out with four known small bugs, and eight more were in Claude's notes but not on the bug list. Sean was rightly upset (2026-12-25 23:10).*
@@ -44,13 +44,13 @@
 - **What:** Waiting on VertexSkeleton: REQ_MapGenClassLibrary_W024 (the endless loop; and two smaller faults that MapGen works around).
 - **Why:** A program that hangs is worse than one that stops with an error.
 - **Next by:** VertexSkeleton
-- **Next:** Its next session answers the request; then a release.
-- **Waits on:** the receipt in MapGen's mailbox
+- **Next:** Fix it (taken as VertexSkeleton W058, 2026-12-26 00:22), then a release. Its final depth for shapes that end as a line stays as it is there, by Sean's decision: MapGen keeps its own handling (B042).
+- **Waits on:** "Done" in the receipt in MapGen's mailbox
 - **Then:** Claude tests the new release with the shapes that looped, and closes B055.
-- **Sean's part:** Light: start a VertexSkeleton session, one release there.
+- **Sean's part:** Light: one release there.
 - **Duration:** Claude 10 min here, Sean 10 min
 - **Can start:** when that release is out
-- **As of:** 2026-12-26 00:08
+- **As of:** 2026-12-26 00:27
 - **ID:** W024
 
 ## Someday
@@ -69,7 +69,7 @@
 
 ## Bugs (open)
 *Full B-items are kept here until closed (skill debugging). Claude fixes them without waiting to be asked, and no release goes out while one is open (D032; `CLAUDE.md`, "Before asking for a release"; this replaces D009's "one at a time, with Sean's OK").*
-- **B055 (OPEN; found 2026-12-26 with B038)** Shrinking with 'nonconvex' can run forever for almost symmetric shapes with an inward corner, such as a turned shape with corners rounded to 6 decimals: 41 of 264 in a hard test. Cause: the main loop of VertexSkeleton's `fcn_VSkel_polytopeFindVertexSkeleton` does not check for NaN. It cannot be cured in MapGen: W024. Expected: an answer, or an error
+- **B055 (OPEN; found 2026-12-26 with B038)** Shrinking with 'nonconvex' can run forever for almost symmetric shapes with an inward corner, such as a turned shape with corners rounded to 6 decimals: 41 of 264 in a hard test. Cause: the main loop of VertexSkeleton's `fcn_VSkel_polytopeFindVertexSkeleton` does not check for NaN. It cannot be cured in MapGen: W024. VertexSkeleton found (2026-12-26 00:22) that the same fault can also end without a loop and give skeleton points outside the shape, with no warning; so its fix is tested here for both. Expected: a right answer, or an error
 
 ## Rules learned (to place into the kit)
 *`L### (<who>, YYYY-MM-DD HH:MM) "<their words>" → proposed layer: global / skill / project`*

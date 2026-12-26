@@ -4,12 +4,12 @@ Branch: claude/2026-12-25-fix-known-bugs, started from claude/2026-12-25-close-w
 Files touched (uncommitted): none after this commit
 Running now: nothing
 **Next step: wait for VertexSkeleton** (card #2, W024; Q040 A). Its receipt comes into `C:\Users\snb10\Desktop\Claude\Requests\MapGenClassLibrary\`. When its release is out:
-1. Test the endless loop (B055) with that release, not with Sean's copy: `claudeRun_K4search`, `claudeRun_K4stress('new',1)` to `('new',6)`, with a time limit. Then take the warning about it out of the header of `fcn_MapGen_polytopeShrinkEvenly`, and see whether MapGen's own workarounds (R2, R3 of the request) can stay as they are.
+1. Test the endless loop (B055) with that release, not with Sean's copy: `claudeRun_K4search`, `claudeRun_K4stress('new',1)` to `('new',6)`, with a time limit. **Also check that every shrunk piece and skeleton point lies inside the starting shape, and the areas against `polybuffer`:** the same fault can give wrong shapes without a loop or a warning (their receipt, 2026-12-26 00:22). Their final depth for shapes that end as a line stays as it is, so MapGen keeps its own handling of it (B042). Then take the warning about it out of the header of `fcn_MapGen_polytopeShrinkEvenly`, and see whether MapGen's own workarounds (R2, R3 of the request) can stay as they are.
 2. Read `CLAUDE.md`, "Before asking for a release": "Bugs (open)" must be empty.
 3. The final checks, once: the full suite (five parts), all 13 demos (three parts), both grid demos, the README examples, the deprecated functions' tests, and the install in a fresh copy.
 4. Give the release its name in `README.md` ("In progress") and in `script_demo_MapGen.m`, then ask for the merge (MRG3) and the release.
 Open questions: none
-Waiting on the user: the VertexSkeleton session
+Waiting on the user: nothing here; the VertexSkeleton session works on the fix (its W058)
 Tests so far: each changed function's test script and those of its callers, hidden, all passed. **The full suite has not run since the changes of this batch,** on purpose (Sean, 2026-12-25 23:17).
 
 ## How to check (scratch folder, `C:\Users\snb10\Desktop\Claude\Project_MapGenClassLibrary\scratch`)
