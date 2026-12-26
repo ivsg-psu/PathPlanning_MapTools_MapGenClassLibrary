@@ -1,11 +1,11 @@
-# Handoff — 2026-12-25 16:35 ET
-Was doing: clearing the Someday items (W010, W013, W015, W021, the old grid map names, B022 to B030). All are built and tested; the merge and the release are card #1 (W022).
-Branch: claude/2026-12-25-someday-items, started from claude/2026-12-25-close-w009 (records only, not merged): merging the newer one brings both.
+# Handoff — 2026-12-25 23:05 ET
+Was doing: clearing the Someday items (W010, W013, W015, W021, the old grid map names, B022 to B030). All are merged (pull request #18, 2d9361b); the release MapGenClass_v2026_12_25b is card #1 (W022).
+Branch: claude/2026-12-25-release-notes, from origin/main: the release notes in `README.md`, and records; no code changed.
 Files touched (uncommitted): none after this commit
 Running now: nothing
-Next step: Sean merges (MRG1); then Claude prepares the release request from `README.md`, "In progress".
+Next step: Sean merges MRG2, then makes the release (notes posted in the chat; the same text is in `README.md`). Then Claude checks the release on GitHub and closes W022. After that: B031 to B034, and the rest of Someday.
 Open questions: none
-Waiting on the user: the merge
+Waiting on the user: the merge MRG2, the release
 Tests so far: the full suite on 2026-12-25 at 16:12, 1100 of 1100, with only PathClass and VertexSkeleton on the path; all 13 demos; both grid demos. After it, only README, records, and comments and one menu text of `script_demo_MapGen.m` changed.
 **Install:** tested in two fresh copies, without Geometry (D030) and with the released `VSkel_2026_12_16b`: the main demo ran to the end, and the shrinking tests passed there, 95 of 95 (`claudeRun_W022release(1)` and `(2)`, after `claudeRun_W008menu('examples')`).
 
@@ -23,7 +23,8 @@ Tests so far: the full suite on 2026-12-25 at 16:12, 1100 of 1100, with only Pat
 - **Shrinking:** 'nonconvex' can give none, one or several polytopes for one obstacle. For these, `parent_poly_id` is the index of the obstacle in the input map. 'convex' still stops for stored map 8.
 - **B016:** a shape with an inward corner keeps the corner order it was given, also clockwise; one without is turned around.
 - Never rename the folder `GridMapGen/`: three repos install it by name (`CLAUDE.md`, Gotchas).
-- **Release notes** since the last release: `README.md`, "In progress".
+- **Dependencies:** a repo lists every library its own code calls, never counting on one that comes through another library (D031, L004).
+- **Release notes** since the last release: start a new "In progress" part in `README.md`, above MapGenClass_v2026_12_25b.
 Gotchas: hidden runs can move gcf (B003); test sections run on their own, so each must make its own variables.
 Requests: none open, in either direction.
 Commit message file (pending): none after this commit

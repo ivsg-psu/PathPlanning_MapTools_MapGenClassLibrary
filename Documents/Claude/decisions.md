@@ -149,6 +149,11 @@ Affects: W015, T003b.
 Why: (no reason given)
 Affects: W013.
 
+## D031 · 2026-12-25, between 16:37 and 23:05 ET · Sean Brennan
+"B" (release now), "No need to ask RepoCensus about this.": the release without Geometry goes out without looking for repos that got it through MapGen.  ← Q037
+Why: "other repos should not be getting dependency installs "through" another dependency install. This is very poor coding practice and one that *should* intentionally cause error, if it is happening."
+Affects: W022, L004.
+
 ## D030 · 2026-12-25, between 16:20 and 16:35 ET · Sean Brennan
 "B: Remove it": the Geometry library comes out of `dependencies.json`, since no MapGen function calls it; a repo that got it only through MapGen must list it itself.  ← Q036. "A: Yes, run it (Recommended)": the install is tested before the merge, with downloads.  ← Q035
 Why: (no reason given)

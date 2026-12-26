@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q037 · S001 · W023 · D031 · T004 · B035 · L004 · R001**
+**ID ledger: next Q038 · S001 · W023 · D032 · T004 · B035 · L005 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
@@ -18,22 +18,22 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 16:35*
+*As of: 2026-12-25 23:05*
 
-### #1 The converted functions, the new shrinking and nine fixes are merged and released
+### #1 The converted functions, the new shrinking and nine fixes are released as MapGenClass_v2026_12_25b
 *Every MapGen function now takes options by name and checks its inputs without DebugTools; shrinking uses the VertexSkeleton library; demo 6 is reworked; nine older faults are fixed. All tests and demos pass, and so does the install in a fresh copy.*
 - **Status:** Now
 - **Goal:** G1
-- **What:** Merge the branch `claude/2026-12-25-someday-items`, and make a release.
+- **What:** Merge the release notes (branch `claude/2026-12-25-release-notes`), and make the release MapGenClass_v2026_12_25b. The code itself is merged (pull request #18, 2d9361b).
 - **Why:** Other repos get the changes only through a release.
-- **How:** Sean merges the pull request (squash and merge). The install was tested in fresh copies with the released `VSkel_2026_12_16b`: the main demo ran to the end, and the shrinking tests passed, 95 of 95.
-- **Then:** Claude prepares the release notes from `README.md`, "In progress"; Sean makes the release.
+- **How:** Sean merges MRG2 (squash and merge), then drafts the release on GitHub with the notes that Claude posted in the chat. The install was tested in fresh copies with the released `VSkel_2026_12_16b`: the main demo ran to the end, and the shrinking tests passed, 95 of 95.
+- **Then:** Claude checks on GitHub that the release is a full one, marked Latest.
 - **Next by:** Sean
-- **Next:** Merge MRG1.
+- **Next:** Merge MRG2, then make the release.
 - **Sean's part:** Light: one merge, one release.
 - **Duration:** Claude 10 min, Sean 15 min
 - **Can start:** now
-- **As of:** 2026-12-25 16:35
+- **As of:** 2026-12-25 23:05
 - **ID:** W022
 
 ## Someday
@@ -47,7 +47,7 @@
 *Only what is still undecided or untested; answered items come off as soon as they are read. A BUG answer closes the test and the fix moves to Next or Bugs.*
 ### Questions
 *Self-contained: files, items, options (recommended first), what each leads to.*
-- (none open; the merge MRG1 waits, card #1)
+- (none open; the merge MRG2 and the release wait, card #1)
 
 ### Tests to run
 *T-step ranges and the design file they are in.*
@@ -62,6 +62,7 @@
 
 ## Rules learned (to place into the kit)
 *`L### (<who>, YYYY-MM-DD HH:MM) "<their words>" → proposed layer: global / skill / project`*
+- L004 (Sean, 2026-12-25, between 16:37 and 23:05) "other repos should not be getting dependency installs "through" another dependency install. This is very poor coding practice and one that *should* intentionally cause error, if it is happening." → proposed layer: skill (matlab-ivsg-style, and the Templates repo's rules for `dependencies.json`): a repo lists every library that its own code calls
 - L003 (Sean, 2026-12-25 15:06) "Please request read access for entire folder, not each file one-at-a-time" → proposed layer: skill (folder-access): when the user names a folder outside the session, ask for the whole folder once, before the first read
 - L002 (Sean, 2026-12-25 02:31) "Many of the demos use dotted lines. These should be avoided as it's easy to mistake these for objects that are very thin and aligned with each other, with gaps." → proposed layer: skill (demo rules, in the Templates repo). Applied in W016
 - L001 (Sean, 2026-12-11 02:05 and 02:09) "Please follow the template for questions like this one" / "Please post questions in clickable panels, with one option at end for "Other" being a textbox entry" → proposed layer: global (Questions from Claude). Why: at 2:05 AM Claude posted Q003–Q006 only as text (KIT-D008 shape plus the design file) and no clickable panel, though the global rule says "Clickable, always". The design file and the clickable panel both carry the question, with the same letters. (AskUserQuestion adds the "Other" textbox itself.)
@@ -77,8 +78,8 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
-*The next six lines: on `claude/2026-12-25-someday-items`; the merge is card #1. Full test suite: 1100 of 1100, without DebugTools and Geometry; all 13 demos and both grid demos pass.*
-- [x] W010 and W021 (cards "MapGen's functions follow the current function template" and "... check their inputs with MATLAB's own functions"): 49 functions converted, old calls kept (D028); old and new compared over thousands of calls, and the differences are in `README.md`, "In progress". New: `fcn_MapGen_checkPolytopes`, `fcn_MapGen_plotFormatFromText` (2026-12-25)
+*The next six lines: merged into main by Sean as pull request #18 (2d9361b), 2026-12-25; the release is card #1. Full test suite: 1100 of 1100, without DebugTools and Geometry; all 13 demos and both grid demos pass.*
+- [x] W010 and W021 (cards "MapGen's functions follow the current function template" and "... check their inputs with MATLAB's own functions"): 49 functions converted, old calls kept (D028); old and new compared over thousands of calls, and the differences are in `README.md`, release MapGenClass_v2026_12_25b. New: `fcn_MapGen_checkPolytopes`, `fcn_MapGen_plotFormatFromText` (2026-12-25)
 - [x] W013 (card "MapGen shrinks polytopes with the maintained VertexSkeleton library"): `SkeletonMethod`, 'convex' by default (the same results in 10,680 saved cases) or 'nonconvex'; `_FAST` is a wrapper that warns (D027). Guards: the four test scripts of the shrinking functions; scratch `claudeRun_W013build`, `claudeRun_W013maps` (2026-12-25)
 - [x] W015 Demo 6 reworked after VDClass demo 24, panel 2 (D026): T003b "A: Pass" (2026-12-25)
 - [x] B022 to B030 fixed (D029), each with a TEST case in the test script of its function. B027 also looped for a `minRadius` larger than `desiredRadius`; an infinite `minRadius`, guessed at first, was not a cause (2026-12-25)
