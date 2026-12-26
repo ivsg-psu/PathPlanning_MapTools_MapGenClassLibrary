@@ -18,24 +18,7 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-26 04:43*
-
-### #1 MapGen has no known bugs, and a release says so
-*MapGenClass_v2026_12_25b went out with four known small bugs, and eight more were in Claude's notes but not on the bug list. Sean was rightly upset (2026-12-25 23:10).*
-- **Status:** Waiting
-- **Goal:** G2
-- **What:** Fix every known bug, each with a test case; then a new release without a "Known problems" part.
-- **Why:** People who install the newest release get these bugs until then.
-- **How:** All known bugs are fixed (B031 to B057), and the final checks have passed (2026-12-26, results in `handoff.md`). The release is MapGenClass_v2026_12_26.
-- **Then:** Claude posts the release request with its notes; Sean releases; Claude checks it on GitHub.
-- **Next by:** Sean
-- **Next:** Merge `claude/2026-12-25-fix-known-bugs` (MRG3).
-- **Waits on:** Sean's merge
-- **Sean's part:** Light: one merge, one release.
-- **Duration:** Sean 10 min
-- **Can start:** now
-- **As of:** 2026-12-26 04:43
-- **ID:** W023
+*As of: 2026-12-26 04:51. No cards are open.*
 
 ## Someday
 - Sean's own list of new features and clean-up is the TO-DO block of `script_demo_MapGen.m`, checked against the code on 2026-12-25
@@ -75,6 +58,7 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] W023 (card "MapGen has no known bugs, and a release says so"): B031 to B057 fixed; merged by Sean as pull request #20 (3df947b) and released as MapGenClass_v2026_12_26; checked on GitHub: a full release, marked Latest, its tag on 3df947b (2026-12-26)
 - [x] W024 (card "VertexSkeleton's skeleton never runs forever") and B055 (found 2026-12-26 with B038): shrinking with 'nonconvex' could run forever for almost symmetric shapes with an inward corner. Fixed by release VSkel_2026_12_26. Tested here with that release: 391 of 391 such shapes end; every point of a piece keeps its distance from the outline; 3344 of 3344 areas right. The release stops with VSkel:noNextEvent for a few stars (264 of 3600 in a hard test); `fcn_MapGen_polytopeShrinkEvenly` then moves the corners by 1e-9 of the size and tries again, which cured all 264. Its own handling of B042 stays. Guard: TEST case 20024 of its test script; scratch `claudeRun_B055release` (claude/2026-12-25-fix-known-bugs, 2026-12-26)
 - [x] B057 (found 2026-12-26 in the final checks) DEMO case 10003 of `script_test_fcn_MapGen_polytopeShrinkEvenly` failed by chance: it picks one of 100 cells, and for the 7 that are almost round its last cut leaves something, rightly. Older than this batch. Fixed: it cuts to `max_radius`. The other test scripts that draw random numbers: 90 runs with other seeds, none failed (claude/2026-12-25-fix-known-bugs, 2026-12-26)
 - [x] B056 (found 2026-12-26) Seven functions in `Functions/DEPRECATED` stopped when they plotted, since they called `fcn_MapGen_plotPolytopes` in the form it had until 2025; three test scripts there made outdated calls. Older than this batch. Fixed; the 13 test scripts there pass, 226 of 226 (claude/2026-12-25-fix-known-bugs, 2026-12-26)

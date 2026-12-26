@@ -1,13 +1,11 @@
-# Handoff — 2026-12-26 04:43 ET
-Was doing: card #1 (W023), release MapGenClass_v2026_12_26 without known bugs (D032, L005). B031 to B057 are fixed, and the final checks have passed.
-Branch: claude/2026-12-25-fix-known-bugs, started from claude/2026-12-25-close-w022 (records only, not merged): merging the newer one brings both.
+# Handoff — 2026-12-26 04:51 ET
+Was doing: finished W023. MapGenClass_v2026_12_26 is released, with no known bugs (merged as #20, 3df947b; checked on GitHub).
+Branch: claude/2026-12-26-close-w023, records only: it needs no merge of its own. Start the next batch from it, so that they go along.
 Files touched (uncommitted): none after this commit
 Running now: nothing
-**Next step: Sean merges (MRG3).** Then:
-1. `git fetch origin`, check the merge, and post the release request for MapGenClass_v2026_12_26 with its Markdown notes (`README.md` has the content; no "Known problems").
-2. After the release: check on GitHub that it is full, marked Latest, and its tag is on main; close W023.
+**Next step: none set.** No card and no bug is open. What is left is under "Someday" in `work_queue.md`.
 Open questions: none
-Waiting on the user: the merge MRG3, then the release
+Waiting on the user: nothing
 **Final checks, 2026-12-26, between 04:05 and 04:43, all hidden:** the full suite as a user gets it, in a fresh copy with the libraries it installed itself (DebugTools_2026_12_24, PathClass_v2026_12_26, VSkel_2026_12_26): 1206 of 1206. All 13 demos, both grid demos and the 6 README examples run; no picture changed. Deprecated functions' tests: 226 of 226. The main demo ran to the end in two fresh copies. Not tried: the real windows and clicks of the menu and the GUI script.
 
 ## How to check (scratch folder, `C:\Users\snb10\Desktop\Claude\Project_MapGenClassLibrary\scratch`)
