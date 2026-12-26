@@ -20,6 +20,9 @@
 % - Calls use the new form, with FigNum=
 % - Added TEST cases 20001 to 20003: the older form, both forms at once, and
 %   % refused inputs. Checks each case's own figure, not gcf
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST case 20004: the cost is kept (B040)
 
 % TO-DO:
 % 
@@ -266,6 +269,23 @@ for ith_case = 1:numel(badValues)
         errorID = ME.identifier;
     end
     assert(strcmp(errorID,'MapGen:polytopeShrinkToRadius:badNewRadius'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
+
+%% TEST case: the obstacle keeps its cost (B040)
+figNum = 20004;
+titleString = sprintf('TEST case: the obstacle keeps its cost (B040)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+
+for newRadius = [0.5 100] % shrunk, and already small enough
+    result = fcn_MapGen_polytopeShrinkToRadius(polytopes(2), newRadius);
+    assert(isequal(result.cost,0.75));
+    assert(isequal(result.parent_poly_id,9));
 end
 
 %% Fast Mode Tests

@@ -39,7 +39,8 @@ function [shrunkPolytopes,muFinal,sigmaFinal] = ...
 %
 % OUTPUTS:
 %
-%     shrunkPolytopes: a structure of shrunken polytopes, 
+%     shrunkPolytopes: a structure of shrunken polytopes. Each keeps its
+%     cost and its parent_poly_id
 %
 %     muFinal: final average maximum radius achieved
 %
@@ -106,6 +107,13 @@ function [shrunkPolytopes,muFinal,sigmaFinal] = ...
 % - The loop that adjusts the mean radius always ends (B027). If the mean
 %   % cannot be reached, for example because minRadius is larger than
 %   % desiredRadius, the function stops with an error
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The obstacles keep their cost (B040, fixed in
+%   % fcn_MapGen_polytopesFillFieldsFromVertices)
+% - Accepts polytopes that lack some of the fields, such as stored map 8
+% - The check that the radii can be reached compares each old radius with one
+%   % new radius. Before, it compared each with all of them
 
 % TO-DO:
 % 
@@ -379,25 +387,31 @@ end
 % achieve the new radius distribution. Want all the changes to be smaller
 % than -2 times the minimum radius, to ensure we do not get singular
 % polytopes.
-change_in_radii = sort(old_max_radii)'-sort(new_r_dist);
+change_in_radii = sort(old_max_radii)-sort(new_r_dist);
 Num_goal_polys_smaller_than_start = sum(change_in_radii>=-2*minRadius);
 if  Num_goal_polys_smaller_than_start < Nradii
     error('distribution is unachievable with generated map')
 end
 
-% Initialize the shrunk polytopes structure array, and tolerance for
-% distance between vertices, below which vertices are merged into one.
-shrunkPolytopes = polytopes;
+% The shrunk polytopes are collected one by one, and joined at the end: they
+% can have fields that the given polytopes do not have
+collectedPolytopes = cell(1,Nradii);
 
 % Loop through each polytope, shrinking it to the reference size
 for ith_radii = 1:length(new_radii_sorted)
     shrinker = polytopes(ob_index(ith_radii)); % obstacle to be shrunk
     des_rad = new_radii_sorted(ith_radii);
         
-    % assign to shrunkPolytopes
-    shrunkPolytopes(ob_index(ith_radii)) = ...
+    % keep it at the place of the given polytope
+    collectedPolytopes{ob_index(ith_radii)} = ...
         fcn_MapGen_polytopeShrinkToRadius(...
         shrinker,des_rad, -1);
+end
+
+if 0<Nradii
+    shrunkPolytopes = reshape([collectedPolytopes{:}],size(polytopes));
+else
+    shrunkPolytopes = polytopes;
 end
 
 % Fill in mu and sigma values from final result

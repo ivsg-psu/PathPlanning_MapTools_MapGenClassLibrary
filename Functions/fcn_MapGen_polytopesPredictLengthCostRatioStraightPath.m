@@ -28,12 +28,14 @@ function r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStrai
 %
 % OUTPUTS:
 %
-%     r_lc_straight_through - the estimated length cost ratio of driving straight through the field
+%     r_lc_straight_through - the estimated length cost ratio of driving straight through the field.
+%     It comes from averages over the whole field, so it does not depend on where
+%     the start and finish are. 1 if there are no polytopes to cross
 %
 % DEPENDENCIES:
 %
 %     fcn_MapGen_checkPolytopes
-%     fcn_MapGen_statsPolytopes
+%     fcn_MapGen_plotPolytopes
 %     fcn_MapGen_polytopesPredictUnoccupancyRatio
 %
 % EXAMPLES:
@@ -68,6 +70,14 @@ function r_lc_straight_through = fcn_MapGen_polytopesPredictLengthCostRatioStrai
 % - Options can be given by name, FigNum=3; the older form still works
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Every plotting command names its figure or axes
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Right for maps of any size, since fcn_MapGen_polytopesPredictUnoccupancyRatio
+%   % now is
+% - An empty map gives 1, and a start equal to the finish no longer gives NaN;
+%   % polytopes without a cost get a clear error
+% - The figure shows the polytopes and the path; it was left empty
+% - No longer needs the Mapping Toolbox here
 
 % TO-DO:
 % 
@@ -171,7 +181,6 @@ end
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
 if (0==flag_max_speed) && ~isempty(figNum)
-    figure(figNum);
     flag_do_plots = 1;
 end
 
@@ -187,23 +196,43 @@ end
 %See: http://patorjk.com/software/taag/#p=display&f=Big&t=Main
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
-% find area unoccupancy ratio
-unocc_ests = fcn_MapGen_polytopesPredictUnoccupancyRatio(pre_shrink_polytopes,polytopes,des_gap_size, -1);
-map_stats = fcn_MapGen_statsPolytopes(polytopes, -1);
-r_D = map_stats.avg_r_D; %#ok<NASGU>
-L_unocc = unocc_ests.L_unocc_est_avg_circle_min_rad_est_1;
-% convert to occupancy ratio
-L_occ = 1-L_unocc;
-% find average cost for polytope field
-cost_avg = mean(extractfield(polytopes,'cost'));
-% find distance from start to finish
+% A polytope that shrank to nothing is not crossed, so it is left out
+pre_shrink_polytopes = reshape(pre_shrink_polytopes,1,[]);
+polytopes = reshape(polytopes,1,[]);
+if ~isempty(polytopes)
+    polytopes = polytopes(arrayfun(@(p) p.area>0 && all(isfinite(p.vertices(:))), polytopes));
+end
+
+% find distance from start to finish. The ratio does not depend on it, so a
+% path of no length gets the ratio of all others
 a_b = ((finish_x - start_x)^2 + (finish_y - start_y)^2)^0.5;
-% scale percent of occupied distance from start to finish by 1+cost
-cost_in_polys = a_b * L_occ *(1+cost_avg);
-% add on distance outside of polytopes as unscaled length cost
-total_cost = cost_in_polys + (1-L_occ)*a_b;
-% find cost ratio as cost/distance travelled
-r_lc_straight_through = total_cost/a_b;
+if 0==a_b
+    a_b = 1;
+end
+
+if isempty(polytopes)
+    % Nothing to cross: the cost is the length
+    r_lc_straight_through = 1;
+else
+    if ~isfield(polytopes,'cost') || ~all(arrayfun(@(p) isnumeric(p.cost) && isscalar(p.cost), polytopes))
+        error('MapGen:polytopesPredictLengthCostRatioStraightPath:noCost', ...
+            'Every polytope must have a cost, one number: see fcn_MapGen_polytopesSetCosts.');
+    end
+
+    % find area unoccupancy ratio
+    unocc_ests = fcn_MapGen_polytopesPredictUnoccupancyRatio(pre_shrink_polytopes,polytopes,des_gap_size, -1);
+    L_unocc = unocc_ests.L_unocc_est_avg_circle_min_rad_est_1;
+    % convert to occupancy ratio
+    L_occ = 1-L_unocc;
+    % find average cost for polytope field
+    cost_avg = mean([polytopes.cost]);
+    % scale percent of occupied distance from start to finish by 1+cost
+    cost_in_polys = a_b * L_occ *(1+cost_avg);
+    % add on distance outside of polytopes as unscaled length cost
+    total_cost = cost_in_polys + (1-L_occ)*a_b;
+    % find cost ratio as cost/distance travelled
+    r_lc_straight_through = total_cost/a_b;
+end
 
 %% Plot the results (for debugging)?
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -222,7 +251,19 @@ r_lc_straight_through = total_cost/a_b;
 if flag_do_plots
     figHandle = figure(figNum);
     clf(figHandle);
-
+    axesHandle = axes('Parent',figHandle);
+    hold(axesHandle,'on');
+    axis(axesHandle,'equal');
+    if ~isempty(polytopes)
+        plotFormat.LineWidth = 2;
+        plotFormat.LineStyle = '-';
+        plotFormat.Color = [0 0 0];
+        fcn_MapGen_plotPolytopes(polytopes, plotFormat, [], figNum);
+    end
+    plot(axesHandle, [start_x finish_x], [start_y finish_y], 'b-', 'LineWidth', 3);
+    plot(axesHandle, start_x, start_y, 'g.', 'MarkerSize', 30);
+    plot(axesHandle, finish_x, finish_y, 'r.', 'MarkerSize', 30);
+    title(axesHandle, sprintf('Predicted cost of the straight path: %.3f times its length', r_lc_straight_through));
 
 end % Ends the flag_do_plot if statement
 

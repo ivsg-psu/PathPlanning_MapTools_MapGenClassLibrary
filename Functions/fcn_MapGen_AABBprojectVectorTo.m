@@ -28,7 +28,8 @@ function [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo( ...
 %     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
 %     SnapType: 1 - snap to closest wall, 0 (default) snap to projection
-%     from middle of AABB.
+%     from middle of AABB. A point exactly in the middle has no direction:
+%     it goes to the right wall.
 %
 %     FigNum: a figure number to plot results. Default is [] (no figure).
 %     If set to -1, skips any input checking or debugging, no figures will
@@ -38,13 +39,13 @@ function [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo( ...
 %
 %     snapPoint: the resulting snap point, in format [x y]
 %
-%     wallNumber: the wall in that direction, seen from the middle of the
-%     AABB: 1 is the bottom, 2 the right, 3 the top, 4 the left. For
-%     a point inside the box, this is the wall that the snap point is on.
+%     wallNumber: the wall that the snap point is on: 1 is the bottom, 2 the
+%     right, 3 the top, 4 the left. For a point outside the box, this is the
+%     wall in its direction, seen from the middle of the AABB.
 %
 % DEPENDENCIES:
 %
-%     (none outside base MATLAB)
+%     fcn_MapGen_AABBsnapTo
 %
 %
 % EXAMPLES:
@@ -90,6 +91,15 @@ function [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo( ...
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Fills in wallNumber for a point inside the box with SnapType=1; asking
 %   % for it was an error (B024)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - SnapType=1 goes to the wall that is truly closest, in any box. It chose
+%   % the wall by the angle from the middle, right only for a square (B033)
+% - SnapType=0 for a point exactly in the middle gives the right wall, no
+%   % longer NaN
+% - Refuses a SnapType that is not 0 or 1; it was taken as 1
+% - Removed code that could never run from the internal function: its input
+%   % checks and its plot, which used a variable that was not set
 
 
 % TO-DO:
@@ -185,6 +195,12 @@ if (0==flag_max_speed)
                 'projectionVector must be 1 row of 2 numbers, [x y], with no NaN.');
         end
 
+        % Check the snapType input, make sure it is 0 or 1
+        if ~isempty(snapType) && ~(isscalar(snapType) && (isnumeric(snapType) || islogical(snapType)) && (snapType==0 || snapType==1))
+            error('MapGen:AABBprojectVectorTo:badSnapType', ...
+                'SnapType must be 0 or 1.');
+        end
+
     end
 end
 
@@ -219,14 +235,18 @@ walls = [...
     axisAlignedBoundingBox(1,1) axisAlignedBoundingBox(1,2)];
 
 center = [mean([axisAlignedBoundingBox(1,1) axisAlignedBoundingBox(1,3)]),mean([axisAlignedBoundingBox(1,2) axisAlignedBoundingBox(1,4)])];
-vector = projectionVector - center;
-angle = atan2(vector(2),vector(1));
 
 % Is the point within the AABB?
 if fcn_INTERNAL_AABBisWithin(axisAlignedBoundingBox,projectionVector)
     
     % Snap via projection, or nearest wall?
-    if flag_snap_type==0
+    if flag_snap_type==0 && isequal(double(projectionVector),center)
+        % From the middle to the middle there is no direction: go right, as
+        % snap type 1 does in a square box
+        snapPoint = projectionVector;
+        snapPoint(1,1) = axisAlignedBoundingBox(1,3);
+        wallNumber = 2;
+    elseif flag_snap_type==0
         % Use projection
         [~,snapPoint,wallNumber] = ...
             fcn_INTERNAL_findIntersectionOfSegments(...
@@ -237,21 +257,8 @@ if fcn_INTERNAL_AABBisWithin(axisAlignedBoundingBox,projectionVector)
             3);
         
     else
-        % Use nearest wall
-        snapPoint = projectionVector;
-        if angle>=-pi/4 && angle<pi/4  % This is the x-max wall
-            snapPoint(1,1) = axisAlignedBoundingBox(1,3);
-            wallNumber = 2;
-        elseif angle>=pi/4 && angle<pi*3/4 % This is the y-max wall
-            snapPoint(1,2) = axisAlignedBoundingBox(1,4);
-            wallNumber = 3;
-        elseif angle>=-3*pi/4 && angle<(-pi/4) % This is the y-min wall
-            snapPoint(1,2) = axisAlignedBoundingBox(1,2);
-            wallNumber = 1;
-        else % This is the x-min wall
-            snapPoint(1,1) = axisAlignedBoundingBox(1,1);
-            wallNumber = 4;
-        end
+        % Use nearest wall. The rule for it is in one place
+        [snapPoint, wallNumber] = fcn_MapGen_AABBsnapTo(axisAlignedBoundingBox, projectionVector, 1, -1);
     end
 else % Point is outside the box - no need to snap
     [~,~,wallNumber] = ...
@@ -353,7 +360,7 @@ function [distance,location,wall_that_was_hit] = ...
 %         wall_end,...
 %         sensor_vector_start,...
 %         sensor_vector_end,...
-%         (flag_search_type),(figNum))
+%         (flag_search_type))
 %
 % INPUTS:
 %
@@ -387,7 +394,8 @@ function [distance,location,wall_that_was_hit] = ...
 %            respectively, where the M rows represent all the detected
 %            intersections.
 %
-%      figNum: a figure number to plot results. Turns debugging on.
+%            3: returns the distance and location of the first wall in the
+%            direction of the sensor vector, however far away it is
 %
 % OUTPUTS:
 %
@@ -410,73 +418,12 @@ function [distance,location,wall_that_was_hit] = ...
 %      - wrote the code, templated from fcn_geometry_findIntersectionOfSegments
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 %      - renamed from INTERNAL_fcn_geometry_findIntersectionOfSegments
-%      - its input checks (switched off below) use MATLAB's own functions
+%      - removed its input checks and plots, which were never used
 
-
-
-%% Set up for debugging
-flag_do_debug = 0; % Flag to plot the results for debugging
-flag_do_plot = 0; % Flag to plot the results for debugging
-flag_check_inputs = 0; % Flag to perform input checking
-
-if flag_do_debug
-    st = dbstack; %#ok<*UNRCH>
-    fprintf(1,'Starting function: %s, in file: %s\n',st(1).name,st(1).file);
-end
-
-%% check input arguments
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%   _____                   _
-%  |_   _|                 | |
-%    | |  _ __  _ __  _   _| |_ ___
-%    | | | '_ \| '_ \| | | | __/ __|
-%   _| |_| | | | |_) | |_| | |_\__ \
-%  |_____|_| |_| .__/ \__,_|\__|___/
-%              | |
-%              |_|
-% See: http://patorjk.com/software/taag/#p=display&f=Big&t=Inputs
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-% Set default values
-flag_search_type = 0;
-
-% check input arguments
-if flag_check_inputs == 1
-    if nargin < 4 || nargin > 6
-        error('Incorrect number of input arguments.')
-    end
-    
-    % Check wall_start input: any number of rows, 2 columns
-    validateattributes(wall_start,{'numeric'},{'2d','ncols',2,'nonnan'},mfilename,'wall_start');
-
-    Nwalls = length(wall_start(:,1));
-
-    % Check wall_end input: as many rows as wall_start, 2 columns
-    validateattributes(wall_end,{'numeric'},{'size',[Nwalls 2],'nonnan'},mfilename,'wall_end');
-
-    % Check sensor_vector_start input: 1 row, 2 columns
-    validateattributes(sensor_vector_start,{'numeric'},{'size',[1 2],'nonnan'},mfilename,'sensor_vector_start');
-
-    % Check sensor_vector_end input: 1 row, 2 columns
-    validateattributes(sensor_vector_end,{'numeric'},{'size',[1 2],'nonnan'},mfilename,'sensor_vector_end');
-end
-
-% Does user wish to specify search type?
+% Does the caller specify the search type?
+flag_search_type = 0; % Set the default
 if 5 <= nargin
     flag_search_type = varargin{1};
-end
-
-
-% Does user want to show the plots?
-if 6 == nargin
-    figNum = varargin{end};
-    figure(figNum);
-    flag_do_plot = 1;
-else
-    if flag_do_debug
-        fig = figure;
-        figNum = fig.Number;
-        flag_do_plot = 1;
-    end
 end
 
 
@@ -639,63 +586,6 @@ else
     wall_that_was_hit = wallNumbers(good_indices);
 end
 
-%% Any debugging?
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%   _____       _
-%  |  __ \     | |
-%  | |  | | ___| |__  _   _  __ _
-%  | |  | |/ _ \ '_ \| | | |/ _` |
-%  | |__| |  __/ |_) | |_| | (_| |
-%  |_____/ \___|_.__/ \__,_|\__, |
-%                            __/ |
-%                           |___/
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-if flag_do_plot
-    
-    % Set up the figure
-    figure(figNum);
-    clf;
-    hold on;
-    axis equal;
-    grid on; grid minor;
-    
-    % Calculate the midpoints
-    midpoints= (wall_start+wall_end)/2;
-    
-    % Plot the walls
-    for ith_wall = 1:Nwalls
-        handle_plot = plot(...
-            [wall_start(ith_wall,1) wall_end(ith_wall,1)],...
-            [wall_start(ith_wall,2) wall_end(ith_wall,2)],...
-            '.-','Linewidth',5);
-        line_color = get(handle_plot,'Color');
-        handle_text = text(midpoints(ith_wall,1),midpoints(ith_wall,2),sprintf('%.0d',wallNumbers(ith_wall,1)));
-        set(handle_text,'Color',line_color);
-        set(handle_text,'Fontsize',20);
-    end
-    
-    % Plot the sensor vector
-    quiver(q(:,1),q(:,2),s(:,1),s(:,2),'r','Linewidth',3);
-    plot(sensor_vector_end(:,1),sensor_vector_end(:,2),'r.','Markersize',10);
-    
-    handle_text = text(q(:,1),q(:,2),'Sensor');
-    set(handle_text,'Color',[1 0 0]);
-    
-    axis_size = axis;
-    y_range = axis_size(4)-axis_size(3);
-    
-    % Plot any hits in blue
-    for i_result = 1:length(distance)
-        plot(location(i_result,1),location(i_result,2),'bo','Markersize',30);
-        handle_text = text(location(i_result,1),location(i_result,2)-0.05*y_range,sprintf('Hit %.0d at distance: %.2f',wall_that_was_hit(i_result),distance(i_result)));
-        set(handle_text,'Color',[0 0 1]);
-    end
-    
-end
-
-if flag_do_debug
-    fprintf(1,'ENDING function: %s, in file: %s\n\n',st(1).name,st(1).file);
-end
 end % Ends fcn_INTERNAL_findIntersectionOfSegments
 
 %% fcn_INTERNAL_crossProduct

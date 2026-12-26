@@ -20,6 +20,10 @@
 % - Added TEST cases 20001 to 20004: the older form, both forms at once,
 %   % and which boxes are allowed
 % - Added both forms to the FAST cases; checks each case's own figure
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20005
+
 
 % TO-DO:
 % 
@@ -116,7 +120,7 @@ axesHandle = findobj(figHandle,'Type','axes');
 assert(isequal(wallsByName,[2 3; 5 3; 5 9; 2 9; 2 3]));
 assert(isequal(wallsByPosition,wallsByName));
 assert(isequal(axis(axesHandle),limitsByName));
-assert(isequal(limitsByName,[-1.5 8.5 -0.5 12.5]));
+assert(isequal(limitsByName,[0.5 6.5 0 12])); % half the width and height around the box
 assert(isequal(numel(findobj(axesHandle,'Type','line')),Nlines));
 assert(Nlines==1);
 
@@ -209,6 +213,27 @@ assert(isequaln(walls,[0 0; NaN 0; NaN 1; 0 1; 0 0]));
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
 assert(~any(figHandles==figNum));
+
+%% TEST case: the plot fits the box, also far from the origin (B054)
+figNum = 20005;
+titleString = sprintf('TEST case: the plot fits the box, also far from the origin (B054)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+figHandle = figure(figNum); clf(figHandle);
+boxesAndLimits = {
+    [0 0 1 1],                     [-0.5 1.5 -0.5 1.5];
+    [500000 4000000 500002 4000001], [499999 500003 3999999.5 4000001.5]; % UTM meters
+    [0 0 100 1],                   [-50 150 -0.5 1.5];
+    [3 4 1 2],                     [0 4 1 5];                             % limits in the wrong order
+    uint8([2 3 5 9]),              [0.5 6.5 0 12]};
+for ith_case = 1:size(boxesAndLimits,1)
+    fcn_MapGen_AABBConvertToWalls(boxesAndLimits{ith_case,1}, FigNum=figNum);
+    assert(isequal(axis(findobj(figHandle,'Type','axes')),boxesAndLimits{ith_case,2}), 'case %.0f', ith_case);
+end
+
+% A box without a limit can be plotted too
+walls = fcn_MapGen_AABBConvertToWalls([-Inf 0 1 1], FigNum=figNum);
+assert(isequal(size(walls),[5 2]));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

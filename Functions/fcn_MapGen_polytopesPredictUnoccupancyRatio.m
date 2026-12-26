@@ -18,19 +18,27 @@ function unocc_ests = fcn_MapGen_polytopesPredictUnoccupancyRatio(...
 %
 %     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%      FigNum: a figure number to plot results. Default is [] (no figure).
+%      FigNum: a figure number to plot histograms of the side angles, and of
+%      how much longer a gap is along a line than it is wide. Default is [] (no figure).
 %      If set to -1, skips any input checking or debugging, no figures will
 %      be generated, and sets up code to maximize speed.
 %
 % OUTPUTS:
 %
 %
-%     unocc_ests - struct of different unooccupancy ratio estimation methods
+%     unocc_ests - struct of different unooccupancy ratio estimation methods.
+%     All are ratios, whatever the size of the map (except mean_exp_rad, the
+%     mean expected radius in thousandths of the map's unit):
+%         A_unocc_meas: the free part of the area, measured
+%         A_unocc_est_...: predictions of it. The best is
+%             A_unocc_est_parallelograms_and_kites, for narrow gaps
+%         L_unocc_est_...: predictions of the free part of a horizontal line
+%             across the map. They are rough, and can be negative
+%     Polytopes that shrank to nothing are left out
 %
 % DEPENDENCIES:
 %
 %     fcn_MapGen_checkPolytopes
-%     fcn_MapGen_polytopeFindVertexAngles
 %     fcn_MapGen_statsPolytopes
 %     fcn_MapGen_polytopesRadiusDistributions
 %
@@ -74,6 +82,19 @@ function unocc_ests = fcn_MapGen_polytopesPredictUnoccupancyRatio(...
 % - Options can be given by name, FigNum=3; the older form still works
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Every plotting command names its figure or axes
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The kites were worked out by dividing a list as a matrix, which was right
+%   % only if all corners had the same angle (B052)
+% - L_unocc_est_gap_size: the same mistake, and cos(pi-angle) where
+%   % sin(angle) was needed, gave free lengths near 0 or below. It now
+%   % averages over the gaps that lines cross
+% - The predictions are ratios for maps of any size. Before, they were
+%   % right only for maps with a width and an area of 1
+% - The ..._kites_avg estimate is no longer NaN if all corners are of one kind
+% - Leaves out polytopes that shrank to nothing; clear error if none is left
+% - The figure shows the histograms; it was left empty, and two more figures
+%   % opened at every call
 
 % TO-DO:
 % 
@@ -168,7 +189,6 @@ end
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
 if (0==flag_max_speed) && ~isempty(figNum)
-    figure(figNum);
     flag_do_plots = 1;
 end
 
@@ -185,8 +205,20 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
 %% extract necessary stats from polytopes
+% A polytope that shrank to nothing covers nothing, so it is left out
+pre_shrink_polytopes = reshape(pre_shrink_polytopes,1,[]);
+polytopes = reshape(polytopes,1,[]);
+if ~isempty(polytopes)
+    polytopes = polytopes(arrayfun(@(p) p.area>0 && all(isfinite(p.vertices(:))), polytopes));
+end
+if isempty(pre_shrink_polytopes) || isempty(polytopes)
+    error('MapGen:polytopesPredictUnoccupancyRatio:noPolytopes', ...
+        'Both maps need at least one polytope that has an area. A map without polytopes is all free.');
+end
+
 pre_shrink_stats = fcn_MapGen_statsPolytopes(pre_shrink_polytopes, -1);
 total_area = pre_shrink_stats.total_area;
+map_width  = pre_shrink_stats.max_x - pre_shrink_stats.min_x; % the length of a line across the map
 R_bar_initial = pre_shrink_stats.average_max_radius;
 field_stats = fcn_MapGen_statsPolytopes(polytopes, -1);
 field_avg_r_D = field_stats.avg_r_D;
@@ -200,11 +232,15 @@ N_vert = field_stats.NtotalVertices;
 % write out measured unoccupancy ratio to return struct
 unocc_ests.A_unocc_meas = r_unocc_meas;
 
+% The estimates below that start with area_ are areas; they are divided by
+% the area of the map to give ratios
+
 %% simple A_unocc estimates: perimeter
-unocc_ests.A_unocc_est_density = des_gap_size^2*lambda; % theoretial occupancy ratio from gap size
-unocc_ests.A_unocc_est_perim = 1/2*des_gap_size*P_tot;
-unocc_ests.A_unocc_est_orig_perim = 1/2*des_gap_size*P_tot_orig;
-unocc_ests.A_unocc_est_perim_improved = unocc_ests.A_unocc_est_perim + N_vert/3*des_gap_size^2*sqrt(3)/4;
+area_perim = 1/2*des_gap_size*P_tot;
+unocc_ests.A_unocc_est_density = des_gap_size^2*lambda/total_area; % theoretial occupancy ratio from gap size
+unocc_ests.A_unocc_est_perim = area_perim/total_area;
+unocc_ests.A_unocc_est_orig_perim = 1/2*des_gap_size*P_tot_orig/total_area;
+unocc_ests.A_unocc_est_perim_improved = (area_perim + N_vert/3*des_gap_size^2*sqrt(3)/4)/total_area;
 
 %% advanced A_unocc estimates: parallelograms
 % modify perimieter estimate by subtracting one parallelogram from each vertex
@@ -214,40 +250,30 @@ unocc_ests.A_unocc_est_perim_improved = unocc_ests.A_unocc_est_perim + N_vert/3*
 angles = field_stats.angle_column_no_nan;
 parallelogram_areas = des_gap_size/2*des_gap_size/2*sin(angles);
 total_parallelogram_area = sum(parallelogram_areas);
-unocc_ests.A_unocc_est_parallelogram = unocc_ests.A_unocc_est_perim + total_parallelogram_area;
-% average parallelogram legacy
-% average_angle = field_stats.average_vertex_angle;
-% total_avg_parallelogram_area = des_gap_size/2*des_gap_size/2*sin(average_angle)*length(parallelogram_areas);
-% unocc_ests.A_unocc_est_avg_parallelogram = unocc_ests.A_unocc_est_perim + total_avg_parallelogram_area;
+unocc_ests.A_unocc_est_parallelogram = (area_perim + total_parallelogram_area)/total_area;
 % average parallelogram
 average_sine = mean(sin(angles));
-total_avg_parallelogram_area = des_gap_size/2*des_gap_size/2*average_sine*length(parallelogram_areas);
-unocc_ests.A_unocc_est_avg_parallelogram = unocc_ests.A_unocc_est_perim + total_avg_parallelogram_area;
+total_avg_parallelogram_area = des_gap_size/2*des_gap_size/2*average_sine*numel(parallelogram_areas);
+unocc_ests.A_unocc_est_avg_parallelogram = (area_perim + total_avg_parallelogram_area)/total_area;
 
 %% advanced A_unocc estimates: parallelograms and kites
 % if the angle is over 90, 180-the angle forms a kite rather than a parallelogram
-angles_acute_logical = angles <= pi/2;
-angles_acute = nonzeros(angles_acute_logical.*angles)';
-avg_acute = mean(angles_acute);
-angles_obtuse_logical = angles > pi/2;
-angles_obtuse = nonzeros(angles_obtuse_logical.*angles)';
-avg_obtuse = mean(angles_obtuse);
-parallelogram_areas_acute = des_gap_size/2*des_gap_size/2*sin(angles_acute);
-total_parallelogram_area_acute_avg = length(angles_acute)*des_gap_size/2*des_gap_size/2*sin(avg_acute);
-total_parallelogram_area_acute = sum(parallelogram_areas_acute);
-% kite area calculation
-a = des_gap_size/2*cos((pi-angles_obtuse)/2);
-b = des_gap_size/2*sin((pi-angles_obtuse)/2);
-c = b/tan(angles_obtuse/2);
-a_avg = des_gap_size/2*cos((pi-avg_obtuse)/2);
-b_avg = des_gap_size/2*sin((pi-avg_obtuse)/2);
-c_avg = b_avg/tan(avg_obtuse/2);
-kite_areas_obtuse = (a+c).*(2*b)/2;
-kite_areas_obtuse_avg = (a_avg+c_avg).*(2*b_avg)/2;
-total_kite_areas = sum(kite_areas_obtuse);
-total_kite_areas_avg = length(angles_obtuse)*kite_areas_obtuse_avg;
-unocc_ests.A_unocc_est_parallelograms_and_kites = unocc_ests.A_unocc_est_perim + total_parallelogram_area_acute + total_kite_areas;
-unocc_ests.A_unocc_est_parallelograms_and_kites_avg = unocc_ests.A_unocc_est_perim + total_parallelogram_area_acute_avg + total_kite_areas_avg;
+angles_acute  = angles(angles <= pi/2);
+angles_obtuse = angles(angles > pi/2);
+total_parallelogram_area_acute = sum(des_gap_size/2*des_gap_size/2*sin(angles_acute));
+total_kite_areas = sum(fcn_INTERNAL_kiteArea(angles_obtuse, des_gap_size/2));
+% The same from the average angles. Without angles of a kind, there is no
+% average of them, and nothing to add
+total_parallelogram_area_acute_avg = 0;
+if ~isempty(angles_acute)
+    total_parallelogram_area_acute_avg = numel(angles_acute)*des_gap_size/2*des_gap_size/2*sin(mean(angles_acute));
+end
+total_kite_areas_avg = 0;
+if ~isempty(angles_obtuse)
+    total_kite_areas_avg = numel(angles_obtuse)*fcn_INTERNAL_kiteArea(mean(angles_obtuse), des_gap_size/2);
+end
+unocc_ests.A_unocc_est_parallelograms_and_kites = (area_perim + total_parallelogram_area_acute + total_kite_areas)/total_area;
+unocc_ests.A_unocc_est_parallelograms_and_kites_avg = (area_perim + total_parallelogram_area_acute_avg + total_kite_areas_avg)/total_area;
 
 %% poly fit estimate
 % for explanation of these magic numbers, please see slide deck in /Documentation
@@ -258,20 +284,18 @@ x = des_gap_size/R_bar_initial*100;
 unocc_ests.A_unocc_est_poly_fit = A*x^2+B*x+C;
 
 %% r_L,unocc estimates
+% Each is the free part of a horizontal line across the map: a length,
+% divided by the width of the map
 
 %% r_L,unocc from gap width and side angle
 N_int = field_stats.experimental_linear_density_mean;
 num_spaces = N_int + 1;
-side_angles = [];
+sides = [];
 AABBs = [];
 slant_AABBs = [];
-for j=1:length(polytopes)
+for j=1:numel(polytopes)
     poly = polytopes(j);
-    [~, unit_in_vectors, ~] =...
-        fcn_MapGen_polytopeFindVertexAngles(...
-        poly.vertices);
-    side_angles_this_poly = atan2(unit_in_vectors(:,2),unit_in_vectors(:,1));
-    side_angles = [side_angles; side_angles_this_poly]; %#ok<AGROW>
+    sides = [sides; diff(poly.vertices)]; %#ok<AGROW>
     min_x = min(poly.xv);
     max_x = max(poly.xv);
     min_y = min(poly.yv);
@@ -283,42 +307,27 @@ for j=1:length(polytopes)
     AABBs = [AABBs; min_x, min_y, max_x, max_y]; %#ok<AGROW>
     slant_AABBs = [slant_AABBs; x_25th, y_25th, x_75th, y_75th]; %#ok<AGROW>
 end
-if flag_do_plots
-    figHandle = figure;
-    axesHandle = axes('Parent',figHandle);
-    hold(axesHandle,'on');
-    histogram(axesHandle, side_angles*180/pi,'BinWidth',2,'FaceColor','r','FaceAlpha',0.4)
-    xlabel(axesHandle, 'polytope side angle from horizontal [deg]')
-    ylabel(axesHandle, 'count')
-    title(axesHandle, 'Histogram of Side Angles')
-    box(axesHandle,'on');
-end
-% remove negative numbers
-side_angles = side_angles(side_angles >= 0);
-% do trig to get gap scaling based on side angle
-effective_gap_scaling = 1/cos(pi-side_angles);
-if flag_do_plots
-    figHandle = figure;
-    axesHandle = axes('Parent',figHandle);
-    hold(axesHandle,'on');
-    histogram(axesHandle, effective_gap_scaling,'FaceColor','g','FaceAlpha',0.4)
-    xlabel(axesHandle, 'effective scaling of gap length based on side angle')
-    ylabel(axesHandle, 'count')
-    title(axesHandle, 'Histogram of Side Angles')
-    box(axesHandle,'on');
-end
-% use average gap scaling for L_unocc estimate
-avg_effective_gap_scaling = mean(effective_gap_scaling);
+side_lengths = sqrt(sum(sides.^2,2));
+side_angles = atan2(sides(:,2),sides(:,1));
+
+% A gap beside a side at this angle from horizontal is 1/|sin(angle)| times
+% as long along a horizontal line as it is wide: once for an upright side,
+% and longer the flatter the side is. A line crosses a side the more often,
+% the taller the side is: length*|sin(angle)|. So the average over the gaps
+% that lines cross is the sum of the lengths over the sum of the heights
+side_heights = abs(sides(:,2));
+effective_gap_scaling = side_lengths(side_heights>0)./side_heights(side_heights>0); % one for each side
+avg_effective_gap_scaling = sum(side_lengths)/sum(side_heights);
 L_space = des_gap_size*avg_effective_gap_scaling;
-unocc_ests.L_unocc_est_gap_size = num_spaces*L_space;
+unocc_ests.L_unocc_est_gap_size = num_spaces*L_space/map_width;
 
 %% r_L,unocc from N_int and average polytope width
 poly_widths = AABBs(:,3) - AABBs(:,1);
 slant_poly_widths = slant_AABBs(:,3) - slant_AABBs(:,1);
 avg_poly_width = mean(poly_widths);
 avg_slant_poly_width = mean(slant_poly_widths);
-unocc_ests.L_unocc_est_AABB_width = 1-N_int*avg_poly_width;
-unocc_ests.L_unocc_est_slant_AABB_width = 1-N_int*avg_slant_poly_width;
+unocc_ests.L_unocc_est_AABB_width = 1-N_int*avg_poly_width/map_width;
+unocc_ests.L_unocc_est_slant_AABB_width = 1-N_int*avg_slant_poly_width/map_width;
 
 %% r_L,unocc from N_int and statistics on polytope radius
 % avg_radii = field_stats.all_average_radius;
@@ -327,12 +336,12 @@ min_radius = field_stats.average_min_radius;
 avg_vertex = field_stats.average_vertex_angle;
 min_radius_est = min_radius*sind(avg_vertex/2);
 min_radius_est2 = min_radius*sind((180-avg_vertex)/2);
-unocc_ests.L_unocc_est_avg_circle_min_rad = 1-N_int*2*pi/4*(min_radius);
-unocc_ests.L_unocc_est_avg_circle_min_rad_est_1 = 1-N_int*2*pi/4*(min_radius_est);
-unocc_ests.L_unocc_est_avg_circle_min_rad_est_2 = 1-N_int*2*pi/4*(min_radius_est2);
+unocc_ests.L_unocc_est_avg_circle_min_rad = 1-N_int*2*pi/4*(min_radius)/map_width;
+unocc_ests.L_unocc_est_avg_circle_min_rad_est_1 = 1-N_int*2*pi/4*(min_radius_est)/map_width;
+unocc_ests.L_unocc_est_avg_circle_min_rad_est_2 = 1-N_int*2*pi/4*(min_radius_est2)/map_width;
 
 %% r_L,unocc from gap width assuming side angle is 90deg
-unocc_ests.L_unocc_est_gap_size_normal = num_spaces*des_gap_size;
+unocc_ests.L_unocc_est_gap_size_normal = num_spaces*des_gap_size/map_width;
 
 %% poly fit estimate
 % for explanation of these magic numbers, please see slide deck in /Documentation
@@ -344,25 +353,24 @@ L_occ_est_poly_fit = A*x^2+B*x+C;
 unocc_ests.L_unocc_est_poly_fit = 1 - L_occ_est_poly_fit;
 
 %% estimate using effective depth from calculus
-poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes);
+% fcn_MapGen_polytopesRadiusDistributions gives lengths in thousandths
+poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytopes, -1);
 d_eff = poly_size_stats.mean_d_eff_scalar;
-L_occ_est_d_eff = N_int*d_eff/1000*2;
+L_occ_est_d_eff = N_int*d_eff/1000*2/map_width;
 unocc_ests.L_unocc_est_d_eff = 1 - L_occ_est_d_eff;
 
 d_eff = mean(poly_size_stats.effective_depth_scalars);
-unocc_ests.L_unocc_est_d_eff5 = 1 - N_int*d_eff/1000*2;
+unocc_ests.L_unocc_est_d_eff5 = 1 - N_int*d_eff/1000*2/map_width;
 
 %% estimate using expected radius form calculus
 expected_rad = mean(poly_size_stats.expected_radii);
 unocc_ests.mean_exp_rad = expected_rad;
-L_occ_est_exp_r = N_int*2*pi/4*(expected_rad/1000);
+L_occ_est_exp_r = N_int*2*pi/4*(expected_rad/1000)/map_width;
 unocc_ests.L_unocc_est_exp_r = 1 - L_occ_est_exp_r;
 
-unocc_ests.L_unocc_est_d_eff2 = 1 - N_int/1000*2*mean(poly_size_stats.a_d_eff_i_eval_at_o_i);
-unocc_ests.L_unocc_est_d_eff3 = 1 - N_int/1000*2*mean(poly_size_stats.a_d_eff_i_eval_at_o_avg);
-unocc_ests.L_unocc_est_d_eff4 = 1 - N_int/1000*2*poly_size_stats.d_eff_avg_eval_at_o_avg;
-%     unocc_ests.L_unocc_est_d_eff6 = 1 - N_int/1000*2*poly_size_stats.mean_d_eff_at_middle_o;
-%     unocc_ests.L_unocc_est_d_eff7 = 1 - N_int/1000*2*mean(poly_size_stats.d_eff_i_at_middle_o);
+unocc_ests.L_unocc_est_d_eff2 = 1 - N_int/1000*2*mean(poly_size_stats.a_d_eff_i_eval_at_o_i)/map_width;
+unocc_ests.L_unocc_est_d_eff3 = 1 - N_int/1000*2*mean(poly_size_stats.a_d_eff_i_eval_at_o_avg)/map_width;
+unocc_ests.L_unocc_est_d_eff4 = 1 - N_int/1000*2*poly_size_stats.d_eff_avg_eval_at_o_avg/map_width;
 
 %% Plot the results (for debugging)?
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -382,6 +390,18 @@ if flag_do_plots
     figHandle = figure(figNum);
     clf(figHandle);
 
+    axesHandle = subplot(1,2,1,'Parent',figHandle);
+    histogram(axesHandle, side_angles*180/pi,'BinWidth',10,'FaceColor','r','FaceAlpha',0.4)
+    xlabel(axesHandle, 'polytope side angle from horizontal [deg]')
+    ylabel(axesHandle, 'count')
+    title(axesHandle, 'Histogram of side angles')
+
+    axesHandle = subplot(1,2,2,'Parent',figHandle);
+    histogram(axesHandle, min(effective_gap_scaling,10),'BinWidth',0.5,'FaceColor','g','FaceAlpha',0.4)
+    xlabel(axesHandle, 'gap along a horizontal line / gap width (10: 10 or more)')
+    ylabel(axesHandle, 'count')
+    title(axesHandle, 'Histogram of gap scaling')
+
 end % Ends the flag_do_plot if statement
 
 if flag_do_debug
@@ -391,4 +411,16 @@ end
 
 end % Ends the function
 
+%% Functions follow
 
+%% fcn_INTERNAL_kiteArea
+function areas = fcn_INTERNAL_kiteArea(insideAngles, halfGap)
+% The free space at a corner that the strips along its two sides leave out:
+% a kite with two right angles, whose short sides are half a gap long. a+c
+% is its length and 2*b its width. The area is halfGap^2*cot(angle/2), and
+% negative for a corner that points inward, where the strips overlap
+a = halfGap*cos((pi-insideAngles)/2);
+b = halfGap*sin((pi-insideAngles)/2);
+c = b./tan(insideAngles/2);
+areas = (a+c).*(2*b)/2;
+end % Ends fcn_INTERNAL_kiteArea

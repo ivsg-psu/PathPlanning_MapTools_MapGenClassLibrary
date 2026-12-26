@@ -22,6 +22,10 @@
 % - Checks each case's own figure, not the current one
 % - Added TEST case 20104: interior points on or outside boxes of several
 %   % sizes and places (B026)
+% - Added TEST cases 20105 and 20106: boxes from 1e-6 to 1e6 wide, anywhere
+%   % (B031); no overlap; interior points outside the polytope
+% - TEST cases 20005 and 20007 expect an error for a corner at infinity;
+%   % they expected guessed corners (B045)
 
 % TO-DO:
 % 
@@ -218,11 +222,11 @@ assert(isequal(round(croppedVertices,4),[    0.2500    0.2500;     0.7500    0.2
 assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
-%% TEST case: infinity in the numbers (crops to AABB)
+%% TEST case: a corner at infinity is an error (B045)
 figNum = 20005;
-titleString = sprintf('TEST case: infinity in the numbers (crops to AABB)');
+titleString = sprintf('TEST case: a corner at infinity is an error (B045)');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figHandle = figure(figNum); clf(figHandle);
+figure(figNum); close(figNum);
 
 verticies = [...
    -0.0457    0.0471
@@ -240,29 +244,22 @@ verticies = [...
 interiorPoint = [0 0];
 AABB = [0 0 1 1];
 
-% Call the function
-[croppedVertices] = fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB, (figNum));
+% With a figure number, without one, and in fast mode. The error names the
+% function to use instead
+for thisFigNum = {figNum, [], -1}
+    errorID = ''; errorMessage = '';
+    try
+        fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB, FigNum=thisFigNum{1});
+    catch ME
+        errorID = ME.identifier; errorMessage = ME.message;
+    end
+    assert(strcmp(errorID,'MapGen:verticesCropToAABB:infiniteCorner'), 'error ID "%s"', errorID);
+    assert(contains(errorMessage,'fcn_MapGen_verticesCropCellToAABB(seedPoints, seedIndex, AABB)'));
+end
 
-sgtitle(figHandle, titleString, 'Interpreter','none');
-
-% Check variable types
-assert(isnumeric(croppedVertices));
-
-% Check variable sizes
-Nvertices = length(verticies(:,1));
-assert(size(croppedVertices,1)<=Nvertices);
-assert(size(croppedVertices,2)==2);
-
-% Check variable values
-assert(isequal(round(croppedVertices,4),[    ...
-    0         0
-    0.0219         0
-    0    0.0269
-    0         0
-    ]));
-
-% Make sure plot opened up
-assert(~isempty(findobj(figHandle,'Type','axes')));
+% Make sure plot did NOT open up
+figHandles = get(groot, 'Children');
+assert(~any(figHandles==figNum));
 
 
 
@@ -302,11 +299,10 @@ assert(isequal(round(croppedVertices,4),[     0.9512         0;    1.0000    0.0
 assert(~isempty(findobj(figHandle,'Type','axes')));
 
 
-%% TEST case: Points valid except infinity
+%% TEST case: Points valid except infinity, in x, in y, or in both, is an error
 figNum = 20007;
-titleString = sprintf('TEST case: Points valid except infinity');
+titleString = sprintf('TEST case: Points valid except infinity, in x, in y, or in both, is an error');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
-figHandle = figure(figNum); clf(figHandle);
 
 interiorPoint = [0.9404    0.0133];
 
@@ -319,31 +315,22 @@ verticies = [
 
 AABB = [0 0 1 1];
 
-% Call the function
-[croppedVertices] = fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB, (figNum));
+for infiniteCorner = {[Inf Inf],[Inf 0.03],[0.94 -Inf]}
+    verticies(2,:) = infiniteCorner{1};
+    errorID = '';
+    try
+        fcn_MapGen_verticesCropToAABB(verticies, interiorPoint, AABB);
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:verticesCropToAABB:infiniteCorner'), 'error ID "%s"', errorID);
+end
 
-sgtitle(figHandle, titleString, 'Interpreter','none');
-
-% Check variable types
-assert(isnumeric(croppedVertices));
-
-% Check variable sizes
-Nvertices = length(verticies(:,1));
-assert(size(croppedVertices,1)>=Nvertices); % Infinite values add vertices!
-assert(size(croppedVertices,2)==2);
-
-% Check variable values
-assert(isequal(round(croppedVertices,4),[ ...
-    0.9275         0
-    0.9512         0
-    0.9512    0.0385
-    0.9318    0.0417
-    0.9275    0.0315
-    0.9275         0
-    ]));
-
-% Make sure plot opened up
-assert(~isempty(findobj(figHandle,'Type','axes')));
+% The function that the error names has no trouble with cells that go to
+% infinity. Two seed points share the box: the first one's cell is the left
+% half of it
+cellVertices = fcn_MapGen_verticesCropCellToAABB([0.25 0.5; 0.75 0.5], 1, AABB);
+assert(isequal(unique(round(cellVertices,6),'rows'),[0 0; 0 1; 0.5 0; 0.5 1]));
 
 %% TEST case: the older form, with the figure number by position, gives the same
 figNum = 20101;
@@ -465,6 +452,68 @@ for ith_box = 1:size(boxes,1)
         end
     end
 end
+
+%% TEST case: the same shape in boxes of any size and place gives the same crop (B031)
+figNum = 20105;
+titleString = sprintf('TEST case: the same shape in boxes of any size and place gives the same crop (B031)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% In fractions of the box. The upper right corner of the hexagon is outside,
+% so the box cuts it at x=1 and at y=1. Its lower right corner is small: small
+% boxes lost such corners
+shape = [0.1 0.1; 0.89 0.1; 0.9 0.11; 0.9 0.6; 1.2 1.2; 0.1 0.9];
+% Edge [0.9 0.6] to [1.2 1.2] has slope 2: it is at x=1 for y=0.8. Edge
+% [1.2 1.2] to [0.1 0.9] has slope 3/11: at y=1 for x=1.2-0.2*11/3
+expected = [0.1 0.1; 0.89 0.1; 0.9 0.11; 0.9 0.6; 1 0.8; 1 1; 1.2-0.2*11/3 1; 0.1 0.9];
+for boxWidth = 10.^(-6:2:6)
+    for aspect = [1 0.01 100] % the height, divided by the width
+        for place = {[0 0],[500000 4500000],[-37 12]} % the second is UTM meters
+            corner = place{1};
+            AABB = [corner corner+boxWidth*[1 aspect]];
+            boxSize = AABB(3:4)-AABB(1:2);
+            % Far away, a small box is only a few of the smallest steps wide
+            allowedError = 1E-9 + 10*max(eps(max(abs(AABB)))./boxSize);
+            if allowedError>1E-3
+                continue
+            end
+            croppedVertices = fcn_MapGen_verticesCropToAABB(shape.*boxSize+corner, [0.5 0.5].*boxSize+corner, AABB);
+            result = (croppedVertices(1:end-1,:)-corner)./boxSize;
+            message = sprintf('box %s', mat2str(AABB,10));
+            assert(isequal(size(result),size(expected)), message);
+            distances = hypot(result(:,1)-expected(:,1)', result(:,2)-expected(:,2)');
+            assert(all(min(distances,[],1)<allowedError), message);
+        end
+    end
+end
+
+%% TEST case: no overlap is an error; an interior point outside the polytope is replaced
+figNum = 20106;
+titleString = sprintf('TEST case: no overlap is an error; an interior point outside the polytope is replaced');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Beside the box, diagonally off it (that gave the whole box), and touching
+square = [0 0; 1 0; 1 1; 0 1];
+for offset = {[2 0.2],[2 2],[1 0]}
+    errorID = '';
+    try
+        fcn_MapGen_verticesCropToAABB(square+offset{1}, [0.5 0.5]+offset{1}, [0 0 1 1]);
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:verticesCropToAABB:noOverlap'), 'error ID "%s"', errorID);
+end
+
+% The right half of the square is outside the box; so is the point's place
+% in the square, and pulled into the box it is outside the square
+vertices = [0.5 0.5; 1.5 0.5; 1.5 1.5; 0.5 1.5];
+for interiorPoint = {[0.1 0.1],[1.4 0.6]}
+    croppedVertices = fcn_MapGen_verticesCropToAABB(vertices, interiorPoint{1}, [0 0 1 1]);
+    assert(isequal(sortrows(round(croppedVertices(1:end-1,:),6)),[0.5 0.5; 0.5 1; 1 0.5; 1 1]));
+end
+
+% A box without limits changes nothing
+croppedVertices = fcn_MapGen_verticesCropToAABB(vertices, [1 1], [-Inf -Inf Inf Inf]);
+assert(max(abs(sortrows(croppedVertices(1:end-1,:))-sortrows(vertices)),[],'all')<1E-9);
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

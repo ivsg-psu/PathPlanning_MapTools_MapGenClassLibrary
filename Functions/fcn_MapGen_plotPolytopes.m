@@ -13,9 +13,10 @@ function h_plot = fcn_MapGen_plotPolytopes(polytopes, varargin)
 %
 % INPUTS:
 %
-%      polytopes: an individual structure or a 1-by-N structure array of
-%      polytopes. Only the vertices field is needed, and the cost field if
-%      they are filled. See fcn_MapGen_polytopeFillEmptyPoly for details.
+%      polytopes: an individual structure or a structure array of polytopes,
+%      of any shape (a row, a column or a matrix). Only the vertices field is
+%      needed, and the cost field if they are filled. See
+%      fcn_MapGen_polytopeFillEmptyPoly for details.
 %
 %      (OPTIONAL INPUTS, given as Name=Value pairs)
 %
@@ -38,12 +39,13 @@ function h_plot = fcn_MapGen_plotPolytopes(polytopes, varargin)
 %      polytope is its cost.
 %
 %      FigNum: a figure number to plot results. Default is [], the current
-%      figure (or a new one, if there is none). If set to -1, debug mode is
-%      off; the plot still goes to the current figure.
+%      figure (or a new one, if there is none). If set to -1, nothing is
+%      plotted, as in the other functions.
 %
 % OUTPUTS:
 %
-%      h_plot: the handle to the plotting result
+%      h_plot: the handle to the plotting result, or [] if nothing is
+%      plotted (FigNum=-1)
 %
 % DEPENDENCIES:
 %
@@ -121,6 +123,17 @@ function h_plot = fcn_MapGen_plotPolytopes(polytopes, varargin)
 % - A plot format alone, without the other options, now works
 % - Text formats are read by fcn_MapGen_plotFormatFromText, so DebugTools
 %   % is no longer needed. A format that is wrong opens no figure
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Plots every polytope of a column or a matrix of polytopes; before, only
+%   % the first column's row was plotted (B035)
+% - A figure number of -1 plots nothing, as the header used to say and as in
+%   % the other functions (B035)
+% - An empty list of polytopes is not an error; the plot is empty
+% - One single point is shown as a dot; the check for this never worked
+% - Works in a current figure that has no number
+% - Closes off a very small polytope too; before, corners closer than about
+%   % 5e-7 counted as the same
 
 % TO-DO:
 % 
@@ -164,11 +177,11 @@ figNum     = options.FigNum;
 
 %% Debugging and Input checks
 
-% Fast mode, with a figure number of -1, only turns debugging off: this
-% function's work is the plot, so it always plots
+% Fast mode, with a figure number of -1: nothing is plotted. Since the plot
+% is all that this function makes, there is nothing left to do
 if isequal(figNum,-1)
-    flag_do_debug = 0; % Flag to plot the results for debugging
-    figNum = []; % Use the current figure
+    h_plot = [];
+    return
 else
     % Check to see if we are externally setting debug mode to be "on"
     flag_do_debug = 0; % Flag to plot the results for debugging
@@ -221,12 +234,11 @@ else
         'PlotFormat must be a text of 1 to 4 characters, such as ''b-'', a color as [red green blue], or a structure of plot properties.');
 end
 
-% Which figure to plot into?
-flag_do_plots = 1; % This function always plots
-if isempty(figNum)
-    currentFigure = gcf;
-    figNum = currentFigure.Number;
-end
+% This function always plots, except in fast mode (see above)
+flag_do_plots = 1;
+
+% The shape of the array does not matter: make it a row
+polytopes = polytopes(:)';
 
 
 %% Solve for the Maxs and Mins
@@ -245,18 +257,16 @@ polytope_plot_data_x = [];
 polytope_plot_data_y = [];
 
 
-for polys = 1:size(polytopes,2) % plot each polytope
+for polys = 1:numel(polytopes) % plot each polytope
     thisPolyXs = polytopes(polys).vertices(:,1);
     thisPolyYs = polytopes(polys).vertices(:,2);
 
     startPoint = [thisPolyXs(1) thisPolyYs(1)];
     endPoint   = [thisPolyXs(end) thisPolyYs(end)];
 
-    diffDistance = sum((startPoint - endPoint).^2,2);
-
-    % If distance between start/end are too large, repeat start at end to
-    % "close off" the polytope
-    if diffDistance>1000*eps
+    % If the start and the end are not the same point, repeat the start at
+    % the end to "close off" the polytope
+    if ~isequaln(startPoint,endPoint)
         thisPolyXsClosed = [thisPolyXs; thisPolyXs(1)];
         thisPolyYsClosed = [thisPolyYs; thisPolyYs(1)];
 
@@ -267,6 +277,12 @@ for polys = 1:size(polytopes,2) % plot each polytope
 
     polytope_plot_data_x = [polytope_plot_data_x; thisPolyXsClosed; nan]; %#ok<AGROW>
     polytope_plot_data_y = [polytope_plot_data_y; thisPolyYsClosed; nan]; %#ok<AGROW>
+end
+
+% No polytopes at all? Then plot an empty line, so that there is a handle
+if isempty(polytope_plot_data_x)
+    polytope_plot_data_x = nan;
+    polytope_plot_data_y = nan;
 end
 
 %% Plot the results (for debugging)?
@@ -286,7 +302,12 @@ if flag_do_plots
     % Check whether the figure already has data. The figure's current
     % axes are named by their handle from here on, so every call below
     % acts on this figure even if another figure becomes current
-    figHandle = figure(figNum);
+    if isempty(figNum)
+        figHandle = gcf; % It may have no number, so use its handle
+        figure(figHandle);
+    else
+        figHandle = figure(figNum);
+    end
     axesHandle = figHandle.CurrentAxes;
     if isempty(axesHandle)
         axesHandle = axes(figHandle);
@@ -307,9 +328,10 @@ if flag_do_plots
     ylabel(axesHandle,'Y [m]');
 
     % If plotting only one point, make sure point style is filled
-    NplotPoints = length(polytope_plot_data_x(:,1));
-    if NplotPoints==1 %#ok<ISCL>
-        if ~isfield(plotFormat,'Marker') || strcmp(plotFormat.Marker,'none')
+    plotPoints = [polytope_plot_data_x polytope_plot_data_y];
+    plotPoints = unique(plotPoints(~any(isnan(plotPoints),2),:),'rows');
+    if size(plotPoints,1)==1
+        if ~isfield(finalPlotFormat,'Marker') || strcmp(finalPlotFormat.Marker,'none')
             finalPlotFormat.Marker = '.';
             finalPlotFormat.LineStyle = 'none';
         end
@@ -319,7 +341,7 @@ if flag_do_plots
     % Do plotting
     % Plot polytope as filled object, using 'fill'
     if fillFormat(1) == 1
-        for polys = 1:size(polytopes,2)
+        for polys = 1:numel(polytopes)
             filler = fill(axesHandle, polytopes(polys).vertices(:,1)',polytopes(polys).vertices(:,2)',fillFormat(2:4));
             filler.FaceAlpha = polytopes(polys).cost;
             filler.HandleVisibility = 'off';
@@ -378,6 +400,6 @@ function options = fcn_INTERNAL_readOptions(options)
 arguments
     options.PlotFormat = []  % Text, color or structure; [] for a black line
     options.FillFormat = []  % [Y/N, R, G, B, alpha]; [] for no fill
-    options.FigNum = []      % Figure to plot in; [] for the current one
+    options.FigNum = []      % Figure to plot in; [] for the current one, -1 for no plot
 end
 end % Ends fcn_INTERNAL_readOptions

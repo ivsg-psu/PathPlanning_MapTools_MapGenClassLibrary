@@ -26,6 +26,8 @@
 %   % not allowed
 % - Added TEST case 20006: wallNumber for a point inside the box with
 %   % SnapType=1 (B024)
+% - Added TEST cases 20007 to 20009: the closest wall in boxes that are not
+%   % square (B033), a point in the middle, and wrong snap types
 
 % TO-DO:
 % 
@@ -189,6 +191,63 @@ for ith_case = 1:size(cases,1)
     [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo([0 0 1 1], cases{ith_case,1}, SnapType=1);
     assert(isequal(snapPoint,cases{ith_case,2}), 'case %.0f', ith_case);
     assert(isequal(wallNumber,cases{ith_case,3}), 'case %.0f', ith_case);
+end
+
+%% TEST case: SnapType 1, the closest wall in boxes that are not square (B033)
+figNum = 20007;
+titleString = sprintf('TEST case: SnapType 1, the closest wall in boxes that are not square (B033)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A wide and a tall box. By the angle from the middle, the first point went
+% to the right wall, 3 away, though the bottom wall is only 0.5 away
+cases = {
+    [0 0 10 2], [7 0.5], [7 0],   1;
+    [0 0 10 2], [7 1.6], [7 2],   3;
+    [0 0 10 2], [9.8 1], [10 1],  2;
+    [0 0 10 2], [0.3 1], [0 1],   4;
+    [0 0 2 10], [0.5 7], [0 7],   4;
+    [0 0 2 10], [1.6 3], [2 3],   2;
+    [0 0 2 10], [1 9.8], [1 10],  3};
+for ith_case = 1:size(cases,1)
+    [snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo(cases{ith_case,1}, cases{ith_case,2}, SnapType=1);
+    assert(isequal(snapPoint,cases{ith_case,3}), 'case %.0f', ith_case);
+    assert(isequal(wallNumber,cases{ith_case,4}), 'case %.0f', ith_case);
+end
+
+% Equally far from two walls of a square, or from all four
+cases = {
+    [0.75 0.75], 3;  % right and top
+    [0.25 0.75], 4;  % top and left
+    [0.25 0.25], 1;  % left and bottom
+    [0.75 0.25], 2;  % bottom and right
+    [0.5 0.5],   2}; % all four
+for ith_case = 1:size(cases,1)
+    [~, wallNumber] = fcn_MapGen_AABBprojectVectorTo([0 0 1 1], cases{ith_case,1}, SnapType=1);
+    assert(isequal(wallNumber,cases{ith_case,2}), 'case %.0f', ith_case);
+end
+
+%% TEST case: SnapType 0, a point exactly in the middle goes to the right wall
+figNum = 20008;
+titleString = sprintf('TEST case: SnapType 0, a point exactly in the middle goes to the right wall');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+[snapPoint, wallNumber] = fcn_MapGen_AABBprojectVectorTo([0 0 4 2], [2 1]);
+assert(isequal(snapPoint,[4 1]));
+assert(isequal(wallNumber,2));
+
+%% TEST case: a snap type that does not exist is an error
+figNum = 20009;
+titleString = sprintf('TEST case: a snap type that does not exist is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+for badSnapType = {2, NaN, 'a', [0 1]}
+    errorID = '';
+    try
+        fcn_MapGen_AABBprojectVectorTo([0 0 1 1], [0.3 0.2], SnapType=badSnapType{1});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:AABBprojectVectorTo:badSnapType'), 'error ID "%s"', errorID);
 end
 
 %% TEST case: the older form, with the options by position, gives the same

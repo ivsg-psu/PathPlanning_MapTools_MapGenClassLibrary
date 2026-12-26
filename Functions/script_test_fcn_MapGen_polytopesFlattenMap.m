@@ -16,6 +16,9 @@
 % - The demos show the new form of the call, with FigNum=
 % - Added TEST cases: the older form, both forms at once
 % - Checks each case's own figure, not the current one
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20009 and 20010: costs and arrays (B040)
 
 % TO-DO:
 %
@@ -294,6 +297,48 @@ end
 figHandles = get(groot, 'Children');
 assert(~any(figHandles==figNum));
 
+
+%% TEST case: costs of overlaps are added, all others are kept, also in a column array
+figNum = 20009;
+titleString = sprintf('TEST case: costs of overlaps are added, all others are kept, also in a column array');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytopes = struct('vertices',{[0 0; 2 0; 2 2; 0 2; 0 0], [1 0; 3 0; 3 2; 1 2; 1 0], [5 0; 6 0; 6 1; 5 1; 5 0], [7 0; 8 0; 8 1; 7 1; 7 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+costs = [1 10 100 1000];
+for ith_poly = 1:4
+    polytopes(ith_poly).cost = costs(ith_poly);
+end
+
+for thisMap = {polytopes, polytopes'}
+    result = fcn_MapGen_polytopesFlattenMap(thisMap{1});
+    % The area for each cost, by hand: 1 and 10 alone, and where they overlap
+    for areaAndCost = [2 2 2 1 1; 1 10 11 100 1000]
+        hasCost = [result.cost]==areaAndCost(2);
+        assert(abs(sum([result(hasCost).area])-areaAndCost(1))<1e-12);
+    end
+    assert(all(ismember([result.cost],[1 10 11 100 1000])));
+end
+
+%% TEST case: an empty map, and an overlapping polytope without a cost
+figNum = 20010;
+titleString = sprintf('TEST case: an empty map, and an overlapping polytope without a cost');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytopes = struct('vertices',{[0 0; 2 0; 2 2; 0 2; 0 0], [1 0; 3 0; 3 2; 1 2; 1 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+assert(isempty(fcn_MapGen_polytopesFlattenMap(polytopes([]))));
+
+emptyCost = polytopes;  emptyCost(2).cost = [];
+for badMap = {emptyCost, rmfield(polytopes,'cost')}
+    errorID = '';
+    try
+        fcn_MapGen_polytopesFlattenMap(badMap{1});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopesFlattenMap:noCost'), 'error ID "%s"', errorID);
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

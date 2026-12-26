@@ -18,6 +18,10 @@
 % - Added TEST cases: the older form gives the same, both forms at once are
 %   % an error, and which inputs are refused
 % - Each plotting case checks its own figure, not gcf
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20007 and 20008: one multiplier alone is refused, in
+%   % every form (B036), and matrices of whole-number types
 
 % TO-DO:
 %
@@ -286,8 +290,6 @@ assert(isequal(byName, fcn_MapGen_gridDilateByN(occupancyMatrix, 7, ...
     LeftDilationMultiplier=leftDilationMultiplier, RightDilationMultiplier=rightDilationMultiplier)));
 assert(isequal(byName, fcn_MapGen_gridDilateByN(occupancyMatrix, 7, leftDilationMultiplier, rightDilationMultiplier)));
 
-% Only a left multiplier, by position: it is not used
-assert(isequal(byName, fcn_MapGen_gridDilateByN(occupancyMatrix, 2, 5*leftDilationMultiplier)));
 
 %% TEST case: an option given both ways is an error
 figNum = 20005;
@@ -318,8 +320,39 @@ badCalls = {
     @() fcn_MapGen_gridDilateByN(eye(3),1,eye(4),eye(3)),                                                    'badLeftDilationMultiplier';
     @() fcn_MapGen_gridDilateByN(eye(3),1,eye(3),eye(4)),                                                    'badRightDilationMultiplier';
     @() fcn_MapGen_gridDilateByN(eye(3),1,LeftDilationMultiplier=-eye(3),RightDilationMultiplier=eye(3)),    'badLeftDilationMultiplier';
-    @() fcn_MapGen_gridDilateByN(eye(3),1,LeftDilationMultiplier=eye(3),RightDilationMultiplier=-eye(3)),    'badRightDilationMultiplier'};
+    @() fcn_MapGen_gridDilateByN(eye(3),1,LeftDilationMultiplier=eye(3),RightDilationMultiplier=-eye(3)),    'badRightDilationMultiplier';
+    @() fcn_MapGen_gridDilateByN(eye(3),1,nan(3),eye(3)),                                                    'badLeftDilationMultiplier'};
 fcn_INTERNAL_checkErrors(badCalls(:,1), badCalls(:,2));
+
+%% TEST case: one multiplier without the other is refused, in every form (B036)
+figNum = 20007;
+titleString = sprintf('TEST case: one multiplier without the other is refused, in every form (B036)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+badCalls = {
+    @() fcn_MapGen_gridDilateByN(eye(3),1,eye(3)),                                'badRightDilationMultiplier';
+    @() fcn_MapGen_gridDilateByN(eye(3),1,eye(3),[]),                             'badRightDilationMultiplier';
+    @() fcn_MapGen_gridDilateByN(eye(3),1,eye(3),[],-1),                          'badRightDilationMultiplier';
+    @() fcn_MapGen_gridDilateByN(eye(3),1,LeftDilationMultiplier=eye(3),FigNum=-1), 'badRightDilationMultiplier';
+    @() fcn_MapGen_gridDilateByN(eye(3),1,[],eye(3),-1),                          'badLeftDilationMultiplier'};
+fcn_INTERNAL_checkErrors(badCalls(:,1), badCalls(:,2));
+
+% One by position and the other by name are both given
+[expected, leftMultiplier, rightMultiplier] = fcn_MapGen_gridDilateByN(eye(3),1);
+assert(isequal(expected, fcn_MapGen_gridDilateByN(eye(3),1,leftMultiplier,RightDilationMultiplier=rightMultiplier)));
+
+%% TEST case: matrices of whole-number types give the same as other numbers
+figNum = 20008;
+titleString = sprintf('TEST case: matrices of whole-number types give the same as other numbers');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+occupancyMatrix = [0 0 1 0; 1 0 0 0; 0 0 0 1];
+expected = fcn_MapGen_gridDilateByN(occupancyMatrix,1);
+for thisType = {'uint8','int32','single','logical'}
+    if strcmp(thisType{1},'logical'), thisMatrix = occupancyMatrix>0; else, thisMatrix = cast(occupancyMatrix,thisType{1}); end
+    assert(isequal(expected, fcn_MapGen_gridDilateByN(thisMatrix,1)));
+    assert(isequal(expected, fcn_MapGen_gridDilateByN(thisMatrix,1,[],[],-1)));
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

@@ -38,7 +38,7 @@ function expandedPolytopes  = fcn_MapGen_polytopesExpandEvenly( polytopes, expan
 % OUTPUTS:
 %
 %     expandedPolytopes: an array of expanded polytopes, in same structure
-%     style as input
+%     style as input. Each polytope keeps its cost and its parent_poly_id
 %
 % DEPENDENCIES:
 %
@@ -106,6 +106,12 @@ function expandedPolytopes  = fcn_MapGen_polytopesExpandEvenly( polytopes, expan
 % - Checks its inputs without DebugTools: with MATLAB's own functions, and
 %   % fcn_MapGen_checkPolytopes
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The obstacles keep their cost (B040, fixed in
+%   % fcn_MapGen_polytopesFillFieldsFromVertices)
+% - Expands every polytope of a column array; before, only the first
+% - Accepts polytopes that lack some of the fields, such as stored map 8
 
 % TO-DO:
 % 
@@ -213,16 +219,17 @@ end
 
 expandedPolytopes = polytopes; % both structures will be the same size
 
-for ith_poly = 1:size(polytopes,2) % check each obstacle
+for ith_poly = 1:numel(polytopes) % check each obstacle
 
     % Move every edge outward by the expansion distance
     expandedPolytopes(ith_poly).vertices = ...
         fcn_INTERNAL_moveEdgesOutward(polytopes(ith_poly).vertices, expansionDistance);
 
-    % fill in other fields from the vertices field
-    expandedPolytopes(ith_poly) = fcn_MapGen_polytopesFillFieldsFromVertices(expandedPolytopes(ith_poly),[], -1);
-
 end
+
+% fill in other fields from the vertices field, all polytopes at once: some
+% may get fields that they did not have
+expandedPolytopes = fcn_MapGen_polytopesFillFieldsFromVertices(expandedPolytopes,[], -1);
 
 %§
 %% Plot the results (for debugging)?

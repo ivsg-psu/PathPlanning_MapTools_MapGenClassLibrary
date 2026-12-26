@@ -1,31 +1,33 @@
-# Handoff — 2026-12-25 23:08 ET
-Was doing: nothing open. The Someday items (W010, W013, W015, W021, the old grid map names, B022 to B030) are merged and released as MapGenClass_v2026_12_25b (W022, 2bf89c5).
-Branch: claude/2026-12-25-close-w022, from origin/main: records only, not merged. Start the next branch from it (skill git-workflow, "Stacking"), or merge it with the next work.
+# Handoff — 2026-12-26 00:25 ET
+Was doing: card #1 (W023), a release without known bugs, after MapGenClass_v2026_12_25b went out with some (D032, L005). B031 to B054 and B056 are fixed, and both small items of Q041 are done.
+Branch: claude/2026-12-25-fix-known-bugs, started from claude/2026-12-25-close-w022 (records only, not merged): merging the newer one brings both.
 Files touched (uncommitted): none after this commit
 Running now: nothing
-Next step: Sean chooses the next work: the four small faults B031 to B034, or another item under Someday in the work queue. The next merge request is MRG3.
+**Next step: wait for VertexSkeleton** (card #2, W024; Q040 A). Its receipt comes into `C:\Users\snb10\Desktop\Claude\Requests\MapGenClassLibrary\`. When its release is out:
+1. Test the endless loop (B055) with that release, not with Sean's copy: `claudeRun_K4search`, `claudeRun_K4stress('new',1)` to `('new',6)`, with a time limit. Then take the warning about it out of the header of `fcn_MapGen_polytopeShrinkEvenly`, and see whether MapGen's own workarounds (R2, R3 of the request) can stay as they are.
+2. Read `CLAUDE.md`, "Before asking for a release": "Bugs (open)" must be empty.
+3. The final checks, once: the full suite (five parts), all 13 demos (three parts), both grid demos, the README examples, the deprecated functions' tests, and the install in a fresh copy.
+4. Give the release its name in `README.md` ("In progress") and in `script_demo_MapGen.m`, then ask for the merge (MRG3) and the release.
 Open questions: none
-Waiting on the user: nothing
-Tests so far: the full suite on 2026-12-25 at 16:12, 1100 of 1100, with only PathClass and VertexSkeleton on the path; all 13 demos; both grid demos. After it, only README, records, and comments and one menu text of `script_demo_MapGen.m` changed.
-**Install:** tested in two fresh copies, without Geometry (D030) and with the released `VSkel_2026_12_16b`: the main demo ran to the end, and the shrinking tests passed there, 95 of 95 (`claudeRun_W022release(1)` and `(2)`, after `claudeRun_W008menu('examples')`).
+Waiting on the user: the VertexSkeleton session
+Tests so far: each changed function's test script and those of its callers, hidden, all passed. **The full suite has not run since the changes of this batch,** on purpose (Sean, 2026-12-25 23:17).
 
 ## How to check (scratch folder, `C:\Users\snb10\Desktop\Claude\Project_MapGenClassLibrary\scratch`)
 - **Libraries:** `claudeSetPath.m` names the ones that hidden runs use: PathClass, and Sean's VertexSkeleton folder. DebugTools and Geometry are left out on purpose, so that a test fails if a function needs them again.
-- `claudeRun_W014suite(k,5)`, k = 1 to 5 in parallel: the full suite, about 80 s.
-- `claudeRun_W008tests('<name after script_test_fcn_MapGen_>', ...)`: test scripts, by name.
+- `claudeRun_W014suite(k,5)`, k = 1 to 5 in parallel: the full suite, about 80 s. `claudeRun_W008tests('<name after script_test_fcn_MapGen_>', ...)`: test scripts, by name.
 - `claudeRun_W008demo('<topic>', ...)`: plays and checks demos, and replaces a picture in Images only if its pixels changed. `claudeRun_W009check('<script_demo_...>')`: one demo of `GridMapGen/`.
-- `claudeRun_W008menu('examples')`, `('menuShort')`, `('menu')`: the main demo in a fresh copy with its own install (downloads the libraries): 25 s, 75 s and 6 minutes.
-- **Old against new:** `W010_baseline` holds the functions as they were before the conversions, and `W013_reference.mat` the results of the old shrinking. `claudeRun_W013maps`, `claudeRun_W013build`, `claudeRun_G1compare` to `claudeRun_G6compare` and `claudeRun_F1`, `claudeRun_F2check` compare.
-- **Do not rerun** `claudeRun_G1apply`, `claudeRun_G2convert`, `claudeRun_G2tests`, `claudeRun_G3convert`, `claudeRun_F2fix`, `claudeRun_F2tests`: they write files in the repo from old copies.
+- `claudeRun_W023readme`: every code example of the README. `claudeRun_W025more('deprecated now')`: the tests in `Functions/DEPRECATED`. `claudeRun_B051gui`: the script for drawing maps, with prepared answers.
+- `claudeRun_W008menu('examples')`, `('menuShort')`: the main demo in a fresh copy with its own install (downloads the libraries). Then `claudeRun_W022release(1)` and `(2)`: the shrinking tests with the installed VertexSkeleton.
+- **Do not rerun** scripts that write into the repo: `claudeRun_G1apply`, `G2convert`, `G2tests`, `G3convert`, `F2fix`, `F2tests`, `K2build` to `K2build5`, `K4edit`, `K5build('install')`, `K5cases`, `K5b050('apply')`, `K6tests('install')`, `K7edit`, `K7tests`, `W025twins('edit')`, `B056edit`.
 
 ## What to know about the code
 - **Both forms:** options by name, FigNum last; the old calls by position still work, and giving both is an error. `fcn_MapGen_plotPolytopes` and `fcn_MapGen_generatePolysFromName` keep `varargin`, since a text format such as 'p' could be read as an option's name.
-- **Shrinking:** 'nonconvex' can give none, one or several polytopes for one obstacle. For these, `parent_poly_id` is the index of the obstacle in the input map. 'convex' still stops for stored map 8.
-- **B016:** a shape with an inward corner keeps the corner order it was given, also clockwise; one without is turned around.
-- Never rename the folder `GridMapGen/`: three repos install it by name (`CLAUDE.md`, Gotchas).
-- **Dependencies:** a repo lists every library its own code calls, never counting on one that comes through another library (D031, L004).
-- **Release notes** since the last release: start a new "In progress" part in `README.md`, above MapGenClass_v2026_12_25b.
+- **Costs** are kept by `fcn_MapGen_polytopesFillFieldsFromVertices`; only a missing one is drawn at random, and `CostSeed` asks for new ones. A function that promises the same map from a seed must take the costs off before it sets the seed (B050).
+- **Shrinking:** 'nonconvex' can give none, one or several polytopes for one obstacle; `parent_poly_id` is then the index of the obstacle in the input map.
+- **Large coordinates:** `voronoin` loses accuracy for them, so the generators cut each cell from the seed points (B049).
+- **Dependencies:** a repo lists every library its own code calls (D031, L004). Never rename the folder `GridMapGen/`: three repos install it by name (`CLAUDE.md`, Gotchas).
+- **Release notes** since the last release: `README.md`, "In progress".
 Gotchas: hidden runs can move gcf (B003); test sections run on their own, so each must make its own variables.
-Requests: none open, in either direction.
+Requests: one open, REQ_MapGenClassLibrary_W024 to VertexSkeleton
 Commit message file (pending): none after this commit
 Context not carried over: none

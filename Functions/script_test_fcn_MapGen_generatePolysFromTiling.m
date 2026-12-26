@@ -24,6 +24,10 @@
 % - Added TEST cases: the older form gives the same, both forms at once are
 %   % an error, and which inputs are refused
 % - Each plotting case checks its own figure, not gcf
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20005 and 20006: few seed points (B032), and the plot
+%   % of a stretched map with some polytopes left out
 
 % TO-DO:
 % 
@@ -223,6 +227,62 @@ for ith_case = 1:numel(badSeedPoints)
 end
 for ith_case = 1:numel(badStretches)
     fcn_INTERNAL_checkErrors({@() fcn_MapGen_generatePolysFromTiling(seed_points,V,C,[0 0 1 1],badStretches{ith_case})}, {'badStretch'});
+end
+
+%% TEST case: 1, 2 or 3 seed points, also in one line (B032)
+figNum = 20005;
+titleString = sprintf('TEST case: 1, 2 or 3 seed points, also in one line (B032)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% voronoin cannot find these cells, so V and C are empty
+fewSeedPoints = {[0.3 0.4]; [0.3 0.4; 0.7 0.6]; [0.2 0.3; 0.8 0.4; 0.5 0.9]; ...
+    [0.2 0.2; 0.5 0.5; 0.8 0.8]; [0.2 0.5; 0.5 0.5; 0.8 0.5]};
+for ith_set = 1:numel(fewSeedPoints)
+    seed_points = fewSeedPoints{ith_set};
+    polytopes = fcn_MapGen_generatePolysFromTiling(seed_points, [], {}, [0 0 1 1], [2 3]);
+    assert(isequal(numel(polytopes),size(seed_points,1)));
+    assert(abs(sum([polytopes.area])-6)<1e-6, 'set %.0f', ith_set);
+end
+
+% A repeated seed point counts once
+polytopes = fcn_MapGen_generatePolysFromTiling([0.2 0.3; 0.7 0.6; 0.2 0.3], [], {}, [0 0 1 1], [1 1]);
+assert(isequal(numel(polytopes),2) && abs(sum([polytopes.area])-1)<1e-6);
+
+% In UTM meters voronoin's corners are inexact, so they are not used: the map
+% is the same as near the origin, also when only the inside polytopes are kept
+[seed_points, V, C] = fcn_INTERNAL_loadExampleData;
+farAway = [4.5e5 4.5e6];
+[farV, farC] = voronoin(seed_points*100+farAway);
+for flag_removeEdgePolytopes = [0 1]
+    nearOrigin = fcn_MapGen_generatePolysFromTiling(seed_points*100, V*100, C, [0 0 100 100], [1 1], FlagRemoveEdgePolytopes=flag_removeEdgePolytopes);
+    inUTM = fcn_MapGen_generatePolysFromTiling(seed_points*100+farAway, farV, farC, [0 0 100 100]+[farAway farAway], [1 1], FlagRemoveEdgePolytopes=flag_removeEdgePolytopes);
+    assert(isequal(numel(nearOrigin),numel(inUTM)));
+    assert(max(abs([nearOrigin.area]-[inUTM.area]))<1e-5);
+end
+
+% Where voronoin does work, leaving V and C empty gives the same polytopes
+[seed_points, V, C] = fcn_INTERNAL_loadExampleData;
+withCells    = fcn_MapGen_generatePolysFromTiling(seed_points, V, C, [0 0 1 1], [1 1]);
+withoutCells = fcn_MapGen_generatePolysFromTiling(seed_points, [], {}, [0 0 1 1], [1 1]);
+assert(max(abs([withCells.area]-[withoutCells.area]))<1e-9);
+
+%% TEST case: the plot of a stretched map numbers each polytope at its own seed point
+figNum = 20006;
+titleString = sprintf('TEST case: the plot of a stretched map numbers each polytope at its own seed point');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+[seed_points, V, C] = fcn_INTERNAL_loadExampleData;
+polytopes = fcn_MapGen_generatePolysFromTiling(seed_points+[1000 0], V+[1000 0], C, [1000 0 1001 1], [2 1], ...
+    FlagRemoveEdgePolytopes=1, FigNum=figNum);
+axesHandle = findobj(figHandle,'Type','axes');
+limits = axis(axesHandle); % little more than the stretched box, from 2000 to 2002
+assert(limits(1)>=1999 && limits(2)<=2003 && limits(3)>=-1 && limits(4)<=2);
+labels = findobj(axesHandle,'Type','text');
+assert(isequal(numel(labels),numel(polytopes)));
+for ith_label = 1:numel(labels)
+    thisPolytope = polytopes(str2double(labels(ith_label).String));
+    assert(inpolygon(labels(ith_label).Position(1),labels(ith_label).Position(2),thisPolytope.vertices(:,1),thisPolytope.vertices(:,2)));
 end
 
 %% Fast Mode Tests

@@ -18,7 +18,7 @@ function interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytop
 % INPUTS:
 %
 %     polytopes - the initial polytope field
-%     resolution - the desired linear spacing between vertices along each polytope side
+%     resolution - the desired linear spacing between vertices along each polytope side, larger than 0
 %
 %     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
@@ -32,8 +32,8 @@ function interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytop
 %     interpolatedPolytopes - a polytope field equivalent to the input but with vertices added
 %     along the polytopes sides every RESOLUTION units such that each polytope now has more vertices.
 %     The original corners are all kept, so the last gap on a side may be
-%     shorter. All fields agree with the new vertices; cost and
-%     parent_poly_id are those of the input
+%     shorter. All fields agree with the new vertices. Each polytope keeps
+%     its cost and its parent_poly_id
 %
 % DEPENDENCIES:
 %
@@ -84,6 +84,12 @@ function interpolatedPolytopes = fcn_MapGen_polytopesIncreaseVertexCount(polytop
 % - Checks its inputs without DebugTools: with MATLAB's own functions, and
 %   % fcn_MapGen_checkPolytopes
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - A polytope with an empty cost gets a random one, as from the other
+%   % functions. Before, it stayed empty
+% - A resolution of zero or less is refused. Zero stopped with an error about
+%   % memory, and a negative one was ignored
 
 % TO-DO:
 % 
@@ -161,10 +167,10 @@ if (0==flag_max_speed)
         % Check the polytopes input
         fcn_MapGen_checkPolytopes(polytopes, 'polytopesIncreaseVertexCount');
 
-        % Check the resolution input: one number
-        if ~isnumeric(resolution) || ~isscalar(resolution) || isnan(resolution)
+        % Check the resolution input: one number, larger than 0
+        if ~isnumeric(resolution) || ~isscalar(resolution) || isnan(resolution) || resolution<=0
             error('MapGen:polytopesIncreaseVertexCount:badResolution', ...
-                'resolution must be one number, and not NaN.');
+                'resolution must be one number, larger than 0.');
         end
 
     end
@@ -243,13 +249,15 @@ end
 % Calculate all the other fields from the new vertices. The polytopes are
 % passed as nonconvex, because rounding can turn a vertex along a side very
 % slightly inward. The cost and the parent do not depend on the vertices, so
-% they are kept. (The seed only keeps MATLAB's random numbers unchanged.)
+% they are kept. (The seed keeps MATLAB's random numbers unchanged; its costs
+% are used only for polytopes that have none.)
 interpolatedPolytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 1, -1, 'CostSeed', 0);
 if isfield(polytopes,'cost')
-    [interpolatedPolytopes.cost] = deal(polytopes.cost);
-end
-if isfield(polytopes,'parent_poly_id')
-    [interpolatedPolytopes.parent_poly_id] = deal(polytopes.parent_poly_id);
+    for ith_poly = 1:numel(polytopes)
+        if ~isempty(polytopes(ith_poly).cost)
+            interpolatedPolytopes(ith_poly).cost = polytopes(ith_poly).cost;
+        end
+    end
 end
 
 %% Plot the results (for debugging)?

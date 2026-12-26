@@ -15,8 +15,8 @@ function trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, bounding
 %
 %     boundingBox: a 1 x 4 matrix of [xlow ylow xhigh yhigh] (e.g. in AABB
 %     style), in which all the polytopes must exist within these
-%     boundaries. Polytopes outside, on, or crossing any boundary are
-%     deleted.
+%     boundaries. Polytopes outside or crossing any boundary are deleted. A
+%     polytope inside the box that touches a boundary is kept.
 %
 %     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
@@ -40,7 +40,6 @@ function trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, bounding
 % DEPENDENCIES:
 %
 %     fcn_MapGen_checkPolytopes
-%     fcn_MapGen_polytopeFillEmptyPoly
 %     fcn_MapGen_plotPolytopes
 %
 % EXAMPLES:
@@ -85,6 +84,12 @@ function trimmedPolytopes = fcn_MapGen_polytopesDeleteByAABB(polytopes, bounding
 % - Checks its inputs without DebugTools: with MATLAB's own functions, and
 %   % fcn_MapGen_checkPolytopes
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Accepts polytopes that lack some of the fields, such as stored map 8, and
+%   % an empty array of polytopes
+% - Header: a polytope that only touches the box from inside is kept, as the
+%   % code always did. It said that such a polytope is deleted
 
 % TO-DO:
 % 
@@ -195,27 +200,16 @@ yhigh = boundingBox(1,4);
 
 Npolys = length(polytopes);
 
-% Preallocate the polytopes
-trimmedPolytopes(Npolys) = fcn_MapGen_polytopeFillEmptyPoly((-1));
-
-keep = 0; % number of polytopes to keep
-allVertices = [];
+flagsKeep = false(1,Npolys); % which polytopes to keep
 for poly = 1:Npolys % check each polytope within polytopes
-    allVertices = [allVertices; polytopes(poly).vertices; nan nan]; %#ok<AGROW>
     xv = polytopes(poly).xv;
     yv = polytopes(poly).yv;
     if sum((xv<xlow)+(xv>xhigh)+(yv<ylow)+(yv>yhigh))==0 % if the x or y vertices are inside of the bounds
-        keep = keep + 1;
-        trimmedPolytopes(keep) = polytopes(poly);
+        flagsKeep(poly) = true;
     end
 end
 
-if 1==0
-    figure(3838);
-    plot(allVertices(:,1),allVertices(:,2),'.-','MarkerSize',20,'LineWidth',3);
-end
-
-trimmedPolytopes = trimmedPolytopes(1:keep); % Save only the ones that were filled
+trimmedPolytopes = reshape(polytopes(flagsKeep),1,[]); % Save only the ones inside
 
 %% Plot results?
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

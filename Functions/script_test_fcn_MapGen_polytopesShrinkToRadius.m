@@ -22,6 +22,9 @@
 %   % that are not allowed
 % - Checks each case's own figure, not the current one
 % - Added TEST cases 20004 and 20005: values that ran forever (B027)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20006 and 20007: costs are kept (B040), and arrays
 
 % TO-DO:
 % 
@@ -426,6 +429,48 @@ polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
 rng(3);
 [~, muFinal] = fcn_MapGen_polytopesShrinkToRadius(polytopes, 0.05*mapScale, 0.01*mapScale, 0.001*mapScale, FigNum=-1);
 assert(abs(muFinal/mapScale-0.05)<1e-5);
+
+%% TEST case: the obstacles keep their cost (B040)
+figNum = 20006;
+titleString = sprintf('TEST case: the obstacles keep their cost (B040)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+
+% With a spread, the obstacles are shrunk in another order than they are listed
+for seed = 1:10
+    rng(seed); [result, mu] = fcn_MapGen_polytopesShrinkToRadius(polytopes, 0.8, 0.2, 0.01);
+    assert(isequal([result.cost],[0.25 0.75]));
+    assert(isequal([result.parent_poly_id],[7 9]));
+    assert(abs(mu-0.8)<1e-6);
+end
+
+%% TEST case: column arrays, polytopes without some of the fields, and stored map 8
+figNum = 20007;
+titleString = sprintf('TEST case: column arrays, polytopes without some of the fields, and stored map 8');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+leanPolytopes = rmfield(polytopes,{'radii','mean_radius','min_radius','parent_poly_id'});
+
+rng(1); expected = fcn_MapGen_polytopesShrinkToRadius(polytopes, 0.8, 0.2, 0.01);
+rng(1); result = fcn_MapGen_polytopesShrinkToRadius(polytopes', 0.8, 0.2, 0.01);
+assert(isequal(result,expected'));
+rng(1); result = fcn_MapGen_polytopesShrinkToRadius(leanPolytopes, 0.8, 0.2, 0.01);
+assert(isequal([result.area],[expected.area]) && isequal([result.cost],[0.25 0.75]));
+
+storedMap = fcn_MapGen_loadTestMap(8);
+halfRadius = mean([storedMap.max_radius])/2;
+[result, mu] = fcn_MapGen_polytopesShrinkToRadius(storedMap, halfRadius, 0, 0.01);
+assert(numel(result)==numel(storedMap) && abs(mu-halfRadius)<1e-6);
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

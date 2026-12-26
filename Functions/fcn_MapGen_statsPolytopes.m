@@ -120,6 +120,16 @@ function polyMapStats = fcn_MapGen_statsPolytopes(polytopes, figNum, options)
 %   % without the fields radii, min_radius or mean_radius (B029)
 % - Debug mode runs to its end: it used fig_for_debug, which was never set
 %   % (B030)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The angles are inside angles also for polytopes whose vertices run
+%   % clockwise, as some in the stored maps do (B034)
+% - Stops with a clear error if there are no polytopes
+% - The debug plot fits maps that are far from the origin
+%
+% 2026_12_26 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - No longer needs the Mapping Toolbox: extractfield is replaced by
+%   % fcn_INTERNAL_listField
 
 % TO-DO:
 % 
@@ -240,6 +250,10 @@ if flag_do_debug
 end
 
 Npolys = length(polytopes);
+if 0==Npolys
+    error('MapGen:statsPolytopes:noPolytopes', ...
+        'There are no polytopes, so there are no statistics.');
+end
 
 % Set up matrices, all_angles and all_lengths, that store in each row, the
 % angles and lengths for each polytope, where each polytope is a column
@@ -277,13 +291,13 @@ if ~all(isfield(polytopes,radiusFields))
 end
 
 % Fill in values that are easily extracted
-all_radii = extractfield(polytopes,'radii');
-all_x_vertices  = extractfield(polytopes,'xv');
-all_y_vertices  = extractfield(polytopes,'yv');
-all_max_radius  = extractfield(polytopes,'max_radius');
-all_min_radius  = extractfield(polytopes,'min_radius');
-all_mean_radius = extractfield(polytopes,'mean_radius');
-all_areas       = extractfield(polytopes,'area');
+all_radii = fcn_INTERNAL_listField(polytopes,'radii');
+all_x_vertices  = fcn_INTERNAL_listField(polytopes,'xv');
+all_y_vertices  = fcn_INTERNAL_listField(polytopes,'yv');
+all_max_radius  = fcn_INTERNAL_listField(polytopes,'max_radius');
+all_min_radius  = fcn_INTERNAL_listField(polytopes,'min_radius');
+all_mean_radius = fcn_INTERNAL_listField(polytopes,'mean_radius');
+all_areas       = fcn_INTERNAL_listField(polytopes,'area');
 all_sharpness_ratios = all_max_radius./all_min_radius;
 
 % Update the AABB to fit vertices (make it bigger/smaller as needed)
@@ -340,10 +354,16 @@ for ith_poly = 1:Npolys
     Nsides = length(vertices(:,1))-1;
     all_side_count(ith_poly,1) = Nsides;
 
-    % Calculate the angles, noting that the function gives outside angles,
-    % so we have to subtract them from 180 degrees to get the interior
-    % angles
+    % Calculate the angles. The function gives outside angles, so we have to
+    % subtract them from 180 degrees to get the interior angles. If the
+    % vertices run clockwise, which makes the area below negative, the
+    % outside angles have the opposite sign.
     [angles] = fcn_MapGen_polytopeFindVertexAngles(vertices, -1);
+    fromFirst = vertices - vertices(1,:);
+    signedArea = sum(fromFirst(1:end-1,1).*fromFirst(2:end,2) - fromFirst(2:end,1).*fromFirst(1:end-1,2))/2;
+    if signedArea<0
+        angles = -angles;
+    end
     all_angles(1:Nsides,ith_poly)  = pi - angles;
 
     % Save lengths for use in perimeter calculations later
@@ -523,7 +543,7 @@ if flag_do_debug
     clf(debugFigure);
     debugAxes = axes('Parent',debugFigure);
     hold(debugAxes,'on');
-    scale = max(AABB,[],'all') - min(AABB,[],'all');
+    scale = max(AABB(3)-AABB(1), AABB(4)-AABB(2));
     new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
     axis(debugAxes,new_axis);
 
@@ -878,3 +898,11 @@ for ith_y = 1:length(delta_y_range)
     ratio_overlaps(ith_y) = number_overlap/original_num_hit;
 end
 end % Ends fcn_INTERNAL_findRatioOverlaps
+
+%% fcn_INTERNAL_listField
+function allValues = fcn_INTERNAL_listField(polytopes, fieldName)
+% Lists the numbers that all polytopes have in one field, in one row, the
+% first polytope's numbers first
+valuesOfEach = cellfun(@(values) reshape(values,1,[]), {polytopes.(fieldName)}, 'UniformOutput', false);
+allValues = [valuesOfEach{:}];
+end % Ends fcn_INTERNAL_listField

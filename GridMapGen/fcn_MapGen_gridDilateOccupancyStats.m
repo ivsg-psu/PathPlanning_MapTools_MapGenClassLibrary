@@ -58,6 +58,10 @@ function percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, 
 %   % position, still works
 % - Checks its inputs with MATLAB's own functions, not with DebugTools
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The plot shows the pixels that are counted, those of 1 or larger. It
+%   % showed every pixel larger than 0 as occupied
 
 % TO DO
 % -- none
@@ -197,11 +201,10 @@ if flag_do_plots
         axesHandle = axes('Parent',figHandle);
     end
 
-    % Display dialated on top of original by making testOccupancy
-    % pixels have value of 3, dilated have values of 2, 1 otherwise
-    % Then use a colormap to map 3 values to white, 2 to grey, 1 to
-    % white
-    image(axesHandle,(occupancyMatrix>0) + 1);
+    % Display the occupied pixels, those that are counted above, with a
+    % value of 2, and the others with 1. The colormap turns 2 into black, and
+    % 1 into white
+    image(axesHandle,(occupancyMatrix>=1) + 1);
     colormap(figHandle,[1 1 1; 0 0 0])
 end % Ends the flag_do_plot if statement
 

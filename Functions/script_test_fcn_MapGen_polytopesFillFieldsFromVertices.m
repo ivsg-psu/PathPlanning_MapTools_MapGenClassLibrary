@@ -31,6 +31,9 @@
 % - Added TEST cases 20006 to 20009: the older form, both forms at once, and
 %   % inputs that are refused
 % - Checks each case's own figure, not gcf
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20010 to 20013: which costs are kept (B040), and no polytopes
 
 % TO-DO:
 % 
@@ -394,6 +397,67 @@ catch ME
 end
 assert(contains(errorMessage,'counter-clockwise'));
 
+
+%% TEST case: a polytope that has a cost keeps it (B040)
+figNum = 20010;
+titleString = sprintf('TEST case: a polytope that has a cost keeps it (B040)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+
+for figureInput = {[], -1}
+    result = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, FigNum=figureInput{1});
+    assert(isequal([result.cost],[0.25 0.75]));
+    assert(isequal([result.parent_poly_id],[7 9]));
+end
+
+% Also a cost of zero, or a large one
+polytopes(1).cost = 0;  polytopes(2).cost = 12;
+result = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes);
+assert(isequal([result.cost],[0 12]));
+
+%% TEST case: only the polytopes without a cost get a random one, and always the same one
+figNum = 20011;
+titleString = sprintf('TEST case: only the polytopes without a cost get a random one, and always the same one');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytopes = struct('vertices',{[0 0; 1 0; 1 1; 0 0], [2 0; 3 0; 3 1; 2 0], [4 0; 5 0; 5 1; 4 0]},'cost',{[],0.5,[]});
+rng(3); expectedNumbers = rand(1,4);
+rng(3); result = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes);  nextNumber = rand;
+assert(isequal([result.cost],[expectedNumbers(1) 0.5 expectedNumbers(3)]));
+
+% Code that uses random numbers after the call gets the same ones as after a
+% call with polytopes that have no costs at all
+assert(isequal(nextNumber,expectedNumbers(4)));
+
+%% TEST case: CostSeed gives new costs to all, also to those that have one
+figNum = 20012;
+titleString = sprintf('TEST case: CostSeed gives new costs to all, also to those that have one');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+
+withCosts    = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, CostSeed=5);
+withoutCosts = fcn_MapGen_polytopesFillFieldsFromVertices(rmfield(polytopes,'cost'), CostSeed=5);
+assert(isequal([withCosts.cost],[withoutCosts.cost]));
+assert(~any([withCosts.cost]==[0.25 0.75]));
+
+%% TEST case: no polytopes at all come back with all the fields
+figNum = 20013;
+titleString = sprintf('TEST case: no polytopes at all come back with all the fields');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+result = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',{}));
+assert(isempty(result));
+assert(isequal(sort(fieldnames(result)),sort(fieldnames(fcn_MapGen_polytopeFillEmptyPoly(-1)))));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

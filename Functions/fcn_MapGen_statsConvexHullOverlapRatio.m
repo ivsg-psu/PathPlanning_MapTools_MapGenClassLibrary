@@ -17,7 +17,7 @@ function [convexHullOverlapRatio, areaOverlap, areaOccupied] = ...
 % INPUTS:
 %
 %     polytopes: the structure of 'polytopes' type that stores the
-%     polytopes to be expanded. 
+%     polytopes to analyze. Polytopes without an area are left out.
 %
 %     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
@@ -27,11 +27,13 @@ function [convexHullOverlapRatio, areaOverlap, areaOccupied] = ...
 %
 % OUTPUTS:
 %
-%     covex_hull_overlap_ratio: portion of overlapping convex hull area to total obstacle area
+%     convexHullOverlapRatio: areaOverlap/areaOccupied, or 0 if there are no polytopes
 %
-%     areaOverlap: area of overlap
+%     areaOverlap: the area where two convex hulls overlap, added up over all
+%     pairs. So a place where three hulls overlap counts three times, once for
+%     each pair, and the ratio can be larger than 1
 %
-%     areaOccupied: area occupied
+%     areaOccupied: the areas of the polytopes (not of their hulls), added up
 %
 % DEPENDENCIES:
 %
@@ -81,6 +83,11 @@ function [convexHullOverlapRatio, areaOverlap, areaOccupied] = ...
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Every plotting command names its figure or axes
 % - Plots three or more polytopes, and works for one polytope (B028)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Works for an empty map, for a matrix of polytopes (it used only as many as
+%   % the longer side), and with polytopes that shrank to nothing
+% - Prints its end line in debug mode; the header says what the areas are
 
 % TO-DO:
 % 
@@ -164,7 +171,6 @@ end
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
 if (0==flag_max_speed) && ~isempty(figNum)
-    figure(figNum);
     flag_do_plots = 1;
 end
 
@@ -181,12 +187,17 @@ end
 %See: http://patorjk.com/software/taag/#p=display&f=Big&t=Main
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
-Npolytopes = length(polytopes);
+% A polytope that shrank to nothing covers nothing, so it is left out
+polytopes = reshape(polytopes,1,[]);
+if ~isempty(polytopes)
+    polytopes = polytopes(arrayfun(@(p) p.area>0 && all(isfinite(p.vertices(:))), polytopes));
+end
+Npolytopes = numel(polytopes);
 
 % Initialize variables
 areaOverlap = 0;
 areaOccupied = 0;
-conv_hull_polyshapes(Npolytopes) = polyshape; 
+conv_hull_polyshapes = repmat(polyshape,1,Npolytopes);
 
 % Loop through the polytopes, adding up area occupied
 for ith_polytope = 1:Npolytopes
@@ -222,7 +233,11 @@ for ith_polytope = 1:Npolytopes-1
 end
 
 % Calculate overlap ratio
-convexHullOverlapRatio = areaOverlap/areaOccupied;
+if 0==Npolytopes
+    convexHullOverlapRatio = 0; % nothing overlaps
+else
+    convexHullOverlapRatio = areaOverlap/areaOccupied;
+end
 
 %% Plot the results (for debugging)?
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -276,8 +291,14 @@ if flag_do_plots
         end
     end
 
-    legend(axesHandle, 'Interpreter','none');
+    if Npolytopes>0
+        legend(axesHandle, 'Interpreter','none');
+    end
 
+end
+
+if flag_do_debug
+    fprintf(1,'ENDING function: %s, in file: %s\n\n',st(1).name,st(1).file);
 end
 
 end % Ends the function

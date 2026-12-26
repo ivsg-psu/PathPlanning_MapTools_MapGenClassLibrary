@@ -19,6 +19,10 @@
 % - Calls use the new form, with FigNum=
 % - Added TEST cases 20005 to 20008: the older form, both forms at once, and
 %   % refused inputs. Checks each case's own figure, not gcf
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20009 20010 20011 20012 20013
+
 
 % TO-DO:
 % 
@@ -372,6 +376,80 @@ setenv('MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS',oldCheck);
 setenv('MATLABFLAG_MAPGEN_FLAG_DO_DEBUG',oldDebug);
 assert(isempty(errorMessage), 'Debug mode stopped: %s', errorMessage);
 assert(isequal(debugVertices,expectedVertices));
+
+%% TEST case: the size and place of the outline do not matter
+figNum = 20009;
+titleString = sprintf('TEST case: the size and place of the outline do not matter');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+bowTie = [0 0; 1 1; 1 0; 0 1; 0 0];
+expectedVertices = [0 0; 0.5 0.5; 1 1; 1 0; 0.5 0.5; 0 1; 0 0];
+house = [0 0; 2 0; 2 1; 1 1.7; 0 1; 0 0]; % does not cross itself
+for thisCase = {1e-9 [0 0]; 1e-5 [0 0]; 1e6 [0 0]; 100 [5e5 4e6]}'
+    [withCrossings, flagCrosses] = fcn_MapGen_polytopeFindSelfIntersections(bowTie*thisCase{1}+thisCase{2});
+    assert(isequal(size(withCrossings),[7 2]) && flagCrosses==1, 'size %g', thisCase{1});
+    assert(max(abs((withCrossings-thisCase{2})/thisCase{1}-expectedVertices),[],'all')<1e-9);
+    outline = house*thisCase{1}+thisCase{2};
+    [withCrossings, flagCrosses] = fcn_MapGen_polytopeFindSelfIntersections(outline);
+    assert(isequal(withCrossings,outline) && flagCrosses==0, 'size %g', thisCase{1});
+end
+
+%% TEST case: an outline that is not closed keeps all its points
+figNum = 20010;
+titleString = sprintf('TEST case: an outline that is not closed keeps all its points');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+for thisCase = {[1 2]; [0 0; 1 1]; [0 0; 1 0; 1 1]}'
+    [withCrossings, flagCrosses] = fcn_MapGen_polytopeFindSelfIntersections(thisCase{1});
+    assert(isequal(withCrossings,thisCase{1}) && flagCrosses==0);
+end
+[withCrossings, flagCrosses] = fcn_MapGen_polytopeFindSelfIntersections([0 0; 1 1; 1 0; 0 1]);
+assert(max(abs(withCrossings-[0 0; 0.5 0.5; 1 1; 1 0; 0.5 0.5; 0 1]),[],'all')<1e-12 && flagCrosses==1);
+
+%% TEST case: a corner repeated right after itself is not a self-intersection
+figNum = 20011;
+titleString = sprintf('TEST case: a corner repeated right after itself is not a self-intersection');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+square = [0 0; 1 0; 1 1; 0 1; 0 0];
+[withCrossings, flagCrosses] = fcn_MapGen_polytopeFindSelfIntersections(square([1 2 2 3 3 3 4 5],:));
+assert(isequal(withCrossings,square) && flagCrosses==0);
+% With a real crossing too
+[withCrossings, flagCrosses] = fcn_MapGen_polytopeFindSelfIntersections([0 0; 1 1; 1 1; 1 0; 0 1; 0 0]);
+assert(isequal(size(withCrossings),[7 2]) && flagCrosses==1);
+
+%% TEST case: whole-number classes give the same result
+figNum = 20012;
+titleString = sprintf('TEST case: whole-number classes give the same result');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+expectedVertices = fcn_MapGen_polytopeFindSelfIntersections([0 0; 3 3; 3 0; 0 3; 0 0]);
+assert(isequal(expectedVertices(2,:),[1.5 1.5]));
+assert(isequal(fcn_MapGen_polytopeFindSelfIntersections(uint8([0 0; 3 3; 3 0; 0 3; 0 0])), expectedVertices));
+
+%% TEST case: every crossing of random outlines is found, checked pair by pair
+figNum = 20013;
+titleString = sprintf('TEST case: every crossing of random outlines is found, checked pair by pair');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+randomStream = RandStream('mt19937ar','Seed',6);
+for ith_outline = 1:50
+    Nwalls = 4 + mod(ith_outline,8);
+    vertices = rand(randomStream,Nwalls,2);
+    vertices = [vertices; vertices(1,:)]; %#ok<AGROW>
+    Ncrossings = 0;
+    for ith_wall = 1:Nwalls
+        for jth_wall = ith_wall+2:Nwalls
+            if ith_wall==1 && jth_wall==Nwalls, continue; end % neighbors
+            bothWalls = [vertices(ith_wall+1,:)-vertices(ith_wall,:); vertices(jth_wall,:)-vertices(jth_wall+1,:)]';
+            fractions = bothWalls\(vertices(jth_wall,:)-vertices(ith_wall,:))';
+            Ncrossings = Ncrossings + all(fractions>0 & fractions<1);
+        end
+    end
+    [withCrossings, flagCrosses] = fcn_MapGen_polytopeFindSelfIntersections(vertices);
+    assert(isequal(size(withCrossings,1),Nwalls+1+2*Ncrossings)); % each is on two walls
+    assert(isequal(flagCrosses,double(Ncrossings>0)));
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

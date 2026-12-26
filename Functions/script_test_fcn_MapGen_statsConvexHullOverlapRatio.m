@@ -24,6 +24,9 @@
 %   % are not allowed
 % - Added TEST cases 20004 and 20005: three polytopes with a plot (it was
 %   % BUG case 90001), and one polytope (B028)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases, up to figure 20007: see the titles
 
 % TO-DO:
 % 
@@ -257,6 +260,34 @@ for thisFigNum = {figNum, [], -1}
     assert(abs(areaOccupied-10)<1e-9);
 end
 assert(isscalar(findall(figHandle,'Type','polygon')));
+
+%% TEST case: a matrix of polytopes, vanished ones, and an empty map
+figNum = 20006;
+titleString = sprintf('TEST case: a matrix of polytopes, vanished ones, and an empty map');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Four squares, of which the first two overlap by a quarter
+makeSquare = @(x,y) fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[x y; x+1 y; x+1 y+1; x y+1; x y]), 0, -1);
+polytopes = [makeSquare(0,0) makeSquare(5,5); makeSquare(0.5,0.5) makeSquare(9,9)];
+for ith_size = 1:2
+    [ratio, areaOverlap, areaOccupied] = fcn_MapGen_statsConvexHullOverlapRatio(polytopes);
+    assert(abs(areaOverlap-0.25) < 1e-12 && abs(areaOccupied-4) < 1e-12 && abs(ratio-0.0625) < 1e-12);
+    % Again, with one that shrank to nothing
+    vanished = makeSquare(0,0);
+    vanished.vertices = nan(4,2); vanished.xv = nan(1,3); vanished.yv = nan(1,3); vanished.area = 0;
+    polytopes = [polytopes(:)' vanished];
+end
+[ratio, areaOverlap, areaOccupied] = fcn_MapGen_statsConvexHullOverlapRatio(polytopes([]), FigNum=figNum);
+assert(isequal([ratio areaOverlap areaOccupied],[0 0 0]));
+
+%% TEST case: where three hulls overlap, each pair counts
+figNum = 20007;
+titleString = sprintf('TEST case: where three hulls overlap, each pair counts');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+square = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',[0 0; 1 0; 1 1; 0 1; 0 0]), 0, -1);
+[ratio, areaOverlap] = fcn_MapGen_statsConvexHullOverlapRatio([square square square]);
+assert(abs(areaOverlap-3) < 1e-12 && abs(ratio-1) < 1e-12);
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

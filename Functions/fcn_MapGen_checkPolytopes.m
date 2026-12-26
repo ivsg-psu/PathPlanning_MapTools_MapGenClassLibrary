@@ -42,6 +42,8 @@ function fcn_MapGen_checkPolytopes(polytopes, callerName)
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - first write of function. It replaces the 'polytopes' check of
 %   % fcn_DebugTools_checkInputsToFunctions, with the same required fields
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - callerName can be a string, "...", too; the error itself failed then
 
 % TO-DO:
 %
@@ -58,6 +60,7 @@ end
 % EDIT HERE: the fields that every polytope must have
 requiredFields = {'vertices','xv','yv','distances','mean','area','max_radius'};
 
+callerName = char(callerName);
 if ~isstruct(polytopes)
     error(['MapGen:' callerName ':badPolytopes'], ...
         'polytopes must be a structure array, but it is of class %s.', class(polytopes));

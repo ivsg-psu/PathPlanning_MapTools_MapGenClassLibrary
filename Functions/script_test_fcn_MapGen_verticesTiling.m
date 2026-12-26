@@ -21,6 +21,10 @@
 %   % and inputs that are not allowed
 % - Checks each case's own figure, not the current one
 % - Added TEST case 20104: a single point (B025)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20105 20106 20107
+
 
 % TO-DO:
 % 
@@ -348,6 +352,41 @@ assert(~isempty(findobj(figHandle,'Type','axes')));
 % The same in fast mode, and with a depth of 0, which returns the point
 assert(isequal(tiledPoints, fcn_MapGen_verticesTiling(inputPoint, 1, AABB, -1)));
 assert(isequal(fcn_MapGen_verticesTiling(inputPoint, 0, AABB), inputPoint));
+
+%% TEST case: the middle tile is exactly the input points
+figNum = 20105;
+titleString = sprintf('TEST case: the middle tile is exactly the input points');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+randomStream = RandStream('mt19937ar','Seed',2);
+inputPoints = 5e5 + rand(randomStream,20,2);
+AABB = [5e5+0.1 5e5+0.2 5e5+1.3 5e5+1.7];
+assert(isequal(fcn_MapGen_verticesTiling([0.1 0.7; 0.3 0.9], 0, [0.1 0.2 1.3 1.7]), [0.1 0.7; 0.3 0.9]));
+assert(isequal(fcn_MapGen_verticesTiling(inputPoints, 0, AABB), inputPoints));
+tiledPoints = fcn_MapGen_verticesTiling(inputPoints, 1, AABB);
+assert(isequal(tiledPoints(81:100,:),inputPoints)); % tile 5 of 9
+
+%% TEST case: whole-number classes give the same tiles
+figNum = 20106;
+titleString = sprintf('TEST case: whole-number classes give the same tiles');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+expectedPoints = fcn_MapGen_verticesTiling([1 2], 1, [0 0 4 4]);
+assert(isequal(expectedPoints(1,:),[-3 -2]));
+assert(isequal(fcn_MapGen_verticesTiling(uint8([1 2]), uint8(1), uint8([0 0 4 4])), expectedPoints));
+
+%% TEST case: a box without limits is an error
+figNum = 20107;
+titleString = sprintf('TEST case: a box without limits is an error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+errorID = '';
+try
+    fcn_MapGen_verticesTiling([1 2], 1, [-Inf 0 1 1]);
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:verticesTiling:badAABB'));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

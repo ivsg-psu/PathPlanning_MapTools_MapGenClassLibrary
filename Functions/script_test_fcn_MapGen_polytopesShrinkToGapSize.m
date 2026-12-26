@@ -16,6 +16,8 @@
 %   % that are not allowed
 % - Checks each case's own figure, not the current one
 % - Added TEST cases 20007 to 20010, for the option SkeletonMethod
+% - Added TEST cases 20011 and 20012: maps that 'convex' could not shrink,
+%   % also in debug mode (B039), and the cost (B040)
 
 % TO-DO:
 %
@@ -381,6 +383,64 @@ for thisFigNum = {[], -1}
     end
     assert(strcmp(errorID,'MapGen:polytopesShrinkToGapSize:badSkeletonMethod'), 'error ID "%s"', errorID);
 end
+
+%% TEST case: missing fields, a first polytope of NaN corners, and no polytopes, also in debug mode
+figNum = 20011;
+titleString = sprintf('TEST case: missing fields, a first polytope of NaN corners, and no polytopes, also in debug mode');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% For automatic testing only: debug mode is turned on for half of the cases,
+% and turned back afterwards (B039)
+squares = fcn_INTERNAL_makeSquares([0 0; 1 0; 2 0], 1);
+nanFirst = squares;
+nanFirst(1).vertices = nan(5,2);
+map8 = fcn_MapGen_loadTestMap(8, 0, -1); % has no field radii, among others
+maps = {map8, nanFirst, squares', squares(1,[]), squares([])};
+expectedSize = {[1 numel(map8)], [1 3], [1 3], [1 0], [1 0]};
+oldFlags = {getenv('MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS'), getenv('MATLABFLAG_MAPGEN_FLAG_DO_DEBUG')};
+setenv('MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS','1');
+caughtError = [];
+try
+    for debugMode = {'0','1'}
+        setenv('MATLABFLAG_MAPGEN_FLAG_DO_DEBUG',debugMode{1});
+        for thisMethod = {'convex','nonconvex'}
+            for ith_map = 1:numel(maps)
+                [~, shrunkPolytopes] = evalc('fcn_MapGen_polytopesShrinkToGapSize(maps{ith_map}, 0.2, SkeletonMethod=thisMethod{1}, FigNum=figNum)');
+                assert(isequal(size(shrunkPolytopes),expectedSize{ith_map}), 'map %.0f, %s, debug %s', ith_map, thisMethod{1}, debugMode{1});
+                if ith_map==2
+                    assert(max(abs([shrunkPolytopes(2:3).area]-0.64))<1e-12);
+                elseif ith_map==3
+                    assert(max(abs([shrunkPolytopes.area]-0.64))<1e-12);
+                end
+            end
+        end
+    end
+catch caughtError
+end
+setenv('MATLABFLAG_MAPGEN_FLAG_CHECK_INPUTS',oldFlags{1});
+setenv('MATLABFLAG_MAPGEN_FLAG_DO_DEBUG',oldFlags{2});
+if ~isempty(caughtError), rethrow(caughtError); end
+
+%% TEST case: each polytope keeps its cost, and no random numbers are used
+figNum = 20012;
+titleString = sprintf('TEST case: each polytope keeps its cost, and no random numbers are used');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The bar of TEST case 20007 splits in two at a gap of 0.6 (B040)
+polytopes = struct('vertices',{...
+    [0 0; 2 0; 2 0.8; 3 0.8; 3 0; 5 0; 5 2; 3 2; 3 1.2; 2 1.2; 2 2; 0 2; 0 0], ...
+    [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 1, -1);
+[polytopes.cost] = deal(0.2, 0.4);
+squares = fcn_INTERNAL_makeSquares([0 0; 1 0], 1);
+[squares.cost] = deal(0.3, 0.6);
+rng(1); expectedNext = rand;
+rng(1);
+shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(polytopes, 0.6, SkeletonMethod='nonconvex');
+assert(isequal([shrunkPolytopes.cost],[0.2 0.2 0.4]));
+shrunkPolytopes = fcn_MapGen_polytopesShrinkToGapSize(squares, 0.2);
+assert(isequal([shrunkPolytopes.cost],[0.3 0.6]));
+assert(rand==expectedNext); % the random numbers go on where they were
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

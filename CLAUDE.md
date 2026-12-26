@@ -14,6 +14,13 @@
 - **Git mode: branch mode**   <!-- "branch mode" (default: Claude commits and pushes only claude/… branches; the repo owner merges into main) or "owner commits" (opt-out: Claude never commits). The two modes differ in .claude/settings.json. To switch modes, the repo owner runs the kit's update_repo_kit.ps1 -GitMode branch (or owner): it changes this line and the settings together, keeping the repo's own rules. Details: skill git-workflow. -->
 - File sizes: under 20 MB may be committed; over 20 MB goes to `LargeData/` (never committed) unless the repo owner approves an exception, recorded in `Documents/Claude/style_exceptions.md` (KIT-D030). (GitHub warns at 50 MB and refuses 100 MB.) `LargeData/` is backed up by the repo owner, by hand: <where>; Claude reminds them after major data changes and weekly.
 
+## Before asking for a release (D032, L005)
+**No release goes out with a known bug** (Sean, 2026-12-25: "Releases should not go out with known bugs, especially ones that are small and easy to fix."). Before Claude writes a release request, or a merge request that leads to one:
+Why it matters: every release repeats the full test suite, all demos, the README and a fresh install, which costs time and Sean's attention (Sean, 2026-12-25 23:17: "releases should try to be as complete as possible before starting such tests"). So the steps below come **before** those final checks, and the final checks run once.
+1. "Bugs (open)" in `Documents/Claude/work_queue.md` is empty. If not, Claude fixes what is there first, without waiting to be asked. It never suggests a release "with the rest later".
+2. Every fault that a subagent, a test or a comparison mentioned is on that list, also the ones called "older", "left as it was" or "outside this job": Claude reads the reports again for them.
+3. The release notes have no "Known problems" part. A bug that truly cannot be fixed now goes to Sean as a question of its own, before the merge, and only Sean decides that the release may go out with it.
+
 ## Purpose
 MATLAB library (IVSG) that builds polytope obstacle maps for testing path planners and path-following controllers. Most maps are procedural: seed points (Halton, Sobol, random, ...) → Voronoi cells → crop to an axis-aligned bounding box (AABB) → shrink or expand the polytopes; there are also tools to change obstacle costs, size and size distribution, to analyze an obstacle field, and to make grid occupancy maps (`GridMapGen/`).
 

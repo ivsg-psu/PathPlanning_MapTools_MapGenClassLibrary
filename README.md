@@ -50,7 +50,7 @@ The class library for functions to generate new maps, started from Seth Tau's or
                     <li><a href="#fcn_mapgen_aabbiswithin">fcn_MapGen_AABBisWithin - a method to test if points are within an AABB</li>
                     <li><a href="#fcn_mapgen_plotpolytopes">fcn_MapGen_plotPolytopes - a method to plot polytope arrays</li>
                     <li><a href="#fcn_mapgen_polytopecentroidandarea">fcn_MapGen_polytopeCentroidAndArea - calculates polytope centroid and area from vertices</li>
-                    <li><a href="#fcn_MapGen_polytopefillfieldsfromvertices">fcn_MapGen_polytopesFillFieldsFromVertices - calculates polytope properties from vertices</li>
+                    <li><a href="#fcn_mapgen_polytopesfillfieldsfromvertices">fcn_MapGen_polytopesFillFieldsFromVertices - calculates polytope properties from vertices</li>
                 </ul>
                 <li><a href="#polytope-field-generation-functions">Polytope Field Generation Functions</li>
                 <ul>
@@ -148,7 +148,9 @@ The following are the top level directories within the repository:
 
 * [ivsg-psu-PathPlanning_MapTools_VertexSkeleton](https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton) - Shrinks polytopes, for fcn_MapGen_polytopeShrinkEvenly and the functions that use it.
 
-The dependencies are listed in `dependencies.json` at the repo root. DebugTools is always installed first; script_demo_MapGen installs all of them, and their own dependencies, into the Utilities folder (see <a href="#installation">Installation</a>).
+* MATLAB's Statistics and Machine Learning Toolbox, for the seed points of most maps (such as `haltonset`) and for fcn_MapGen_polytopesShrinkToRadius (`normrnd`). It is part of MATLAB, so it is not installed by script_demo_MapGen.
+
+The other dependencies are listed in `dependencies.json` at the repo root. DebugTools is always installed first; script_demo_MapGen installs all of them, and their own dependencies, into the Utilities folder (see <a href="#installation">Installation</a>).
 
 <a href="#pathplanning_maptools_mapgenclasslibrary">Back to top</a>
 
@@ -159,13 +161,13 @@ The dependencies are listed in `dependencies.json` at the repo root. DebugTools 
 
 The following are basic functions that operate on single polytopes
 
-#### fcn_MapGen_isWithinAABB
+#### fcn_MapGen_AABBisWithin
 
-The function  **fcn_MapGen_isWithinAABB** checks if the points are within the given axis-aligned bounding box, AABB, returning a vector of 1' or 0's the same length as the nubmer of rows of points. Each point must be strictly within the AABB - e.g. this function returns "false" if a point is on the "wall" of the AABB.
+The function  **fcn_MapGen_AABBisWithin** checks if the points are within the given axis-aligned bounding box, AABB, returning a vector of 1' or 0's the same length as the nubmer of rows of points. Each point must be strictly within the AABB - e.g. this function returns "false" if a point is on the "wall" of the AABB.
 
 <pre align="center">
 <img src=".\Images\fcn_MapGen_isWithinAABB.png " alt="AABB example" width="420" height="315">
-<figcaption>fcn_MapGen_isWithinAABB - applied over the unit square with random points.</figcaption>
+<figcaption>fcn_MapGen_AABBisWithin - applied over the unit square with random points.</figcaption>
 <!--font size="-2">Photo by <a href="https://unsplash.com/ko/@samuelchenard?utm_source=unsplash&utm_medium=referral&utm_content=creditCopyText">Samuel Chenard</a> on <a href="https://unsplash.com/photos/Bdc8uzY9EPw?utm_source=unsplash&utm_medium=referral&utm_content=creditCopyText">Unsplash</a></font -->
 </pre>
 
@@ -177,8 +179,13 @@ The function  **fcn_MapGen_isWithinAABB** checks if the points are within the gi
 The function  **fcn_MapGen_plotPolytopes** plots a polytope array. Note: it only requires the verticies subfield to exist in order to work. For example:
 
 ```MATLAB
+clear polytopes % Clear the variable
 polytopes(1).vertices = [0 0; 4 2; 2 4; 0 0];
-fcn_MapGen_plotPolytopes(polytopes,fig_num,'r-',line_width);
+
+% How to draw the edges
+plotFormat = struct('Color',[1 0 0], 'LineStyle','-', 'LineWidth',2);
+
+fcn_MapGen_plotPolytopes(polytopes, PlotFormat=plotFormat, FigNum=1);
 ```
 
 will give the following figure
@@ -199,14 +206,12 @@ The function  **fcn_MapGen_polytopeCentroidAndArea** calculates the centroid and
 For example:
 
 ```MATLAB
-fig_num = 2; % Define the figure
-
 % Define some points
 x = [3; 4; 2; -1; -2; -3; -4; -2; 1; 2; 3];
 y = [1; 2; 2; 3; 2; -1; -2; -3; -3; -2; 1];
 
 % Call the function
-[Centroid,Area] = fcn_MapGen_polytopeCentroidAndArea([x,y],fig_num);
+[Centroid,Area] = fcn_MapGen_polytopeCentroidAndArea([x,y], FigNum=2);
 
 ```
 
@@ -228,11 +233,10 @@ The function  **fcn_MapGen_polytopesFillFieldsFromVertices** fills in all fields
 For example:
 
 ```MATLAB
-fig_num = 3; % Define the figure number
 clear polytopes % Clear the variable
 polytopes(1).vertices = [0 0; 4 2; 2 4; 0 0]; % Fill in the verticies
 % Call the function to fill in all other fields
-polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes,fig_num);
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, FigNum=3);
 % Show that a new field now exists
 assert(isequal(round(polytopes(1).max_radius,4),2.8284));
 ```
@@ -289,7 +293,6 @@ The following code illustrates a basic call:
 ```Matlab
 % Demos fcn_MapGen_generatePolysFromVoronoiAABB
 % and script_test_fcn_MapGen_generatePolysFromVoronoiAABB
-fig_num = 10;
 
 % pull halton set
 halton_points = haltonset(2); % Generate the 2-D Halton set
@@ -307,7 +310,7 @@ AABB = [0 0 1 1]; % Define the axis-aligned bounding box
 stretch = [1 1]; % Define the stretch factor on each axis
 
 % fill polytopes from tiling, and give a figure number to show results
-fcn_MapGen_generatePolysFromVoronoiAABB(seed_points,V,C,AABB, stretch,fig_num);
+fcn_MapGen_generatePolysFromVoronoiAABB(seed_points, V, C, AABB, stretch, FigNum=10);
 ```
 
 And it produces the following plot:
@@ -334,8 +337,6 @@ The function  **fcn_MapGen_generatePolysFromVoronoiAABBWithTiling** calculates a
 The following code illustrates a basic call:
 
 ```Matlab
-fig_num = 112;
-
 % Pull halton set
 rng(1111);
 halton_points = haltonset(2);
@@ -351,7 +352,7 @@ high_pt = Halton_range(1,2);
 original_seed_points = points_scrambled(low_pt:high_pt,:);
 
 % Call the function
-polytopes = fcn_MapGen_generatePolysFromVoronoiAABBWithTiling(original_seed_points,unit_AABB, stretch,fig_num);
+polytopes = fcn_MapGen_generatePolysFromVoronoiAABBWithTiling(original_seed_points, unit_AABB, stretch, FigNum=112);
 assert(isstruct(polytopes));
 
 ```
@@ -448,10 +449,9 @@ high_pt = Halton_range(1,2);
 seed_points = points_scrambled(low_pt:high_pt,:);
 
 %% fill polytopes from tiling
-fig_num = 1;
 AABB = [0 0 1 1];
 stretch = [1 1];
-polytopes = fcn_MapGen_generatePolysFromVoronoiAABBWithTiling(seed_points,AABB, stretch,fig_num);
+polytopes = fcn_MapGen_generatePolysFromVoronoiAABBWithTiling(seed_points, AABB, stretch, FigNum=1);
 ```
 
 And it produces the following plot:
@@ -488,7 +488,7 @@ Or many polytopes:
 
 <img src=".\Images\fcn_MapGen_polytopesIncreaseVertexCount.png " alt="vertex interpolation example">
 
-`fcn_MapGen_polytopesPredictLengthCostRatio.m` : This is an example of a map analysis tool.  Given a field of polytopes, without planning a path, this will approximate the typical distance cost-to-go for that field.  As expected, this increases with denser fields and larger obstacles.
+`fcn_MapGen_polytopesPredictLengthCostRatio.m` (unfinished, in Functions/SCRIPTS_comeBackLater): This is an example of a map analysis tool.  Given a field of polytopes, without planning a path, this will approximate the typical distance cost-to-go for that field.  As expected, this increases with denser fields and larger obstacles.
 
 <img src=".\Images\fcn_MapGen_polytopesPredictLengthCostRatio.png " alt="predicted and measured length cost ratio">
 
@@ -539,9 +539,9 @@ Example non-convex and non-overlapping triangular polytopes:
 
 `fcn_MapGen_generateVoronoiDiagramBetweenPolytopes.m`: implemented as a wrapper for MATLAB's `voronoi` function to call `voronoi` on polytope vertices.  If you're looking to create the medial axis graph, this is not the function to use.  This is useful for comparing the voronoi diagram formed from vertices to the medial axis around the obstacles.  To generate the medial axis between polytopes without these errant edges, you may wish to use the `fcn_MedialAxis_*` functions in [PathPlanning_GridFreePathPlanners_BoundedAStar](https://github.com/ivsg-psu/PathPlanning_GridFreePathPlanners_BoundedAStar)
 
-`fcn_MapGen_isCrossingAABB.m`: checks if line segments intersect the axis-aligned bounding boxes of polytopes.  This is useful for partially modifying the visibility graph by adding or removing edges while only checking for collisions with polytopes whose AABB contacts the graph edge.
+`fcn_MapGen_isCrossingAABB.m` (an older function, kept in Functions/DEPRECATED): checks if line segments intersect the axis-aligned bounding boxes of polytopes.  This is useful for partially modifying the visibility graph by adding or removing edges while only checking for collisions with polytopes whose AABB contacts the graph edge.
 
-`fcn_MapGen_snapInteriorPointToVertex.m`: checks if points are interior to polytopes.  If they are, it overwrites these points with the nearest polytope vertex of the containing polytope.  This is useful when dilating polytopes such that if dilation overlaps a point of interest, that point can be moved to the outside of the polytope.  See [here ](https://github.com/ivsg-psu/PathPlanning_GridFreePathPlanners_BoundedAStar/blob/main/Functions/script_test_polytope_canyon_replan_with_dilation.m) for an example of this in use.
+`fcn_MapGen_snapInteriorPointToVertex.m` (unfinished, in Functions/SCRIPTS_comeBackLater): checks if points are interior to polytopes.  If they are, it overwrites these points with the nearest polytope vertex of the containing polytope.  This is useful when dilating polytopes such that if dilation overlaps a point of interest, that point can be moved to the outside of the polytope.  See [here ](https://github.com/ivsg-psu/PathPlanning_GridFreePathPlanners_BoundedAStar/blob/main/Functions/script_test_polytope_canyon_replan_with_dilation.m) for an example of this in use.
 
 <a href="#pathplanning_maptools_mapgenclasslibrary">Back to top</a>
 
@@ -616,6 +616,43 @@ Distributed under the MIT License. See `LICENSE` for more information.
 ## Major release versions
 
 This code is still in development (alpha testing)
+
+### In progress
+
+This release fixes every bug known so far. Many returned numbers are more accurate, so some change: see "What may break".
+
+Fixed, where a result was wrong:
+
+* **Costs are kept.** Shrinking, expanding and other functions that reshape polytopes replaced each cost by a new random number. A polytope now keeps its cost, and the pieces of a split one get their parent's. The stored test maps 2 to 6 now come with their stored costs. The same seed, or map name, still gives the same map, costs included.
+* **Maps in large coordinates**, such as UTM meters, could have wrong corners, some of them at infinity.
+* **Few seed points.** Maps can be made from one or two seed points, from points in one line, and from repeated points.
+* **Shrinking** (`SkeletonMethod='convex'`) works for polytopes with extra corners on a side, repeated corners, or corners listed clockwise, and for turned right angles, which stopped at random. A polytope that is not convex gives an error that names `SkeletonMethod='nonconvex'`.
+* **Predictions and statistics:** fcn_MapGen_polytopesPredictUnoccupancyRatio, fcn_MapGen_polytopesRadiusDistributions (polytopes with upright sides), and average_vertex_angle in fcn_MapGen_statsPolytopes.
+* **Cropping and snapping:** fcn_MapGen_verticesCropToAABB lost corners of very small or very large shapes; fcn_MapGen_AABBsnapTo and fcn_MapGen_AABBprojectVectorTo did not always choose the closest wall in a box that is not square; fcn_MapGen_polytopeFindSelfIntersections found crossings that are not there in very small outlines.
+* **Grid maps:** second and higher derivatives had wrong last rows and columns, and fcn_MapGen_gridDilateOccupancyByN could fill cells that are too far away in small matrices.
+
+Fixed, where a function stopped or left something out:
+
+* A column list of polytopes is plotted, shrunk and expanded completely; before, only its first polytope was.
+* Empty maps, vanished polytopes, and polytopes without some fields, such as stored map 8, no longer stop the functions that work on maps.
+* script_ui_manuallyDefineMapLayers finishes the map that was drawn.
+* The older functions in Functions/DEPRECATED plot again.
+* The code examples in this README run.
+
+What's new:
+
+* The **Mapping Toolbox** is no longer needed.
+* fcn_MapGen_generatePolysFromVoronoiAABB has the option `FlagRemoveEdgePolytopes`. fcn_MapGen_generatePolysFromTiling, which held a copy of the same code, now calls it.
+
+What may break:
+
+* Costs, predicted free space, radius statistics and mean corner angles can differ from before, for the reasons above.
+* fcn_MapGen_verticesCropToAABB stops for a corner at infinity, where it guessed before, and was mostly wrong. Use fcn_MapGen_verticesCropCellToAABB.
+* fcn_MapGen_verticesRemoveInfinite is in Functions/DEPRECATED and warns, since it guesses too.
+* fcn_MapGen_polytopeFindVertexSkeleton, fcn_MapGen_polytopeShrinkFromEdges and fcn_MapGen_polytopeShrinkFromEdges_fast, which were deprecated, are removed. Use fcn_MapGen_polytopeShrinkEvenly, or the VertexSkeleton library.
+* One dilation multiplier without the other, a plot format such as `'rg'`, and grid maps with numbers other than 0 and 1 are errors now. Before, part of the input was ignored.
+* fcn_MapGen_plotPolytopes plots nothing for the figure number -1, as the other functions do.
+* `seed_point` in the maps of fcn_MapGen_generatePolysFromVoronoiAABBWithTiling holds [x y], no longer only x.
 
 ### MapGenClass_v2026_12_25b
 

@@ -7,8 +7,11 @@ function [angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertex
 % This operation is done by doing the cross and dot products. The cross
 % product determines the sign of the angle (+ or -) whereas the dot product
 % determines the value. This, the angle returned is the OUTSIDE angle
-% between the incoming line and the outgoing line. For the INSIDE angle,
-% this is given by INSIDE = pi - OUTSIDE.
+% between the incoming line and the outgoing line: how far the outline turns
+% at that vertex, positive to the left. For the INSIDE angle:
+%     INSIDE = pi - OUTSIDE   if the vertices run counter-clockwise
+%     INSIDE = pi + OUTSIDE   if they run clockwise, since the outline then
+%                             turns the other way
 %
 % FORMAT:
 %
@@ -19,7 +22,8 @@ function [angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertex
 %
 % INPUTS:
 %
-%     vertices: N x 2 vector of vertices, in [x y] format
+%     vertices: N x 2 vector of vertices, in [x y] format, with the first one
+%     repeated at the end
 %
 %     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
@@ -29,8 +33,9 @@ function [angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertex
 %
 % OUTPUTS:
 %
-%     angles: an Nx1 column of angles, one for each vertex. Returns NaN if
-%     polytope is degenerate, e.g. a single repeating point.
+%     angles: an Nx1 column of outside angles, from -pi to pi, one for each
+%     vertex. Returns NaN if polytope is degenerate, e.g. a single repeating
+%     point. Where the outline turns straight back, the angle is pi.
 %
 %     unitInVectors: the Nx2 matrix of unit vectors leading into each vertex
 %
@@ -74,6 +79,13 @@ function [angles, unitInVectors, unitOutVectors] = fcn_MapGen_polytopeFindVertex
 % - The figure number can be given by name, FigNum=3; the older form still
 %   % works
 % - Plots by handle; layout follows the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Angles are found with atan2, so they are always real numbers. Rounding
+%   % made many corners of exactly 90 degrees complex, and an outline that
+%   % turns straight back gave 0 where it should give 180 degrees
+% - The plot shows the inside angles also for vertices that run clockwise
+% - Checks that the vertices are 2 columns of numbers
 
 % TO-DO:
 % 
@@ -144,7 +156,13 @@ if (0==flag_max_speed)
     if 1 == flag_check_inputs
 
         % The number of inputs and the option names are checked by the
-        % arguments block above. Nothing else is checked
+        % arguments block above
+
+        % Check the vertices input. NaN is allowed: it gives NaN angles
+        if ~isnumeric(vertices) || ~ismatrix(vertices) || size(vertices,2)~=2 || size(vertices,1)<2
+            error('MapGen:polytopeFindVertexAngles:badVertices', ...
+                'vertices must be 2 or more rows of 2 numbers, [x y], with the first row repeated at the end.');
+        end
 
     end
 end
@@ -188,16 +206,13 @@ unitOutVectors   = out_vectors./(sum(out_vectors.^2,2).^0.5);
 % cross_result = cross_products(:,3);
 cross_result = fcn_INTERNAL_crossProduct(unitInVectors,unitOutVectors);
 
-
-% Grab the angle via cross product
-angles_cross = asin(cross_result);
-
-% Do the dot product, and grab angle via dot product
+% Do the dot product
 dot_products = dot(unitInVectors,unitOutVectors,2);
-angles_dot = acos(dot_products);
 
-% Calculate the angles
-angles(1:Nangles,1)  = angles_dot.*sign(angles_cross);
+% Calculate the angles: the cross product is the sine of the angle, and the
+% dot product is its cosine
+angles = atan2(cross_result,dot_products);
+angles(cross_result==0 & dot_products<0) = pi; % turns straight back: always +pi
 
 %% Plot results?
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -223,14 +238,19 @@ if flag_do_plots
     plot(axesHandle,vertices(:,1),vertices(:,2),'r-','Linewidth',2);
 
     % Find size of vertices
-    plotSize = max(max(vertices)) - min(min(vertices));
+    plotSize = max(max(vertices,[],1) - min(vertices,[],1));
     nudge = plotSize*0.01;
 
-    % Label the vertices
+    % Label the vertices with their inside angles. An outline that runs
+    % clockwise turns to the right in total
+    turnDirection = 1;
+    if sum(angles)<0
+        turnDirection = -1;
+    end
     for ith_angle = 1:Nangles
         ith_vertex = ith_angle;
         text(axesHandle,vertices(ith_vertex,1)+nudge,vertices(ith_vertex,2),...
-            sprintf('%.0f deg',180-angles(ith_angle,1)*180/pi));
+            sprintf('%.0f deg',180-turnDirection*angles(ith_angle,1)*180/pi));
     end
 
 end

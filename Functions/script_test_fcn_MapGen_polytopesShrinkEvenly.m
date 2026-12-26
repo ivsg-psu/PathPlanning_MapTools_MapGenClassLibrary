@@ -18,6 +18,8 @@
 %   % that are not allowed
 % - Checks each case's own figure, not the current one
 % - DEMO case 10002 draws into its own figure, not into figure 7
+% - Added TEST cases 20010 to 20012: maps that 'convex' could not shrink
+%   % (B039), the error for one that is not convex, and the cost (B040)
 % - Added DEMO case 10003 and TEST cases 20004 to 20009, for the option
 %   % SkeletonMethod
 
@@ -421,6 +423,86 @@ for wrongMethod = {'concave', '', [], 1}
         assert(strcmp(errorID,'MapGen:polytopesShrinkEvenly:badSkeletonMethod'), 'error ID "%s"', errorID);
     end
 end
+
+%% TEST case: maps that 'convex' could not shrink: missing fields, a column, no polytopes, NaN corners
+figNum = 20010;
+titleString = sprintf('TEST case: maps that ''convex'' could not shrink: missing fields, a column, no polytopes, NaN corners');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+% Stored map 8 has no field radii, among others (B039). The area left of each
+% polytope, against MATLAB's polybuffer
+polytopes = fcn_MapGen_loadTestMap(8, 0, -1);
+cutDistance = 0.1*median([polytopes.max_radius]);
+for thisMethod = {'convex','nonconvex'}
+    shrunkPolytopes = fcn_MapGen_polytopesShrinkEvenly(polytopes, cutDistance, SkeletonMethod=thisMethod{1});
+    assert(isequal(size(shrunkPolytopes),[1 numel(polytopes)]));
+    for ith_poly = 1:numel(polytopes)
+        outline = polyshape(polytopes(ith_poly).vertices(1:end-1,:));
+        expectedArea = area(polybuffer(outline, -cutDistance, 'JointType','miter', 'MiterLimit',1e4));
+        assert(abs(shrunkPolytopes(ith_poly).area-expectedArea) < 1e-5*area(outline), '%s, polytope %.0f', thisMethod{1}, ith_poly);
+    end
+end
+
+% Two unit squares, and a polytope of NaN corners. A cut of 0.1 leaves 0.64
+% of each square
+polytopes = struct('vertices',{nan(5,2), [0 0; 1 0; 1 1; 0 1; 0 0], [2 0; 3 0; 3 1; 2 1; 2 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+fewerFields = rmfield(polytopes,'radii');
+for thisMethod = {'convex','nonconvex'}
+    for theseInputs = {polytopes, polytopes', fewerFields} % a row, a column, and fields missing
+        clf(figHandle);
+        shrunkPolytopes = fcn_MapGen_polytopesShrinkEvenly(theseInputs{1}, 0.1, SkeletonMethod=thisMethod{1}, FigNum=figNum);
+        assert(isequal(size(shrunkPolytopes),[1 3]));
+        assert(all(isnan(shrunkPolytopes(1).vertices),'all'));
+        assert(max(abs([shrunkPolytopes(2:3).area]-0.64))<1e-12);
+        assert(isfield(shrunkPolytopes,'radii'));
+    end
+
+    % No polytopes: a row, and an empty 0-by-0 list. The plot is empty too
+    for theseInputs = {polytopes(1,[]), polytopes([])}
+        clf(figHandle);
+        shrunkPolytopes = fcn_MapGen_polytopesShrinkEvenly(theseInputs{1}, 0.1, SkeletonMethod=thisMethod{1}, FigNum=figNum);
+        assert(isequal(size(shrunkPolytopes),[1 0]));
+        assert(isequal(sort(fieldnames(shrunkPolytopes)),sort(fieldnames(polytopes))));
+    end
+end
+
+%% TEST case: the error for a polytope that is not convex says which one it is
+figNum = 20011;
+titleString = sprintf('TEST case: the error for a polytope that is not convex says which one it is');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+polytopes = struct('vertices',{[0 0; 1 0; 1 1; 0 1; 0 0], [2 0; 4 0; 4 1; 3 1; 3 2; 2 2; 2 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 1, -1);
+errorID = ''; errorMessage = '';
+try
+    fcn_MapGen_polytopesShrinkEvenly(polytopes, 0.1);
+catch ME
+    errorID = ME.identifier; errorMessage = ME.message;
+end
+assert(strcmp(errorID,'MapGen:polytopeShrinkEvenly:notConvex'), 'error ID "%s"', errorID);
+assert(startsWith(errorMessage,'Polytope 2 of 2:') && contains(errorMessage,'nonconvex'));
+
+%% TEST case: each polytope keeps its cost, and no random numbers are used
+figNum = 20012;
+titleString = sprintf('TEST case: each polytope keeps its cost, and no random numbers are used');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A bar that splits in two, a square, and a small square that vanishes (B040)
+polytopes = struct('vertices',{...
+    [0 0; 2 0; 2 0.8; 3 0.8; 3 0; 5 0; 5 2; 3 2; 3 1.2; 2 1.2; 2 2; 0 2; 0 0], ...
+    [6 0; 8 0; 8 2; 6 2; 6 0], [9 0; 9.5 0; 9.5 0.5; 9 0.5; 9 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 1, -1);
+[polytopes.cost] = deal(0.2, 0.4, 0.7);
+rng(1); expectedNext = rand;
+rng(1);
+shrunkPolytopes = fcn_MapGen_polytopesShrinkEvenly(polytopes, 0.3, SkeletonMethod='nonconvex');
+assert(isequal([shrunkPolytopes.cost],[0.2 0.2 0.4]));
+shrunkPolytopes = fcn_MapGen_polytopesShrinkEvenly(polytopes(2:3), 0.3);
+assert(isequal([shrunkPolytopes.cost],[0.4 0.7]));
+fcn_MapGen_polytopesShrinkEvenly(polytopes(1,[]), 0.3); % an empty map uses none either
+assert(rand==expectedNext); % the random numbers go on where they were
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

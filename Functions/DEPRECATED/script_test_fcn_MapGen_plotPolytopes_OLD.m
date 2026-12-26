@@ -9,7 +9,7 @@
 
 
 %% BASIC example
-% [FIG_HANDLE]=fcn_MapGen_plotPolytopes(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH)
+% [FIG_HANDLE]=fcn_MapGen_plotPolytopes_OLD(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH)
 % returns:
 % a figure with the polytopes plotted as specified
 %
@@ -37,17 +37,17 @@ polytopes(1).vertices = [0 0; 4 2; 2 4; -1 3; -2 1; 0 0];
 fig_num = 1;
 line_spec = '-';
 line_width = 3;
-fcn_MapGen_plotPolytopes(polytopes,fig_num,line_spec,line_width);
+fcn_MapGen_plotPolytopes_OLD(polytopes,fig_num,line_spec,line_width);
 
 
-% [FIG]=fcn_MapGen_plotPolytopes(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,COLOR)
+% [FIG]=fcn_MapGen_plotPolytopes_OLD(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,COLOR)
 % allows the user to specify the input:
 % COLOR: a 1-by-3 vector to specify the RGB plot colors [Red Green Blue],
 % where 0 <= Red,Green,Blue <= 1
 
 fig_num = 2;
 line_color = [0.5 0 0];
-fcn_MapGen_plotPolytopes(polytopes,fig_num,line_spec,line_width,line_color);
+fcn_MapGen_plotPolytopes_OLD(polytopes,fig_num,line_spec,line_width,line_color);
 
 %% Advanced examples
 close all
@@ -59,7 +59,7 @@ seedGeneratorNames = 'haltonset';
 seedGeneratorRanges = [1 100];
 AABBs = [0 0 1 1];
 mapStretchs = [1 1];
-[polytopes] = fcn_MapGen_voronoiTiling(...
+[polytopes] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
     seedGeneratorNames,...  % string or cellArrayOf_strings with the name of the seed generator to use
     seedGeneratorRanges,... % vector or cellArrayOf_vectors with the range of points from generator to use
     (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
@@ -68,32 +68,32 @@ mapStretchs = [1 1];
 
 
 
-% [FIG]=fcn_MapGen_plotPolytopes(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,AXIS_LIMITS)
+% [FIG]=fcn_MapGen_plotPolytopes_OLD(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,AXIS_LIMITS)
 % allows the user to specify the input:
 % AXIS_LIMTS: a 1-by-4 vector to specify the start and end of the x and y
 % axes, [xstart xend ystart yend]
 fig_num = []; % Will default to the next figure, usually 1
-fig1 = fcn_MapGen_plotPolytopes(polytopes,fig_num,'-',line_width,[0.5 0 0]);
+fig1 = fcn_MapGen_plotPolytopes_OLD(polytopes,fig_num,'-',line_width,[0.5 0 0]);
 
 %
-% [FIG]=fcn_MapGen_plotPolytopes(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,AXIS_STYLE)
+% [FIG]=fcn_MapGen_plotPolytopes_OLD(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,AXIS_STYLE)
 % allows the user to specify the input:
 % AXIS_STYLE: controls the style of the axis, such as square or equal
 fig_num = 998;
-fig2 = fcn_MapGen_plotPolytopes(polytopes,fig_num,'-',line_width,[0 0 0.5],axis_box);
+fig2 = fcn_MapGen_plotPolytopes_OLD(polytopes,fig_num,'-',line_width,[0 0 0.5],axis_box);
 
-% [FIG]=fcn_MapGen_plotPolytopes(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,FILL_INFO)
+% [FIG]=fcn_MapGen_plotPolytopes_OLD(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,FILL_INFO)
 % allows the user to specify the input:
 % FILL_INFO: a 1-by-5 vector to specify wether or not there is fill, the
 % color of fill, and the opacity of the fill [Y/N, R, G, B, alpha]
 fig_num = 999;
-fig3 = fcn_MapGen_plotPolytopes(polytopes,fig_num,'-',line_width,[0 0.5 0],axis_box,'square');
+fig3 = fcn_MapGen_plotPolytopes_OLD(polytopes,fig_num,'-',line_width,[0 0.5 0],axis_box,'square');
 
-% [FIG]=fcn_MapGen_plotPolytopes(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,COLOR,AXIS_LIMITS,AXIS_STYLE,FILL_INFO)
+% [FIG]=fcn_MapGen_plotPolytopes_OLD(POLYTOPES,FIG_NUM,LINE_SPEC,LINE_WIDTH,COLOR,AXIS_LIMITS,AXIS_STYLE,FILL_INFO)
 % allows the user to specify any combination of all four inputs in any
 % order after LINE_WIDTH
 fig_num = 1000;
-fig4 = fcn_MapGen_plotPolytopes(polytopes,fig_num,'-',line_width,[0 0 0],axis_box,'square',[1 0 0 0 0.5]);
+fig4 = fcn_MapGen_plotPolytopes_OLD(polytopes,fig_num,'-',line_width,[0 0 0],axis_box,'square',[1 0 0 0 0.5]);
 
 assert(true);
 
@@ -106,7 +106,7 @@ seedGeneratorNames = 'haltonset';
 seedGeneratorRanges = [101 200];
 AABBs = [0 0 1 1];
 mapStretchs = [1 1];
-[polytopes2] = fcn_MapGen_voronoiTiling(...
+[polytopes2] = fcn_MapGen_generatePolysFromSeedGeneratorNames(...
     seedGeneratorNames,...  % string or cellArrayOf_strings with the name of the seed generator to use
     seedGeneratorRanges,... % vector or cellArrayOf_vectors with the range of points from generator to use
     (AABBs),...             % vector or cellArrayOf_vectors with the axis-aligned bounding box for each generator to use
@@ -114,10 +114,10 @@ mapStretchs = [1 1];
     (-1));
 
 
-fcn_MapGen_plotPolytopes(polytopes2,fig1,'r-',2);
-fcn_MapGen_plotPolytopes(polytopes2,fig2,'b--',2,axis_box);
-fcn_MapGen_plotPolytopes(polytopes2,fig3,'g-',3,axis_box,'square');
-fcn_MapGen_plotPolytopes(polytopes2,fig4,'k-',3,axis_box,'square',[1 0 0 0 0.5]);
+fcn_MapGen_plotPolytopes_OLD(polytopes2,fig1,'r-',2);
+fcn_MapGen_plotPolytopes_OLD(polytopes2,fig2,'b--',2,axis_box);
+fcn_MapGen_plotPolytopes_OLD(polytopes2,fig3,'g-',3,axis_box,'square');
+fcn_MapGen_plotPolytopes_OLD(polytopes2,fig4,'k-',3,axis_box,'square',[1 0 0 0 0.5]);
 
 %  save('testData_fcn_MapGen_plotPolytopes','polytopes','polytopes2')
 

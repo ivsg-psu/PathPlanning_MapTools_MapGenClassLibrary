@@ -26,7 +26,7 @@ function shrunkPolytope = fcn_MapGen_polytopeShrinkToRadius(shrinker, newRadius,
 % OUTPUTS:
 %
 %     shrunkPolytope: a polytope structure containing the shrunken input
-%     polytope
+%     polytope. It keeps its cost and its parent_poly_id
 %   
 % DEPENDENCIES:
 % 
@@ -74,6 +74,10 @@ function shrunkPolytope = fcn_MapGen_polytopeShrinkToRadius(shrinker, newRadius,
 %   % works
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Plots by handle; layout follows the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The obstacle keeps its cost (B040, fixed in
+%   % fcn_MapGen_polytopesFillFieldsFromVertices)
 
 % TO-DO:
 % 

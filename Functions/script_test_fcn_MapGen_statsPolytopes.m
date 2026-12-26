@@ -25,6 +25,11 @@
 %   % are not allowed
 % - Added TEST cases 20007 and 20008: every stored map (B029), and debug
 %   % mode (B030)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - TEST case 20007 checks the angles too, and TEST case 20009 the same
+%   % polytopes in both directions (B034)
+% - DEMO case 10003, shrinking from the edges, runs again
 
 % TO-DO:
 % 
@@ -122,35 +127,25 @@ titleString = sprintf('DEMO case: statistics on Halton set [200 220] with shrink
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
 figHandle = figure(figNum); clf(figHandle);
 
-% Commented out b/c Vskel is being deprecated (temporarily)
-if 1==0
-    polytopes = fcn_INTERNAL_loadExampleData([200 301]);
+polytopes = fcn_INTERNAL_loadExampleData([200 301]);
 
-    shrinkage = 0.001;
-    shrunkPolytopes = polytopes;
-    for ith_poly = 1:length(polytopes)
-        shrunkPolytopes(ith_poly) = ...
-            fcn_MapGen_polytopeShrinkEvenly(...
-            polytopes(ith_poly),shrinkage, [], [], [], -1);
-    end
+% Cut the same distance off every side of every polytope
+shrinkage = 0.001;
+shrunkPolytopes = fcn_MapGen_polytopesShrinkEvenly(polytopes, shrinkage, -1);
 
-    % Call the function
-    polyMapStats = fcn_MapGen_statsPolytopes(shrunkPolytopes, FigNum=figNum);
+% Call the function
+polyMapStats = fcn_MapGen_statsPolytopes(shrunkPolytopes, FigNum=figNum);
 
-    sgtitle(figHandle, titleString, 'Interpreter','none');
+sgtitle(figHandle, titleString, 'Interpreter','none');
 
-    % Check variable types
-    assert(isstruct(polyMapStats));
+% Check variable types
+assert(isstruct(polyMapStats));
 
-    % Check variable sizes
-    % Too many
+% Check variable values: the polytopes got smaller
+assert(polyMapStats.occupied_area < sum([polytopes.area]));
 
-    % Check variable values
-    % Too many
-
-    % Make sure plot opened up
-    assert(~isempty(findobj(figHandle,'Type','axes')));
-end
+% Make sure plot opened up
+assert(~isempty(findobj(figHandle,'Type','axes')));
 
 %% Test cases start here. These are very simple, usually trivial
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -340,7 +335,73 @@ for mapIndex = 1:9
     yLines = polyMapStats.experimental_linear_density_ySampling;
     expectedHits = sum(yLines>=lowestY & yLines<=highestY, 2);
     assert(isequal(polyMapStats.experimental_linear_density,expectedHits), 'map %.0f', mapIndex);
+
+    % The inside angles of N corners add up to (N-2)*180 degrees, whichever
+    % way the corners run (B034). Each one also agrees with MATLAB's
+    % polyshape: a point just inside the corner's middle direction is
+    % inside the polytope
+    insideAngles = polyMapStats.angle_column_no_nan;
+    neededSum = (Nvertices-2*numel(polytopes))*180;
+    assert(abs(polyMapStats.average_vertex_angle-neededSum/Nvertices)<1e-6, 'map %.0f', mapIndex);
+    ith_angle = 0;
+    for ith_poly = 1:numel(polytopes)
+        corners = polytopes(ith_poly).vertices(1:end-1,:);
+        for ith_corner = 1:size(corners,1)
+            ith_angle = ith_angle+1;
+            toNext     = corners(mod(ith_corner,end)+1,:)-corners(ith_corner,:);
+            toPrevious = corners(mod(ith_corner-2,end)+1,:)-corners(ith_corner,:);
+            % The angle between the two sides, 0 to 180 degrees
+            between = 2*atan2(norm(toNext/norm(toNext)-toPrevious/norm(toPrevious)),norm(toNext/norm(toNext)+toPrevious/norm(toPrevious)));
+            assert(min(abs(insideAngles(ith_angle)-[between 2*pi-between]))<1e-6, 'map %.0f', mapIndex);
+        end
+    end
 end
+
+%% TEST case: the direction of the corners makes no difference (B034)
+figNum = 20009;
+titleString = sprintf('TEST case: the direction of the corners makes no difference');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A square, and an L shape with a corner that points inward, far from the
+% origin. The fields of the clockwise ones are filled in by hand, since
+% fcn_MapGen_polytopesFillFieldsFromVertices would turn the square around
+clear polytopes
+polytopes(1).vertices = [500 500] + [0 0; 1 0; 1 1; 0 1; 0 0];
+polytopes(2).vertices = [500 500] + [3 0; 5 0; 5 1; 4 1; 4 2; 3 2; 3 0];
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, 1, -1);
+clockwise = polytopes;
+for ith_poly = 1:2
+    clockwise(ith_poly).vertices  = flipud(polytopes(ith_poly).vertices);
+    clockwise(ith_poly).xv        = clockwise(ith_poly).vertices(1:end-1,1)';
+    clockwise(ith_poly).yv        = clockwise(ith_poly).vertices(1:end-1,2)';
+    clockwise(ith_poly).distances = flipud(polytopes(ith_poly).distances);
+end
+rng(1); stats = fcn_MapGen_statsPolytopes(polytopes, FigNum=-1);
+rng(1); clockwiseStats = fcn_MapGen_statsPolytopes(clockwise, FigNum=-1);
+
+% 9 angles of 90 degrees and one of 270
+assert(abs(stats.average_vertex_angle-108)<1e-9);
+assert(max(abs(sort(stats.angle_column_no_nan)-[ones(9,1); 3]*pi/2))<1e-9);
+
+% Every statistic is the same, but for the order of the lists
+for thisField = fieldnames(stats)'
+    oneWay   = sort(stats.(thisField{1})(:));
+    otherWay = sort(clockwiseStats.(thisField{1})(:));
+    assert(max(abs(oneWay-otherWay))<1e-9, 'field %s', thisField{1});
+end
+
+%% TEST case: no polytopes at all is a clear error
+figNum = 20010;
+titleString = sprintf('TEST case: no polytopes at all is a clear error');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+errorID = '';
+try
+    fcn_MapGen_statsPolytopes(repmat(fcn_MapGen_polytopeFillEmptyPoly(-1),1,0));
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:statsPolytopes:noPolytopes'), 'error ID "%s"', errorID);
 
 %% TEST case: debug mode runs to its end (B030)
 figNum = 20008;

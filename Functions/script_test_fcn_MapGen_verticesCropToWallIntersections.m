@@ -22,6 +22,10 @@
 % - Added TEST cases 20101 to 20103: the older form, both forms at once,
 %   % and inputs that are not allowed
 % - Checks each case's own figure, not the current one
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20104 20105 20106
+
 
 % TO-DO:
 % 
@@ -250,7 +254,7 @@ assert(isequal(size(croppedVertices),[Nvertices 2]));
 assert(isequal(size(NwallsHit),[1 1]));
 
 % Check variable values
-true_answer = [1 0.2; 0 0.2];
+true_answer = [0 0.2; 1 0.2]; % in the order of the string: left to right
 assert(all((true_answer-eps*[1 1; 1 1])<croppedVertices,'all') && all(true_answer+eps*[1 1; 1 1]>croppedVertices,'all'));
 assert(isequal(NwallsHit,2))
 
@@ -415,6 +419,49 @@ for ith_case = 1:size(badInputs,1)
     assert(strcmp(errorID,['MapGen:verticesCropToWallIntersections:' badInputs{ith_case,3}]), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
 
+
+%% TEST case: the points are in the order of the string
+figNum = 20104;
+titleString = sprintf('TEST case: the points are in the order of the string');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+walls = [0 0; 1 0; 1 1; 0 1; 0 0];
+% Three walls away and back: in at the left, out at the right, and back in
+inputVertices = [-1 0.2; 2 0.2; 2 0.8; 0.5 0.8];
+croppedVertices = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls);
+assert(isequal(size(croppedVertices),[4 2]));
+assert(max(abs(croppedVertices-[0 0.2; 1 0.2; 1 0.8; 0.5 0.8]),[],'all')<1e-12);
+% The same string backward gives the same points backward
+backward = fcn_MapGen_verticesCropToWallIntersections(flipud(inputVertices), walls);
+assert(max(abs(flipud(backward)-croppedVertices),[],'all')<1e-12);
+
+%% TEST case: a point that is visited again is kept
+figNum = 20105;
+titleString = sprintf('TEST case: a point that is visited again is kept');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+walls = [0 0; 1 0; 1 1; 0 1; 0 0];
+triangle = [0.2 0.2; 0.8 0.2; 0.5 0.8; 0.2 0.2]; % closed
+assert(isequal(fcn_MapGen_verticesCropToWallIntersections(triangle, walls), triangle));
+% Repeated right after itself, it is there once
+assert(isequal(fcn_MapGen_verticesCropToWallIntersections(triangle([1 1 2 3 3 4],:), walls), triangle));
+
+%% TEST case: the size and place of the shapes, and whole-number classes, do not matter
+figNum = 20106;
+titleString = sprintf('TEST case: the size and place of the shapes, and whole-number classes, do not matter');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+walls = [0 0; 1 0; 1 1; 0 1; 0 0];
+inputVertices = [-1 0.25; 0.5 0.5; 2 0.75];
+[expectedVertices, expectedN] = fcn_MapGen_verticesCropToWallIntersections(inputVertices, walls);
+assert(isequal(size(expectedVertices),[3 2]) && expectedN==2);
+for thisCase = {1e-9 [0 0]; 1e6 [0 0]; 100 [5e5 4e6]}'
+    [croppedVertices, NwallsHit] = fcn_MapGen_verticesCropToWallIntersections(inputVertices*thisCase{1}+thisCase{2}, walls*thisCase{1}+thisCase{2});
+    assert(isequal(size(croppedVertices),[3 2]) && NwallsHit==2, 'size %g', thisCase{1});
+    assert(max(abs((croppedVertices-thisCase{2})/thisCase{1}-expectedVertices),[],'all')<1e-9);
+end
+croppedVertices = fcn_MapGen_verticesCropToWallIntersections(uint8([1 1; 9 1]), uint8(4*walls));
+assert(isequal(croppedVertices,[1 1; 4 1]));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

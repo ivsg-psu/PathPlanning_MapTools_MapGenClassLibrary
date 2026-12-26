@@ -17,7 +17,8 @@ function [verticesIncludingSelfIntersections, flag_wasIntersection] = ...
 %
 % INPUTS:
 %
-%     vertices: an Nx2 matrix of [x y] vertices
+%     vertices: an Nx2 matrix of [x y] vertices. For a closed outline, repeat
+%     the first one at the end.
 %
 %     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
@@ -29,10 +30,11 @@ function [verticesIncludingSelfIntersections, flag_wasIntersection] = ...
 %
 %     verticesIncludingSelfIntersections: an Mx2 matrix of [x y] points,
 %     which include both the input vertices and added crossings
-%     (self-intersections) where walls intersect with other walls
+%     (self-intersections) where walls intersect with other walls. A vertex
+%     that is repeated right after itself is in it once.
 %
 %     flag_wasIntersection: a flag that is 0 if there were no self
-%     intersections detected, 1 if there were
+%     intersections detected, 1 if there were, so that points were added
 %   
 % DEPENDENCIES:
 % 
@@ -79,6 +81,15 @@ function [verticesIncludingSelfIntersections, flag_wasIntersection] = ...
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Plots by handle; layout follows the IVSG function template v1.2
 % - The debugging plot uses a figure number that exists
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The size of the outline no longer matters: very small ones got crossings
+%   % that are not there
+% - An outline that is not closed keeps its last point; one or two points
+%   % no longer stop it
+% - A corner repeated right after itself is dropped, and is not reported as
+%   % a self-intersection; two of them no longer stop it
+% - Whole-number classes, such as uint8, no longer stop it
 
 % TO-DO:
 % 
@@ -180,6 +191,21 @@ end
 % Finds all vertices where the polytope intersects itself. Assumes the
 % vertices already wrap around
 
+% Whole-number classes cannot hold the places of the crossings
+if isinteger(vertices), vertices = double(vertices); end
+
+% Work at a size near 1, so that the tolerances fit. (See the function below)
+givenVertices = vertices;
+[scale, tolerance] = fcn_INTERNAL_scaleAndTolerance(vertices, vertices);
+vertices = vertices*scale;
+
+% Drop vertices that are repeated right after themselves: there is no wall
+% between them
+if size(vertices,1)>1
+    isRepeated = [sqrt(sum(diff(vertices,1,1).^2,2))<=tolerance; false];
+    vertices = vertices(~isRepeated,:);
+end
+
 % Fill in blank verticesIncludingSelfIntersections as starter
 verticesIncludingSelfIntersections = [];
 
@@ -201,6 +227,10 @@ for ith_point = 1:length(start_vertices(:,1))
     wall_start   = start_vertices(wall_indices,:);    
     wall_end     = end_vertices(wall_indices,:);
     midpoints = (wall_start+wall_end)/2; 
+
+    if isempty(wall_indices)
+        continue; % There is only one wall, so nothing to cross
+    end
     
     if flag_do_debug
         debugFigHandle = figure(debug_figNum);
@@ -245,7 +275,7 @@ for ith_point = 1:length(start_vertices(:,1))
         sensor_vector_end,...    % sensor_vector_end
         (1), ...                 % (flag_search_return_type) -- 1 means ALL hit of any results,
         (0), ...                 % (flag_search_range_type)  -- 0 means only if overlapping wall/sensor, ...
-        ([]),...                 % (tolerance) -- default is eps * 1000,
+        (tolerance),...          % (tolerance)
         (-1));                   % (figNum) -- -1 means to use "fast mode")
     
     % Sort by distances
@@ -254,22 +284,28 @@ for ith_point = 1:length(start_vertices(:,1))
     distance = sorted_data(:,1);
     location = sorted_data(:,2:3);
     
-    if ~isnan(distance)
-        verticesIncludingSelfIntersections = [verticesIncludingSelfIntersections; location(distance~=0,:)]; %#ok<AGROW>
+    % Add each place once, but not the two ends of this wall: there, it always
+    % meets its neighbors
+    Nadded = 0;
+    for ith_hit = 1:sum(~isnan(distance))
+        thisPlace = location(ith_hit,:);
+        if norm(thisPlace-sensor_vector_start)<=4*tolerance || norm(thisPlace-sensor_vector_end)<=4*tolerance
+            continue;
+        end
+        if Nadded>0 && norm(thisPlace-verticesIncludingSelfIntersections(end,:))<=4*tolerance
+            verticesIncludingSelfIntersections(end,:) = thisPlace;
+        else
+            verticesIncludingSelfIntersections = [verticesIncludingSelfIntersections; thisPlace]; %#ok<AGROW>
+            Nadded = Nadded+1;
+            flag_wasIntersection = 1;
+        end
     end
     
 end
 
-% Get rid of duplicates. This happens when two points are both on edges,
-% and at every end of connecting segments
-indices_not_repeated = [~all(abs(diff(verticesIncludingSelfIntersections))<eps*10,2); 1];
-verticesIncludingSelfIntersections = verticesIncludingSelfIntersections(indices_not_repeated>0,:);
-
-if length(verticesIncludingSelfIntersections(:,1))==length(vertices(:,1))
-    flag_wasIntersection = 0;
-else
-    flag_wasIntersection = 1;
-end
+% The last vertex, and back to the user's size
+verticesIncludingSelfIntersections = [verticesIncludingSelfIntersections; vertices(end,:)]/scale;
+vertices = givenVertices;
 
 %% Plot results?
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -307,5 +343,26 @@ if flag_do_debug
 end
 
 end % Ends function
+
+%% Functions follow
+
+%% fcn_INTERNAL_scaleAndTolerance
+function [scale, tolerance] = fcn_INTERNAL_scaleAndTolerance(sizePoints, allPoints)
+% The scale brings the size of sizePoints to between 1 and 2, so that the
+% fixed tolerances of the Path library mean the same for a shape of any
+% size. It is a power of 2, which changes no digit of the numbers. The
+% tolerance is the usual one of that library, or more if the coordinates are
+% so large for the size of the shape that their rounding is coarser.
+extent = double(max(max(sizePoints,[],1)-min(sizePoints,[],1)));
+scale = 1;
+if isfinite(extent) && extent>0
+    scale = 2^(-floor(log2(extent)));
+end
+tolerance = eps*1000;
+largest = max(abs(allPoints(isfinite(allPoints))));
+if ~isempty(largest)
+    tolerance = max(tolerance, 10*double(eps(largest))*scale);
+end
+end % Ends fcn_INTERNAL_scaleAndTolerance
 
 

@@ -27,7 +27,8 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %     and a skeleton from here cannot be used there;
 %   - here there is always one polytope. There, a polytope that splits gives
 %     several, and one of which nothing is left gives none (isempty);
-%   - there, inward corners and holes are allowed. Here they are not.
+%   - there, inward corners and holes are allowed. Here, an inward corner is
+%     an error, MapGen:polytopeShrinkEvenly:notConvex.
 % To get all the fields of a polytope, use fcn_MapGen_polytopeShrinkEvenly.
 %
 % To turn off the warning:
@@ -60,8 +61,7 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %    (OPTIONAL INPUTS)
 %
 %    [precalcVertices, precalcProjectionVectors, precalcCutDistance] :
-%    outputs from the function:
-%    fcn_VSkel_polytopeFindVertexSkeleton_2DConvex(vertices)
+%    the 2nd, 3rd and 4th outputs of fcn_MapGen_polytopeShrinkEvenly
 %    or outputs from previous calls, used to speed up code since this
 %    skeleton calculation is by far the slowest code and only needs to be
 %    calculated once per polytope.
@@ -77,16 +77,16 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %     shrunkPolytope: the shrunken polytope, a structure with, for speed,
 %     only one field:
 %       vertices: a m+1-by-2 matrix of xy points with row1 = rowm+1, where m is
-%         the number of the individual polytope vertices
+%         the number of the individual polytope vertices. If nothing is
+%         left, it is one point, given twice.
 %
-%    [newVertices, newProjectionVectors, cutDistance] : outputs from
-%    the function: fcn_VSkel_polytopeFindVertexSkeleton_2DConvex(vertices)
-%    or outputs from previous calls, used to speed up code since this
-%    skeleton calculation is by far the slowest part.
+%    [newVertices, newProjectionVectors, cutDistance] : the skeleton, as
+%    described in fcn_MapGen_polytopeShrinkEvenly, to be given back in on the
+%    next call for the same polytope.
 %
 % DEPENDENCIES:
 %
-%     fcn_VSkel_polytopeFindVertexSkeleton_2DConvex (VertexSkeleton library)
+%     fcn_MapGen_polytopeShrinkEvenly
 %     fcn_MapGen_checkPolytopes
 %     fcn_MapGen_plotPolytopes
 %
@@ -99,23 +99,23 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %
 
 % REVISION HISTORY:
-% 
+%
 % 2021_08_02 by Sean Brennan, sbrennan@psu.edu
 % - first write of code
-% 
+%
 % 2022_02_13 by Sean Brennan, sbrennan@psu.edu
 % - supress MATLAB's warning about flags
-% 
+%
 % 2023_01_15 by Sean Brennan, sbrennan@psu.edu
 % - clean up comments
-% 
+%
 % 2025_04_25 by Sean Brennan, sbrennan@psu.edu
 % - added global debugging options
 % - switched input checking to fcn_DebugTools_checkInputsToFunctions
-% 
+%
 % 2025_07_29 by Sean Brennan, sbrennan@psu.edu
 % - added test script
-% 
+%
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
@@ -129,9 +129,16 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %   % MapGen's older copy. The results are the same
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Header: the output has only the vertices field
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The skeleton comes from fcn_MapGen_polytopeShrinkEvenly, so that extra,
+%   % repeated and clockwise corners, shapes that shrink to a line, and very
+%   % small, large or far polytopes are right here too (B038, B042)
+% - A cut given as a whole-number type no longer rounds the corners
+% - Plots by handle
 
 % TO-DO:
-% 
+%
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - fill in to-do items here.
 
@@ -204,7 +211,7 @@ if (0==flag_max_speed)
         fcn_MapGen_checkPolytopes(unshrunkPolytope, 'polytopeShrinkEvenly_FAST');
 
         % Check the edgeCut input: 1 number, zero or more
-        if ~isnumeric(edgeCut) || ~isscalar(edgeCut) || isnan(edgeCut) || edgeCut<0
+        if ~isnumeric(edgeCut) || ~isscalar(edgeCut) || ~isreal(edgeCut) || isnan(edgeCut) || edgeCut<0
             error('MapGen:polytopeShrinkEvenly_FAST:badEdgeCut', ...
                 'edgeCut must be 1 number, zero or more.');
         end
@@ -249,16 +256,18 @@ end
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-% Initialize variables we may need
-vertices = unshrunkPolytope.vertices;
+% A cut of a whole-number type would round the corners
+edgeCut = double(edgeCut);
 
 %% STEP 1. Calculate the polytope skeleton,
 % or use the skeleton if the user provides this as inputs.
 
 % Do we need to calculate skeleton values?
 if 0 == flag_use_user_skeleton
-    [newVertices, newProjectionVectors, cutDistance] = ...
-        fcn_VSkel_polytopeFindVertexSkeleton_2DConvex(vertices, -1);
+    % (With a cost, no random numbers are used)
+    polytopeForSkeleton = struct('vertices',{unshrunkPolytope.vertices},'cost',0);
+    [~, newVertices, newProjectionVectors, cutDistance] = ...
+        fcn_MapGen_polytopeShrinkEvenly(polytopeForSkeleton, 0, -1);
 end
 
 %% STEP 2. Using the cut distance, find the template
@@ -267,18 +276,25 @@ end
 % their new points based on residual cut.
 
 
-% Find the shape that is less than or equal to the cut
-shape_index = find(cutDistance<=edgeCut,1,'last');
+% Find the shape that is less than or equal to the cut, within the rounding
+% of the depths and of the coordinates
+roundoff = max(1e-13*cutDistance(end), 10*eps(max(abs(newVertices{1}),[],'all')));
+shape_index = find(cutDistance<=edgeCut+roundoff,1,'last');
 
 % Grab vertices to start from, cut to start from
 template_vertices = newVertices{shape_index};
 template_start_cut = cutDistance(shape_index);
 
-% Calculate projection distance
-additional_cutDistance = edgeCut - template_start_cut;
+if shape_index==numel(newVertices)
+    % At the last depth nothing is left, and nothing moves any more
+    final_vertices = template_vertices;
+else
+    % Calculate projection distance
+    additional_cutDistance = max(0, edgeCut - template_start_cut);
 
-% Determine final vertices
-final_vertices = template_vertices + newProjectionVectors{shape_index}*additional_cutDistance;
+    % Determine final vertices
+    final_vertices = template_vertices + newProjectionVectors{shape_index}*additional_cutDistance;
+end
 
 %% STEP 3. Convert the resulting verticies into the standard polytope form
 % Fill in the results
@@ -301,10 +317,14 @@ shrunkPolytope.vertices = final_vertices;
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 if flag_do_plot
-    figure(figNum);
-    grid on
-    hold on
-    axis equal
+    figHandle = figure(figNum);
+    axesHandle = figHandle.CurrentAxes;
+    if isempty(axesHandle)
+        axesHandle = axes('Parent',figHandle);
+    end
+    grid(axesHandle,'on');
+    hold(axesHandle,'on');
+    axis(axesHandle,'equal');
 
     % Plot the input unshrunkPolytope in red
     % fcn_MapGen_plotPolytopes(unshrunkPolytope,figNum,'r',2);
@@ -313,7 +333,7 @@ if flag_do_plot
     plotFormat.LineStyle = '-';
     plotFormat.Color = [1 0 0];
     fillFormat = [];
-    h_plot = fcn_MapGen_plotPolytopes(unshrunkPolytope, (plotFormat), (fillFormat), (figNum)); 
+    h_plot = fcn_MapGen_plotPolytopes(unshrunkPolytope, (plotFormat), (fillFormat), (figNum));
     set(h_plot,'DisplayName','Input: unshrunkPolytope');
 
     % plot the output polytope in blue
@@ -323,10 +343,10 @@ if flag_do_plot
     plotFormat.LineStyle = '-';
     plotFormat.Color = [0 0 1];
     fillFormat = [];
-    h_plot = fcn_MapGen_plotPolytopes(shrunkPolytope, (plotFormat), (fillFormat), (figNum)); 
+    h_plot = fcn_MapGen_plotPolytopes(shrunkPolytope, (plotFormat), (fillFormat), (figNum));
     set(h_plot,'DisplayName','Output: shrunkPolytope');
 
-    legend('Interpreter','none','Location','best');
+    legend(axesHandle,'Interpreter','none','Location','best');
 
 end
 

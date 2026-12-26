@@ -3,7 +3,7 @@ function occupancy_map = fcn_GridMapGen_generateRandomOccupancyMap_OLD(n,m,varar
 %
 % OCCUPANCY_MAP = fcn_GridMapGen_generateRandomOccupancyMap_OLD(N,M) returns an N-by-M
 % matrix containing 1's and 0's, with 1 being occupied and 0 clear. Default
-% values are used where 20% of the map is occupied, dilation is level 3.
+% values are used where 20% of the map is occupied, dilation is level 2.
 %
 % OCCUPANCY_MAP = fcn_GridMapGen_generateRandomOccupancyMap_OLD(N,M,R) allows the user to
 % specify the ratio of occupied elements to total elements. For example, if
@@ -44,14 +44,23 @@ function occupancy_map = fcn_GridMapGen_generateRandomOccupancyMap_OLD(n,m,varar
 %      for D = 1:levels
 %          shade = (levels-D)*0.75/levels;
 %          image(maps{D}+1); colormap([1 1 1; shade shade shade]); hold on;
-%          percent_occupied = fcn_generate_occupancy_stats(maps{D});
+%          percent_occupied = fcn_MapGen_gridDilateOccupancyStats(maps{D});
 %          title(sprintf('Percent occupied at dialation %d, r of %.2f: %.4f\n',D,r,percent_occupied));
 %          pause(1);
 %      end
 % 
 % This function was written on 2008_10_18 by Dr. Sean Brennan
-% Questions or comments? sbrennan@psu.edu 
+% Questions or comments? sbrennan@psu.edu
 %
+
+% REVISION HISTORY:
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The dilation no longer gets a figure number. It was in the place of the
+%   % left multiplier, so it was ignored, and since B036 it was an error
+%   % (B047). The maps are the same, and still no figure opens
+% - A map with the same number everywhere, and a ratio near 1, are no errors
+% - Header: the default dilation is 2; the example calls an existing function
 
 
 %% Check input arguments and, if needed, generate initial occupancy map
@@ -93,11 +102,17 @@ end
 % title(sprintf('Percent occupied at dialation %d, r of %.2f: %.4f\n',1,r,percent_occupied));
 
 %% Dilate on original random image with bad dialation function
-rand_map_d1 = fcn_MapGen_gridDilateByN(rand_map,dilation,18181);
+rand_map_d1 = fcn_MapGen_gridDilateByN(rand_map,dilation);
 
 %% Iterate to find the right value of r that preserves ratio
 low = min(min(rand_map_d1));
 high = max(max(rand_map_d1));
+
+% If every number is the same, nothing stands out, so nothing is occupied
+if low==high
+    occupancy_map = false(size(rand_map_d1));
+    return
+end
 
 levels = low:(high-low)/100:high;
 percentages = zeros(length(levels),1);
@@ -106,7 +121,11 @@ for i=1:length(levels)
     percentages(i) = fcn_MapGen_gridDilateOccupancyStats(temp_occupancy);
 end
 indices = find(percentages>r);
-r_d = levels(indices(1));
+if isempty(indices)
+    r_d = inf; % A ratio near 1: everything is occupied
+else
+    r_d = levels(indices(1));
+end
 
 
 %% Save final result

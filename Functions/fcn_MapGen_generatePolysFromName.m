@@ -35,12 +35,12 @@ function [polytopes,fig]=fcn_MapGen_generatePolysFromName(...
 %     map_name: string with map characteristic numbers seperated by indicating 
 %       letters. See details below.
 %
-%     plot_flag: a number. NOTE: it is checked, but not used. The map is
-%       plotted if a figure number is given, whatever plot_flag is
+%     plot_flag: a number that determines whether the map is plotted
+%       (1=Yes, anything else=No). A plot also needs a figure number, FigNum
 %
 %     disp_name: variable determining whether the map name is displayed on the plot
 %       (1=Yes), where the name goes (x,y), what color ([r g b]), and the font
-%       size (e.g. 12) 
+%       size (e.g. 12). If the first value is 1, all 7 values are needed 
 %
 %       Example [Yes, origin, red, size 12] = [1, 0 0, 1 0 0, 12]
 %
@@ -50,8 +50,8 @@ function [polytopes,fig]=fcn_MapGen_generatePolysFromName(...
 %
 %    (OPTIONAL INPUTS, given as Name=Value pairs)
 %
-%     FigNum: a figure number to plot results. Default is [], no plot. If
-%     set to -1, skips any input checking or debugging, no figures will be
+%     FigNum: a figure number to plot results, if plot_flag is 1. Default is
+%     [], no plot. If set to -1, skips any input checking or debugging, no figures will be
 %     generated, and sets up code to maximize speed.
 %
 %     LineSpec: text, the line specifications such as color, 'r', and line
@@ -115,6 +115,7 @@ function [polytopes,fig]=fcn_MapGen_generatePolysFromName(...
 %      fcn_MapGen_generatePolysFromSeedGeneratorNames
 %      fcn_MapGen_polytopesDeleteByAABB
 %      fcn_MapGen_polytopesShrinkToRadius
+%      fcn_MapGen_polytopesFillFieldsFromVertices
 %      fcn_MapGen_plotFormatFromText
 %      fcn_MapGen_plotPolytopes
 %
@@ -167,11 +168,23 @@ function [polytopes,fig]=fcn_MapGen_generatePolysFromName(...
 %   % they were accepted and not used
 % - Header says that plot_flag is checked, but not used
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - plot_flag has the effect that the header first gave it: the map is
+%   % plotted only if it is 1 (B037)
+% - A disp_name that starts with 1 but is too short is refused before
+%   % anything is plotted
+% - More than one space between the parts of map_name does no harm
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The costs come from the shrink seed in the name again, as the radii do.
+%   % The obstacles keep their cost while they are shrunk (B040), so the
+%   % costs of the tiling are taken off first (B050)
+% - A name without shrinking also gives the same costs each time
 
 % TO-DO:
 %
-% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
-% - decide: should plot_flag have an effect, or go?
+% (none)
 
 
 % The options are read here, and not in an arguments block, because a line
@@ -275,6 +288,12 @@ if (0==flag_max_speed)
             error('MapGen:generatePolysFromName:badPlotFlag','plot_flag must be one number.');
         end
 
+        % Check the disp_name input: numbers, and all 7 if it is to be shown
+        if ~isnumeric(disp_name) || isempty(disp_name) || (disp_name(1)==1 && (numel(disp_name)<7 || any(isnan(disp_name(1:7)))))
+            error('MapGen:generatePolysFromName:badDispName', ...
+                'disp_name must be 0, or 7 numbers: [1, x, y, red, green, blue, font size].');
+        end
+
         % Check the AxisLimits input, if given: 4 numbers, each start
         % smaller than its end
         if ~isempty(options.AxisLimits)
@@ -300,7 +319,7 @@ end
 
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
-if (0==flag_max_speed) && ~isempty(figNum)
+if (0==flag_max_speed) && ~isempty(figNum) && isequal(plot_flag,1)
     flag_do_plots = 1;
 end
 
@@ -315,7 +334,8 @@ end
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %% Split map_name
-split_name = split(map_name); % split name string at each space
+split_name = split(string(map_name)); % split name string at each space
+split_name = split_name(split_name~=""); % two spaces in a row leave an empty part
 
 %% Base Map Generation
 if sum(split_name=="HST")>0 % Check for Halton Set Tiling (HST) 
@@ -372,6 +392,7 @@ if sum(split_name=="SMV")>0 % check for shrinking to mean and variance (SMV)
         error('SMV is repeated in map_name')
     end
     % shrink based on the values following SMV
+    [trim_polytopes.cost] = deal([]); % new costs are made below, from the shrink seed
     rng(str2double(split_name(SMV_index+4))) % set the rng to the shrink seed
     polytopes = fcn_MapGen_polytopesShrinkToRadius(...
         trim_polytopes,str2double(...
@@ -381,7 +402,9 @@ if sum(split_name=="SMV")>0 % check for shrinking to mean and variance (SMV)
 % elseif % check for other shrink methods
     % trim polytopes
 else % no trim method specified
-    polytopes = trim_polytopes; % no shrinking so polytopes is the same
+    % No shrinking, so the polytopes are the same. Such a name has no seed for
+    % the random costs, so they are made from a fixed one
+    polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(trim_polytopes, CostSeed=0, FigNum=-1);
 end
 
 fig = []; % set value empty to return as default. Value is filled below if plotting is turned on

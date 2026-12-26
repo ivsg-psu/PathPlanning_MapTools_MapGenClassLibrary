@@ -149,6 +149,21 @@ Affects: W015, T003b.
 Why: (no reason given)
 Affects: W013.
 
+## D034 · 2026-12-26, between 00:09 and 00:20 ET · Sean Brennan
+"A: Wait for the fix (Recommended)": MapGen's next release waits until VertexSkeleton has released a fix of the endless loop (B055).  ← Q040. "A: Join the twin generators,B: Remove old shrinking copy": both go into the same release.  ← Q041. At 00:20: "Let's continue what we can while VertexSkeleton fixes the bug."
+Why: no release with a known bug (D032).
+Affects: W023, W024, B055.
+
+## D033 · 2026-12-25, between 23:11 and 23:26 ET · Sean Brennan
+"A: Keep its cost (Recommended)": a polytope keeps its cost when MapGen reshapes it; the pieces of a split one get their parent's.  ← Q038. "A: Error and deprecate (Recommended)": `fcn_MapGen_verticesCropToAABB` stops for a corner at infinity and names `fcn_MapGen_verticesCropCellToAABB`; `fcn_MapGen_verticesRemoveInfinite` moves to `Functions/DEPRECATED` and warns.  ← Q039
+Why: (no reason given)
+Affects: B040, B045, B046.
+
+## D032 · 2026-12-25 23:10 ET · Sean Brennan
+"Releases should not go out with known bugs, especially ones that are small and easy to fix.": all known bugs are fixed before a release is asked for; open bugs no longer wait for Sean's OK one at a time (that part of D009 ends).
+Why: "Sean is upset that MapGen just pushed out a release and left small bugs in that release. Please don't do this again." And at 23:17: "running a full test suite, checking all the demos, updating the README, and doing a fresh install verification, this is work that gets repeated each and every time a release takes place. This can be very costly - in time especially, but also in requiring attention and focus - for each release. So releases should try to be as complete as possible before starting such tests."
+Affects: W023, B031 to B042, L005, `CLAUDE.md` ("Before asking for a release").
+
 ## D031 · 2026-12-25, between 16:37 and 23:05 ET · Sean Brennan
 "B" (release now), "No need to ask RepoCensus about this.": the release without Geometry goes out without looking for repos that got it through MapGen.  ← Q037
 Why: "other repos should not be getting dependency installs "through" another dependency install. This is very poor coding practice and one that *should* intentionally cause error, if it is happening."

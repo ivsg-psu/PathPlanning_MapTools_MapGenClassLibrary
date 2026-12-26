@@ -17,6 +17,11 @@
 %   % an error, and which inputs are refused
 % - Each plotting case checks its own figure, not gcf
 % - Added TEST case 20008: the multipliers can be given back (B022)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20009 to 20011: one multiplier alone is refused, in
+%   % every form (B036); derivatives of orders 0 to 3 up to the edges; numbers
+%   % below 0 and whole-number types
 
 % TO-DO:
 %
@@ -58,7 +63,7 @@ figHandle = figure(figNum); clf(figHandle);
 derivativeOrder = 1;
 
 % The call, exactly as you would type it:
-%   inputMatrix     - the map, any numbers of 0 or larger
+%   inputMatrix     - the map, any numbers
 %   derivativeOrder - 1 for the first derivative, 2 for the second, ...
 %   FigNum          - the figure to plot into (omit it for no plot)
 [rowDerivative, colDerivative, leftDilationMultiplier, rightDilationMultiplier] = ...
@@ -290,9 +295,7 @@ assert(isequal(resultsByName,resultsByPosition));
 assert(isequal(NimagesByName,3)); % the input, and its two derivatives
 assert(isequal(NimagesByName, numel(findobj(figHandle,'Type','image'))));
 
-% With multipliers from an earlier call, the order is not used. (In fast
-% mode, since these multipliers have numbers below 0, which the input check
-% refuses)
+% With multipliers from an earlier call, the order is not used
 leftDilationMultiplier = resultsByName{3};
 rightDilationMultiplier = resultsByName{4};
 [rowDerivative, colDerivative] = fcn_MapGen_gridDilateDerivativeByN(inputMatrix, 7, ...
@@ -316,8 +319,8 @@ figNum = 20007;
 titleString = sprintf('TEST case: inputs that are refused');
 fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
 
-badMatrices = {[]; 1; [1 1 1]; [1; 1]; [0 1; 1 NaN]; [0 1; 1 -1]; ['ab';'cd']; {0 1; 1 0}; ones(3,3,2)};
-badOrders   = {[]; -1; 1.5; NaN; [1 1]; 'a'; true};
+badMatrices = {[]; 1; [1 1 1]; [1; 1]; [0 1; 1 NaN]; ['ab';'cd']; {0 1; 1 0}; ones(3,3,2)};
+badOrders   = {[]; -1; 1.5; NaN; [1 1]; 'a'; true; 3}; % 3 is too high for a 3x3 matrix
 for ith_case = 1:numel(badMatrices)
     fcn_INTERNAL_checkErrors({@() fcn_MapGen_gridDilateDerivativeByN(badMatrices{ith_case},1)}, {'badInputMatrix'});
 end
@@ -353,6 +356,60 @@ assert(isequal(rowDerivative,expectedRow) && isequal(colDerivative,expectedCol))
 [rowDerivative, colDerivative] = fcn_MapGen_gridDilateDerivativeByN(inputMatrix, 1, leftMultiplier, rightMultiplier);
 assert(isequal(rowDerivative,expectedRow) && isequal(colDerivative,expectedCol));
 [rowDerivative, colDerivative] = fcn_MapGen_gridDilateDerivativeByN(inputMatrix, 1, leftMultiplier, rightMultiplier, -1);
+assert(isequal(rowDerivative,expectedRow) && isequal(colDerivative,expectedCol));
+
+%% TEST case: one multiplier without the other is refused, in every form (B036)
+figNum = 20009;
+titleString = sprintf('TEST case: one multiplier without the other is refused, in every form (B036)');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+badCalls = {
+    @() fcn_MapGen_gridDilateDerivativeByN(eye(3),1,eye(3)),                                'badRightDilationMultiplier';
+    @() fcn_MapGen_gridDilateDerivativeByN(eye(3),1,eye(3),[]),                             'badRightDilationMultiplier';
+    @() fcn_MapGen_gridDilateDerivativeByN(eye(3),1,eye(3),[],-1),                          'badRightDilationMultiplier';
+    @() fcn_MapGen_gridDilateDerivativeByN(eye(3),1,LeftDilationMultiplier=eye(3),FigNum=-1), 'badRightDilationMultiplier';
+    @() fcn_MapGen_gridDilateDerivativeByN(eye(3),1,[],eye(3),-1),                          'badLeftDilationMultiplier'};
+fcn_INTERNAL_checkErrors(badCalls(:,1), badCalls(:,2));
+
+%% TEST case: derivatives of orders 0 to 3 are right up to the edges
+figNum = 20010;
+titleString = sprintf('TEST case: derivatives of orders 0 to 3 are right up to the edges');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% By hand: the second difference of r^2 is 2 everywhere, also at the edges
+[r, c] = ndgrid(1:6,1:7);
+[rowDerivative, colDerivative] = fcn_MapGen_gridDilateDerivativeByN(r.^2 + 3*c.^2, 2);
+assert(isequal(rowDerivative,2*ones(6,7)) && isequal(colDerivative,6*ones(6,7)));
+
+% Against MATLAB's diff, with the last row or column repeated
+inputMatrix = round(100*rand(RandStream('mt19937ar','Seed',2),6,7));
+for ith_order = 0:3
+    rowsToUse = [1:6-ith_order, repmat(6-ith_order,1,ith_order)];
+    colsToUse = [1:7-ith_order, repmat(7-ith_order,1,ith_order)];
+    if ith_order==0
+        expectedRow = inputMatrix; expectedCol = inputMatrix;
+    else
+        expectedRow = diff(inputMatrix,ith_order,1); expectedRow = expectedRow(rowsToUse,:);
+        expectedCol = diff(inputMatrix,ith_order,2); expectedCol = expectedCol(:,colsToUse);
+    end
+    [rowDerivative, colDerivative, leftMultiplier, rightMultiplier] = fcn_MapGen_gridDilateDerivativeByN(inputMatrix, ith_order);
+    assert(isequal(rowDerivative,expectedRow) && isequal(colDerivative,expectedCol));
+
+    % The same with the multipliers given back, whatever the order says
+    [rowDerivative, colDerivative] = fcn_MapGen_gridDilateDerivativeByN(inputMatrix, 5, leftMultiplier, rightMultiplier, -1);
+    assert(isequal(rowDerivative,expectedRow) && isequal(colDerivative,expectedCol));
+end
+
+%% TEST case: numbers below 0 and whole-number types are accepted
+figNum = 20011;
+titleString = sprintf('TEST case: numbers below 0 and whole-number types are accepted');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+inputMatrix = [1 2 4; 3 6 9; 5 7 9];
+[expectedRow, expectedCol] = fcn_MapGen_gridDilateDerivativeByN(inputMatrix, 1);
+[rowDerivative, colDerivative] = fcn_MapGen_gridDilateDerivativeByN(-inputMatrix, 1);
+assert(isequal(rowDerivative,-expectedRow) && isequal(colDerivative,-expectedCol));
+[rowDerivative, colDerivative] = fcn_MapGen_gridDilateDerivativeByN(uint8(inputMatrix), 1);
 assert(isequal(rowDerivative,expectedRow) && isequal(colDerivative,expectedCol));
 
 %% Fast Mode Tests

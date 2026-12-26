@@ -24,6 +24,9 @@
 % - Added TEST cases: the older form, both forms at once, and inputs
 %   % that are not allowed
 % - Checks each case's own figure, not the current one
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST case 20007: which costs are kept. Case 20006 also refuses 0 and -1
 
 % TO-DO:
 % 
@@ -251,7 +254,7 @@ goodInputs = {polytopes, 0.5};
 % Which input is wrong, the wrong values to try, and the end of the error ID
 wrongInputs = {
     1, {[], 5, 'text', struct()}, 'badPolytopes';
-    2, {[], [1 1], [1; 1], NaN, 'a', true, {1}, struct()}, 'badResolution'};
+    2, {[], [1 1], [1; 1], NaN, 0, -1, 'a', true, {1}, struct()}, 'badResolution'};
 for ith_row = 1:size(wrongInputs,1)
     wrongValues = wrongInputs{ith_row,2};
     for ith_value = 1:numel(wrongValues)
@@ -271,6 +274,28 @@ end
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
 assert(~any(figHandles==figNum));
+
+%% TEST case: costs are kept, a missing one is filled in, and random numbers are not used
+figNum = 20007;
+titleString = sprintf('TEST case: costs are kept, a missing one is filled in, and random numbers are not used');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% Two obstacles, each with its own cost
+polytopes = struct('vertices',{[0 0; 4 0; 4 1; 0 1; 0 0], [6 0; 8 0; 8 2; 6 2; 6 0]});
+polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, [], -1);
+polytopes(1).cost = 0.25;  polytopes(1).parent_poly_id = 7;
+polytopes(2).cost = 0.75;  polytopes(2).parent_poly_id = 9;
+
+stateBefore = rng;
+result = fcn_MapGen_polytopesIncreaseVertexCount(polytopes, 0.5);
+assert(isequal([result.cost],[0.25 0.75]));
+assert(isequal([result.parent_poly_id],[7 9]));
+
+polytopes(1).cost = [];
+result = fcn_MapGen_polytopesIncreaseVertexCount(polytopes, 0.5);
+assert(isscalar(result(1).cost) && isequal(result(2).cost,0.75));
+assert(isequal(stateBefore,rng));
+assert(isempty(fcn_MapGen_polytopesIncreaseVertexCount(polytopes([]), 0.5)));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q038 · S001 · W023 · D032 · T004 · B035 · L005 · R001**
+**ID ledger: next Q042 · S001 · W025 · D035 · T004 · B057 · L006 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
@@ -10,7 +10,7 @@
 ## Names
 - **MapGen**: this repo, MapGenClassLibrary: MATLAB code that builds polytope obstacle maps for testing path planners.
 - **GridMapGen**: the `GridMapGen/` folder of this repo: grid (occupancy) maps; its functions are named `fcn_MapGen_grid...`, and were `fcn_GridMapGen_...` until 2026-12-25.
-- **DebugTools, PathClass, Geometry, VertexSkeleton**: other IVSG libraries; the first three are installed with MapGen (`dependencies.json`).
+- **DebugTools, PathClass, VertexSkeleton**: other IVSG libraries, installed with MapGen (`dependencies.json`). **Geometry**: one more; MapGen does not use it (D030).
 - **IVSG template**: the lab's standard repo layout and install code, kept in the Templates repo (`Errata_MATLAB_Templates`); its **bootstrap block** is the install code copied verbatim into `script_demo_MapGen.m`.
 - **DemoScripts**: the folder of 13 demo scripts, started from the menu in `script_demo_MapGen.m`.
 - **Hidden run**: Claude's test runs in a separate MATLAB with no figure windows (`matlab -batch ... -noFigureWindows`).
@@ -18,15 +18,43 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 23:08*
+*As of: 2026-12-26 00:26*
 
-(no open cards; the next work is chosen from Someday)
+### #1 MapGen has no known bugs, and a release says so
+*MapGenClass_v2026_12_25b went out with four known small bugs, and eight more were in Claude's notes but not on the bug list. Sean was rightly upset (2026-12-25 23:10).*
+- **Status:** Waiting
+- **Goal:** G2
+- **What:** Fix every known bug, each with a test case; then a new release without a "Known problems" part.
+- **Why:** People who install the newest release get these bugs until then.
+- **How:** All bugs with a cause in MapGen are fixed (B031 to B054, B056), and every function but the three demo players has been run and reviewed. Left: B055, whose cause is in VertexSkeleton. Then, once: the full test suite, all demos, the README examples, and the install in a fresh copy (steps in `handoff.md`).
+- **Then:** Sean merges and releases.
+- **Next by:** Claude
+- **Next:** When card #2 is done: test with VertexSkeleton's new release, then the final checks.
+- **Waits on:** card #2 (Sean, Q040: the release waits for VertexSkeleton's fix)
+- **Sean's part:** Light: one merge, one release.
+- **Duration:** Claude 30 min for the final checks (a guess), Sean 10 min
+- **Can start:** when VertexSkeleton's fix is released
+- **As of:** 2026-12-26 00:26
+- **ID:** W023
+
+### #2 VertexSkeleton's skeleton never runs forever
+*MapGen's newer shrinking method uses it, and can hang with it on almost symmetric shapes.*
+- **Status:** Blocked
+- **Goal:** G2
+- **What:** Waiting on VertexSkeleton: REQ_MapGenClassLibrary_W024 (the endless loop; and two smaller faults that MapGen works around).
+- **Why:** A program that hangs is worse than one that stops with an error.
+- **Next by:** VertexSkeleton
+- **Next:** Its next session answers the request; then a release.
+- **Waits on:** the receipt in MapGen's mailbox
+- **Then:** Claude tests the new release with the shapes that looped, and closes B055.
+- **Sean's part:** Light: start a VertexSkeleton session, one release there.
+- **Duration:** Claude 10 min here, Sean 10 min
+- **Can start:** when that release is out
+- **As of:** 2026-12-26 00:08
+- **ID:** W024
 
 ## Someday
-- Fix B031 to B034 (see Bugs), found while the older faults were fixed
-- Two generators do the same: `fcn_MapGen_generatePolysFromTiling` and `fcn_MapGen_generatePolysFromVoronoiAABB` gave the same polytopes for 300 of 300 seed sets. Merge them?
 - Sean's own list of new features and clean-up is the TO-DO block of `script_demo_MapGen.m`, checked against the code on 2026-12-25
-- `Functions/DEPRECATED/` holds the older copy of the shrinking code, `fcn_MapGen_polytopeFindVertexSkeleton`; only other files in that folder call it
 - Blanks left in `CLAUDE.md`: Never open, where `LargeData/` is backed up; and is "x to the right, y up" right (marked there as a guess)?
 
 ## Waiting on the user
@@ -40,14 +68,12 @@
 - (none open; T003b, demo 6, passed 2026-12-25)
 
 ## Bugs (open)
-*Full B-items are kept here until closed (skill debugging). Fixing them waits on Sean's OK, one at a time (B004 and B005 fixed 2026-12-11, D009).*
-- B031 (found 2026-12-25, with B026) Crops in very small boxes can lose corners: in a box 0.01 wide, 14 of 158 crops by `fcn_MapGen_verticesCropToAABB` are wrong. Likely cause, by reading: the fixed 1e-7 tolerance in `fcn_MapGen_polytopeRemoveColinearVertices`. Expected: the size of the box does not matter
-- B032 (found 2026-12-25, with B025) `fcn_MapGen_generatePolysFromVoronoiAABBWithTiling` stops for a single seed point: `length(seedPoints)` where it needs the number of rows (lines 214 and 253). Expected: a map from one seed point
-- B033 (found 2026-12-25, with B024, by reading; not run) `fcn_MapGen_AABBprojectVectorTo` with snap type 1 chooses the "closest wall" by the angle from the middle of the box, so in a box that is not square it may not be the closest. Expected: the closest wall, or a header that says what is meant
-- B034 (found 2026-12-25, with B029) `fcn_MapGen_statsPolytopes` gives a wrong `average_vertex_angle` on stored maps 2, 3, 5, 6 and 8 (map 8: 114.9 degrees; its number of corners requires 94.3). Likely cause, not tested: outlines listed clockwise. Map 6 gave it before this batch too. Expected: the mean inside angle, whichever way the corners run
+*Full B-items are kept here until closed (skill debugging). Claude fixes them without waiting to be asked, and no release goes out while one is open (D032; `CLAUDE.md`, "Before asking for a release"; this replaces D009's "one at a time, with Sean's OK").*
+- **B055 (OPEN; found 2026-12-26 with B038)** Shrinking with 'nonconvex' can run forever for almost symmetric shapes with an inward corner, such as a turned shape with corners rounded to 6 decimals: 41 of 264 in a hard test. Cause: the main loop of VertexSkeleton's `fcn_VSkel_polytopeFindVertexSkeleton` does not check for NaN. It cannot be cured in MapGen: W024. Expected: an answer, or an error
 
 ## Rules learned (to place into the kit)
 *`L### (<who>, YYYY-MM-DD HH:MM) "<their words>" → proposed layer: global / skill / project`*
+- L005 (Sean, 2026-12-25 23:10) "Sean is upset that MapGen just pushed out a release and left small bugs in that release. Please don't do this again. Releases should not go out with known bugs, especially ones that are small and easy to fix." → proposed layer: global, and skill git-workflow (section 3 step 8, asking for a release): the three checks in this repo's `CLAUDE.md`, "Before asking for a release". What went wrong: Claude listed B031 to B034 as "for a later batch" and as "Known problems" in the release notes, never asked Sean about releasing with them, and left eight more faults (B035 to B042) in its subagents' reports, unrecorded
 - L004 (Sean, 2026-12-25, between 16:37 and 23:05) "other repos should not be getting dependency installs "through" another dependency install. This is very poor coding practice and one that *should* intentionally cause error, if it is happening." → proposed layer: skill (matlab-ivsg-style, and the Templates repo's rules for `dependencies.json`): a repo lists every library that its own code calls
 - L003 (Sean, 2026-12-25 15:06) "Please request read access for entire folder, not each file one-at-a-time" → proposed layer: skill (folder-access): when the user names a folder outside the session, ask for the whole folder once, before the first read
 - L002 (Sean, 2026-12-25 02:31) "Many of the demos use dotted lines. These should be avoided as it's easy to mistake these for objects that are very thin and aligned with each other, with gaps." → proposed layer: skill (demo rules, in the Templates repo). Applied in W016
@@ -64,6 +90,35 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] B056 (found 2026-12-26) Seven functions in `Functions/DEPRECATED` stopped when they plotted, since they called `fcn_MapGen_plotPolytopes` in the form it had until 2025; three test scripts there made outdated calls. Older than this batch. Fixed; the 13 test scripts there pass, 226 of 226 (claude/2026-12-25-fix-known-bugs, 2026-12-26)
+- [x] Q041, both items (D034): `fcn_MapGen_generatePolysFromTiling` calls `fcn_MapGen_generatePolysFromVoronoiAABB` (1600 of 1600 maps the same to the bit; check: scratch `claudeRun_W025twins`), and the older copy of the shrinking code is removed (claude/2026-12-25-fix-known-bugs, 2026-12-26)
+
+*B031 to B054 below: fixed on `claude/2026-12-25-fix-known-bugs`, each with a TEST case where its file has a test script; the merge is card #1. Texts as they were recorded, so some causes are first guesses.*
+- [x] B031 (found 2026-12-25, with B026) Crops in very small boxes can lose corners: in a box 0.01 wide, 14 of 158 crops by `fcn_MapGen_verticesCropToAABB` are wrong. Likely cause, by reading: the fixed 1e-7 tolerance in `fcn_MapGen_polytopeRemoveColinearVertices`. Expected: the size of the box does not matter
+- [x] B032 (found 2026-12-25, with B025) `fcn_MapGen_generatePolysFromVoronoiAABBWithTiling` stops for a single seed point: `length(seedPoints)` where it needs the number of rows (lines 214 and 253). Expected: a map from one seed point
+- [x] B033 (found 2026-12-25, with B024, by reading; not run) `fcn_MapGen_AABBprojectVectorTo` with snap type 1 chooses the "closest wall" by the angle from the middle of the box, so in a box that is not square it may not be the closest. Expected: the closest wall, or a header that says what is meant
+- [x] B034 (found 2026-12-25, with B029) `fcn_MapGen_statsPolytopes` gives a wrong `average_vertex_angle` on stored maps 2, 3, 5, 6 and 8 (map 8: 114.9 degrees; its number of corners requires 94.3). Likely cause, not tested: outlines listed clockwise. Map 6 gave it before this batch too. Expected: the mean inside angle, whichever way the corners run
+- [x] B035 (seen 2026-12-25, W010; recorded 23:10) `fcn_MapGen_plotPolytopes` draws only the first polytope of a column array (N-by-1). Expected: all of them
+- [x] B036 (seen 2026-12-25, W010; recorded 23:10) `fcn_MapGen_gridDilateByN` and `fcn_MapGen_gridDilateDerivativeByN`, called with 3 inputs, silently ignore the left multiplier. Expected: it is used, or an error says that both are needed
+- [x] B037 (seen 2026-12-25, W010; recorded 23:10) `fcn_MapGen_generatePolysFromName` checks its input `plot_flag` but never uses it. Expected: it does what its header says
+- [x] B038 (seen 2026-12-25, W013; recorded 23:10) Shrinking with 'convex' gives NaN corners, without an error, for a polytope with an extra corner on a straight side, at every cut. Expected: the right shape
+- [x] B039 (seen 2026-12-25, W013; recorded 23:10) `fcn_MapGen_polytopesShrinkEvenly` and `fcn_MapGen_polytopesShrinkToGapSize` with 'convex' stop on stored map 8 ("dissimilar structures": it lacks some fields), and with a subscript error on an empty map. Expected: map 8 shrinks if its outlines are convex, else the error says why; an empty map gives an empty map
+- [x] B040 (seen 2026-12-25, W013; recorded 23:10) Shrinking replaces the `cost` of every polytope by a new random number. Expected: the obstacle keeps its cost. Other functions that change polytopes may do the same
+- [x] B041 (seen 2026-12-25; recorded 23:10) Wrong texts: the header of `fcn_MapGen_polytopesShrinkEvenly` recommends `fcn_MapGen_polytopesShrinkEvenlyForConcave`, which does not exist; switched-off code in `fcn_MapGen_generatePolysFromVoronoiAABBWithTiling` calls a removed function; `README.md` uses old function names, such as `fcn_MapGen_isWithinAABB`
+- [x] B042 (seen 2026-12-25, W013; recorded 23:10) Shrinking with 'convex': a shape that collapses to a line gets too large a final depth (a 2 by 1 rectangle is flat at 0.5, but is listed to 1), so cuts in between return a shortening line. The cause is in VertexSkeleton's convex-only function. Expected: nothing is left past the depth where the shape is flat
+- [x] B043 (found 2026-12-25 with B033, by reading) `fcn_MapGen_AABBsnapTo` with snap type 1 chooses the wall by angle too, so in a box that is not square it may not be the closest. Expected: the closest wall
+- [x] B044 (found 2026-12-25 with B033, by reading) `fcn_MapGen_AABBsnapTo` accepts snap types that do not exist. Expected: an error
+- [x] B045 (found 2026-12-25 with B043) `fcn_MapGen_verticesCropToAABB` with a corner at infinity gives a wrong crop most of the time: in a 1 by 1 box, 228 of 251 cells, typically by 25 to 40% of the area. Cause: the directions of the two endless edges are not among its inputs, so it guesses them. Expected: an error that names the right function (Q039 A)
+- [x] B046 (found 2026-12-25 with B043, by reading; how often it is wrong is not measured) `fcn_MapGen_verticesRemoveInfinite` replaces corners at infinity by guesses as well; those guesses were the cause of B012. Expected: a warning (Q039 A)
+- [x] B047 (found 2026-12-25 with B036) `GridMapGen/fcn_GridMapGen_generateRandomOccupancyMap_OLD.m` passes a figure number where the left multiplier goes (line 96); this was ignored before, and stops since B036 is fixed. Expected: it runs
+- [x] B048 (found 2026-12-25 with B036) `fcn_MapGen_gridDilateOccupancyByN` accepts numbers other than 0 and 1, and then sets neighbouring cells to 1. Expected: an error, since its header asks for 0 and 1
+- [x] B049 (found 2026-12-25 with B045, by reading; not known whether it can happen) `fcn_MapGen_generatePolysFromVoronoiAABBWithTiling` stores a corner that is more than 1e7 box sizes away as infinity. Expected: every polytope of the map has finite corners
+- [x] B050 (found 2026-12-25 with B040, caused by its fix; not in any release) `fcn_MapGen_polytopeMapGen` and `fcn_MapGen_generatePolysFromName` set their random seed only just before shrinking, so, now that costs are kept, the same seed or name gives other costs each time. Expected: the same map, costs included
+- [x] B051 (found 2026-12-25 with B050, by reading; then reproduced as fixed) `GUIs/script_ui_manuallyDefineMapLayers.m` could not flatten the drawn map: the older function it called for the costs, `Functions/DEPRECATED/fcn_polytope_editing_set_all_costs`, stored a whole structure as the cost. It also stopped for shapes with an inward corner, and at layers 12, 18 and so on. Expected: it runs; check: scratch `claudeRun_B051gui`
+- [x] B052 (found 2026-12-25 with B034, by reading) `fcn_MapGen_polytopesPredictUnoccupancyRatio` divides lists as matrices in two places, so its kite areas and its gap scaling are wrong. Expected: element by element
+- [x] B053 (found 2026-12-25 with B049, by reading) `fcn_MapGen_verticesCropCellToAABB` merges corners closer than 1e-9 of the box's longer side, which in extremely long boxes can be real corners. Expected: only equal corners are merged
+- [x] B054 (found 2026-12-25 with B049, by reading) `fcn_MapGen_AABBConvertToWalls` and `fcn_MapGen_verticesCropToAABB` plot boxes far from the origin very small. Expected: the box fills the plot
+
 - [x] W022 (card "The converted functions, the new shrinking and nine fixes are released as MapGenClass_v2026_12_25b"): notes merged by Sean as pull request #19 (2bf89c5) and released; checked on GitHub: a full release, marked Latest, its tag on 2bf89c5 (2026-12-25)
 
 *The next six lines: merged into main by Sean as pull request #18 (2d9361b), 2026-12-25. Full test suite: 1100 of 1100, without DebugTools and Geometry; all 13 demos and both grid demos pass.*

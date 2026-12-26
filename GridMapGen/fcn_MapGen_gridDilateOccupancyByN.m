@@ -26,7 +26,8 @@ function [dilatedMatrix, dilationIndicesNearby] = ...
 %
 % INPUTS:
 %
-%     occupancyMatrix: N-by-M matrix
+%     occupancyMatrix: N-by-M matrix of zeros and ones, or true and false.
+%     (For a map of other numbers, give for example map>0)
 %
 %     dilationLevel: number of cells (or pixels) to dilate by
 %
@@ -86,6 +87,13 @@ function [dilatedMatrix, dilationIndicesNearby] = ...
 %   % position, still works
 % - Checks its inputs with MATLAB's own functions, not with DebugTools
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Works for a dilation level of 0, and for one as large as the matrix or
+%   % larger; it stopped with an error
+% - In a matrix with few rows, a large dilation could fill cells that are
+%   % farther away than the dilation level
+% - Refuses numbers other than 0 and 1, for which it does not work (B048)
 
 % TO DO
 % -- none
@@ -167,11 +175,11 @@ if (0==flag_max_speed)
         % arguments block above
 
         % Check the occupancyMatrix input: 2 or more rows and columns of
-        % numbers (or true and false), 0 or larger
+        % zeros and ones (or true and false)
         if ~(isnumeric(occupancyMatrix) || islogical(occupancyMatrix)) || ~ismatrix(occupancyMatrix) || any(size(occupancyMatrix)<2) ...
-                || any(isnan(occupancyMatrix),'all') || any(occupancyMatrix<0,'all')
+                || ~all(occupancyMatrix==0 | occupancyMatrix==1,'all')
             error('MapGen:gridDilateOccupancyByN:badOccupancyMatrix', ...
-                'occupancyMatrix must have 2 or more rows and 2 or more columns of numbers, 0 or larger, with no NaN.');
+                'occupancyMatrix must have 2 or more rows and 2 or more columns, and only zeros and ones (or true and false).');
         end
 
         % Check the dilationLevel input: one whole number, 0 or larger
@@ -290,6 +298,12 @@ end % Ends the function
 %% fcn_INTERNAL_calcNearbyIndices
 function dilationIndicesNearby = fcn_INTERNAL_calcNearbyIndices(n,m, dilationLevel)
 
+% A dilation of 0 changes no other cells. A 0 in the result means "no cell"
+if 0==dilationLevel
+    dilationIndicesNearby = zeros(1,n*m);
+    return
+end
+
 % Create a matrix of indices where each entry is the actual index value
 % in the subscript to ind form. In other words, each entry is its row
 % value added with (columnNumber - 1 ) * rowDepth
@@ -349,6 +363,7 @@ offsetsToAdd = repmat(allShiftedIndices,1,n*m);
 % Fix rows
 edgeValuesRows = [1:centerIndex, n-centerIndex+1:n];
 edgeValuesRows = unique(edgeValuesRows);
+edgeValuesRows = edgeValuesRows(edgeValuesRows>=1 & edgeValuesRows<=n); % A large dilation reaches beyond the matrix
 
 for ith_row_index = 1:length(edgeValuesRows)
     ith_row = edgeValuesRows(ith_row_index);
@@ -389,9 +404,10 @@ for ith_row_index = 1:length(edgeValuesRows)
 
         % Returns values in thisOffsets that are NOT in
         % validValuesInMask
-        [~,badIndices] = setdiff(thisOffsets,validValuesInMask);
+        % (The same offset can be in the list more than
+        % once, in a matrix with few rows, so mark every one of them)
         goodVector = thisOffsets;
-        goodVector(badIndices,1) = -inf;
+        goodVector(~ismember(thisOffsets,validValuesInMask),1) = -inf;
         offsetsToAdd(:,thisIndex) = goodVector;
 
     end
@@ -401,6 +417,7 @@ end
 % Fix columns
 edgeValuesCols = [1:centerIndex, m-centerIndex+1:m];
 edgeValuesCols = unique(edgeValuesCols);
+edgeValuesCols = edgeValuesCols(edgeValuesCols>=1 & edgeValuesCols<=m); % A large dilation reaches beyond the matrix
 
 for jth_col_index = 1:length(edgeValuesCols)
     jth_col = edgeValuesCols(jth_col_index);
@@ -441,9 +458,8 @@ for jth_col_index = 1:length(edgeValuesCols)
 
         % Returns values in thisOffsets that are NOT in
         % validValuesInMask
-        [~,badIndices] = setdiff(thisOffsets,validValuesInMask);
         goodVector = thisOffsets;
-        goodVector(badIndices,1) = -inf;
+        goodVector(~ismember(thisOffsets,validValuesInMask),1) = -inf;
         offsetsToAdd(:,thisIndex) = goodVector;
 
     end

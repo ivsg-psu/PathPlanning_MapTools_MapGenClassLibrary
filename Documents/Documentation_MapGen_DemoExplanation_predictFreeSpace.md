@@ -22,7 +22,7 @@ demoStartPanel = 4; script_demo_MapGen_predictFreeSpace
 | 3 of 6 | Around each obstacle, the free space is a strip half a gap wide (green). So the first prediction is: half the gap, times the length of all the edges. | The strips of two neighbors together fill the gap between them. |
 | 4 of 6 | That leaves out a small piece at every corner (orange). The second prediction adds those. | The orange pieces are where the strips of one obstacle do not meet. |
 | 5 of 6 | The free space, measured and predicted, for each gap. | Both predictions start out right, and fall behind as the gap grows. |
-| 6 of 6 | At the narrowest gap, the predictions are off by 0.7% and 0.2% of the box (without and with corners); at the widest, by 40% and 17%. | Look at the last map of panel 2: some obstacles have almost vanished. Trust them for narrow gaps only. As obstacles shrink, their short edges vanish, and the predictions come out too low. |
+| 6 of 6 | At the narrowest gap, the predictions are off by 0.7% and 0.1% of the box (without and with corners); at the widest, by 40% and 14%. | Look at the last map of panel 2: some obstacles have almost vanished. Trust them for narrow gaps only. As obstacles shrink, their short edges vanish, and the predictions come out too low. |
 
 ## The idea
 

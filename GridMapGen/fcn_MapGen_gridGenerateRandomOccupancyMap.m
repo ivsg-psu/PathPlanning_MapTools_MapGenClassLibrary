@@ -31,7 +31,7 @@ function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilation
 %     MapSize, [nRows mCols]: lets user specify the number of rows and
 %     columns in the output matrix. Defaults to 100x100 if no input given.
 %
-%     OccupancyRatio, (1x1 value between 0 and 1): allows the user to specify the
+%     OccupancyRatio, (1x1 value larger than 0, at most 1): allows the user to specify the
 %     ratio of occupied elements to total elements. For example, if R =
 %     0.5, then 50% of the elements will be occupied. The default value is
 %     0.2, which is approximately 20% occupied.
@@ -51,6 +51,7 @@ function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilation
 %
 %     LeftDilationMultiplier,  [nRows nRows]; See fcn_MapGen_gridDilateByN
 %     RightDilationMultiplier, [mCols mCols]; See fcn_MapGen_gridDilateByN
+%     Give both multipliers, or none.
 %
 %     ThresholdForced, (1x1 scalar): allows user to give a user-defined
 %     threshold for occupancy calculation, instead of using the optimized
@@ -130,6 +131,14 @@ function [occupancyMatrix, randomMatrixDilated, optimizedThreshold, leftDilation
 % - Options can be written as MapSize=[50 50]; 'mapSize',[50 50] still works
 % - Checks its inputs with MATLAB's own functions, not with DebugTools
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - A SeedMap matrix with the same number everywhere gives an empty map; it
+%   % stopped with an error. One of whole-number type, such as uint8, works
+% - Checks the two multipliers: both or none, and their sizes (B036). One
+%   % alone was ignored without a word
+% - An OccupancyRatio above 1 is refused, as the header says
+% - The text in the plot is inside the axes for small maps too
 
 % TO DO
 % -- none
@@ -214,11 +223,11 @@ if (0==flag_max_speed)
             end
         end
 
-        % Check the OccupancyRatio input: 1 number, larger than 0
+        % Check the OccupancyRatio input: 1 number, larger than 0, at most 1
         if ~isempty(occupancyRatio)
-            if ~isnumeric(occupancyRatio) || ~isscalar(occupancyRatio) || ~(occupancyRatio>0)
+            if ~isnumeric(occupancyRatio) || ~isscalar(occupancyRatio) || ~(occupancyRatio>0) || occupancyRatio>1
                 error('MapGen:gridGenerateRandomOccupancyMap:badOccupancyRatio', ...
-                    'OccupancyRatio must be one number larger than 0.');
+                    'OccupancyRatio must be one number larger than 0, and at most 1.');
             end
         end
 
@@ -265,6 +274,19 @@ elseif ~isempty(seedMap)
     mapSize = size(seedMap); % The matrix gives the size, also if there is a MapSize
 end
 
+% Check the multipliers: both or none, and square, with as many rows and
+% columns as the map. (Only here is the size of the map known)
+if (0==flag_max_speed) && (1==flag_check_inputs) && ~(isempty(leftDilationMultiplierInput) && isempty(rightDilationMultiplierInput))
+    if ~isequal(size(leftDilationMultiplierInput),mapSize([1 1]))
+        error('MapGen:gridGenerateRandomOccupancyMap:badLeftDilationMultiplier', ...
+            'LeftDilationMultiplier must be a square matrix with as many rows as the map. Give both multipliers, or none.');
+    end
+    if ~isequal(size(rightDilationMultiplierInput),mapSize([2 2]))
+        error('MapGen:gridGenerateRandomOccupancyMap:badRightDilationMultiplier', ...
+            'RightDilationMultiplier must be a square matrix with as many columns as the map. Give both multipliers, or none.');
+    end
+end
+
 % Does user want to show the plots?
 flag_do_plots = 0; % Default is to NOT show plots
 if (0==flag_max_speed) && ~isempty(figNum)
@@ -297,6 +319,7 @@ initialOccupancyMap = seedMap> (1-occupancyRatio);
 % Display occupancyMap (for debugging)?
 if flag_do_debug
     debugFigure = figure(debug_figNum);
+    clf(debugFigure);
     set(debugFigure,'Name','Original Random','NumberTitle','off', 'Position',[88 326 592 317])
     debugAxes = axes('Parent',debugFigure);
     image(debugAxes,initialOccupancyMap+1);
@@ -338,7 +361,11 @@ else
     high = max(max(randomMatrixDilated));
 
     % Find 100 levels between high and low value
-    levels = low:(high-low)/100:high;
+    if high>low
+        levels = low:(high-low)/100:high;
+    else
+        levels = high; % The same number everywhere: nothing is above it
+    end
 
     % Loop through levels, saving results into percentages array
     percentages = zeros(length(levels),1);
@@ -411,11 +438,11 @@ if flag_do_plots
     colormap(axesHandle, [1 1 1;0 0 0])
 
     percentOccupied = fcn_MapGen_gridDilateOccupancyStats(occupancyMatrix, -1);
-    text(axesHandle,20,80,sprintf([...
+    text(axesHandle,0.2,0.2,sprintf([...
         'Percent occupied: %.1f %%\n' ...
         '\t dialation: %.0d,\n' ...
         '\t target occupancyRatio: of %.0f%%'],percentOccupied*100, dilationLevel, occupancyRatio*100),...
-        'BackgroundColor',[1 1 1],'FontSize',10);
+        'Units','normalized','BackgroundColor',[1 1 1],'FontSize',10);
     title(axesHandle,'occupancyMatrix','FontSize',10);
 
 end % Ends the flag_do_plot if statement

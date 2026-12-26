@@ -1,12 +1,10 @@
 function shrunkPolytopes  = fcn_MapGen_polytopesShrinkEvenly( unshrunkPolytopes, cutDistance, figNum, options)
-% fcn_MapGen_polytopesShrinkEvenly shrinks all polytopes in a a polytope array 
-% 
+% fcn_MapGen_polytopesShrinkEvenly shrinks all polytopes in a a polytope array
+%
 % Loops through polytopes, shrinking each by the same cutDistance on all sides.
-% 
-% NOTE: There can be counterintuitive behavior with non-convex polytopes
-% that can be avoided by using fcn_MapGen_polytopesShrinkEvenlyForConcave
-% which implements MATLAB's polyshape object and polybuffer method (object
-% function).
+%
+% NOTE: polytopes with a corner that points inward need
+% SkeletonMethod='nonconvex', see below.
 %
 % FORMAT:
 %
@@ -20,7 +18,7 @@ function shrunkPolytopes  = fcn_MapGen_polytopesShrinkEvenly( unshrunkPolytopes,
 %
 %     unshrunkPolytopes: an array 'polytopes' type that stores the
 %     polytopes to be shrunk. Each polytope's fields are defined in
-%     fcn_MapGen_polytopeFillEmptyPoly 
+%     fcn_MapGen_polytopeFillEmptyPoly
 %
 %     cutDistance: distance to shrink the polytopes. This is the "cut"
 %     taken from each side of each polytope
@@ -33,7 +31,8 @@ function shrunkPolytopes  = fcn_MapGen_polytopesShrinkEvenly( unshrunkPolytopes,
 %       'convex' (default): for convex polytopes only. The output has as
 %       many polytopes as the input, in the same order. If a polytope is
 %       cut until nothing is left, it stays in the list with NaN corners and
-%       area 0. One polytope that is not convex stops the whole call.
+%       area 0. One polytope that is not convex stops the whole call; the
+%       error says which one.
 %
 %       'nonconvex': also for polytopes with inward corners. It is several
 %       times slower. NOTE that THE NUMBER OF POLYTOPES CAN CHANGE: a
@@ -42,9 +41,10 @@ function shrunkPolytopes  = fcn_MapGen_polytopesShrinkEvenly( unshrunkPolytopes,
 %       a 1-by-0 structure array (check it with isempty). The pieces are in
 %       the order of the polytopes they came from, and the field
 %       parent_poly_id of each piece is the index of that polytope in
-%       unshrunkPolytopes. (A parent_poly_id of the input is replaced.) A
-%       polytope whose corners are already NaN is given back unchanged,
-%       except for its parent_poly_id.
+%       unshrunkPolytopes. (A parent_poly_id of the input is replaced.)
+%
+%     With both methods, a polytope whose corners are already NaN is kept in
+%     the list, not shrunk.
 %
 %     FigNum: a figure number to plot results. Default is [] (no figure).
 %     If set to -1, skips any input checking or debugging, no figures will
@@ -52,15 +52,18 @@ function shrunkPolytopes  = fcn_MapGen_polytopesShrinkEvenly( unshrunkPolytopes,
 %
 % OUTPUTS:
 %
-%     shrunkPolytopes: structure array of shrunk polytopes. With
+%     shrunkPolytopes: 1-by-N structure array of shrunk polytopes. With
 %     'nonconvex', there can be more or fewer than in the input: see above.
+%     No polytopes in gives a 1-by-0 structure array. Each polytope keeps its
+%     cost, also the pieces of one that splits. Random numbers are used only
+%     for polytopes without a cost.
 %
 % DEPENDENCIES:
 %
 %     fcn_MapGen_checkPolytopes
 %     fcn_MapGen_polytopeShrinkEvenly
-%     fcn_MapGen_polytopeFillEmptyPoly           (for 'nonconvex')
-%     fcn_MapGen_polytopesFillFieldsFromVertices (for 'nonconvex')
+%     fcn_MapGen_polytopeFillEmptyPoly
+%     fcn_MapGen_polytopesFillFieldsFromVertices
 %     fcn_MapGen_plotPolytopes
 %
 % EXAMPLES:
@@ -77,7 +80,7 @@ function shrunkPolytopes  = fcn_MapGen_polytopesShrinkEvenly( unshrunkPolytopes,
 %
 % 2025_07_29 by Sean Brennan, sbrennan@psu.edu
 % - first write of script
-% 
+%
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - Updated rev history to be in Markdown format
 % - Replaced fig_+num with figNum
@@ -89,9 +92,18 @@ function shrunkPolytopes  = fcn_MapGen_polytopesShrinkEvenly( unshrunkPolytopes,
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
 % - New option SkeletonMethod: 'nonconvex' also shrinks polytopes with
 %   % inward corners. The number of polytopes can then change
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - With 'convex', these work too: polytopes that lack some fields, such as
+%   % those of stored map 8, a map without polytopes, polytopes of NaN
+%   % corners, and polytopes in a column, of which only the first was
+%   % shrunk (B039)
+% - The error for a polytope that is not convex says which one it is
+% - Header names SkeletonMethod='nonconvex', not a function that does not
+%   % exist (B041)
 
 % TO-DO:
-% 
+%
 % 2025_11_20 by Sean Brennan, sbrennan@psu.edu
 % - fill in to-do items here.
 
@@ -169,7 +181,7 @@ if (0==flag_max_speed)
         fcn_MapGen_checkPolytopes(unshrunkPolytopes, 'polytopesShrinkEvenly');
 
         % Check the cutDistance input: one number, zero or more
-        if ~isnumeric(cutDistance) || ~isscalar(cutDistance) || isnan(cutDistance) || cutDistance<0
+        if ~isnumeric(cutDistance) || ~isscalar(cutDistance) || ~isreal(cutDistance) || isnan(cutDistance) || cutDistance<0
             error('MapGen:polytopesShrinkEvenly:badCutDistance', ...
                 'cutDistance must be one number, zero or more.');
         end
@@ -179,9 +191,9 @@ end
 
 % Which method? This is checked in fast mode too, since it takes no time
 if strcmpi(options.SkeletonMethod,'convex')
-    flagUseConvexMethod = true;
+    skeletonMethod = 'convex';
 elseif strcmpi(options.SkeletonMethod,'nonconvex')
-    flagUseConvexMethod = false;
+    skeletonMethod = 'nonconvex';
 else
     error('MapGen:polytopesShrinkEvenly:badSkeletonMethod', ...
         'SkeletonMethod must be ''convex'' or ''nonconvex''.');
@@ -205,23 +217,44 @@ end
 %See: http://patorjk.com/software/taag/#p=display&f=Big&t=Main
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
-if flagUseConvexMethod
-    Npolytopes = size(unshrunkPolytopes,2);
-    shrunkPolytopes(Npolytopes) = unshrunkPolytopes(1); % both structures will be the same size
-
-    for ith_poly = 1:Npolytopes % check each polytope
-
-        % fill in other fields from the vertices field
-        temp = fcn_MapGen_polytopeShrinkEvenly(...
-            unshrunkPolytopes(ith_poly),...
-            cutDistance,...
-            (-1));
-
-        shrunkPolytopes(ith_poly) = temp;
+Npolytopes = numel(unshrunkPolytopes);
+results = cell(1,Npolytopes); % what is left of each: with 'nonconvex' none, one or several
+flagIsKept = false(1,Npolytopes);
+for ith_poly = 1:Npolytopes
+    if any(isnan(unshrunkPolytopes(ith_poly).vertices),'all')
+        % Degenerate: there is nothing to shrink, so it is kept as it is
+        flagIsKept(ith_poly) = true;
+        pieces = unshrunkPolytopes(ith_poly);
+    else
+        try
+            pieces = fcn_MapGen_polytopeShrinkEvenly(unshrunkPolytopes(ith_poly), ...
+                cutDistance, SkeletonMethod=skeletonMethod, FigNum=-1);
+        catch ME
+            if ~strcmp(ME.identifier,'MapGen:polytopeShrinkEvenly:notConvex')
+                rethrow(ME);
+            end
+            error(ME.identifier,'Polytope %.0f of %.0f: %s', ith_poly, Npolytopes, ME.message);
+        end
     end
-else
-    shrunkPolytopes = fcn_INTERNAL_shrinkNonconvex(unshrunkPolytopes, cutDistance);
+    if strcmp(skeletonMethod,'nonconvex') && ~isempty(pieces)
+        [pieces.parent_poly_id] = deal(ith_poly);
+    end
+    results{ith_poly} = pieces;
 end
+
+% Shrinking fills in fields that a polytope lacks. Those that were kept need
+% the same fields, empty, to fit into one list with the others
+if Npolytopes==0 || any(flagIsKept)
+    template = fcn_INTERNAL_shrunkTemplate(unshrunkPolytopes);
+    for ith_poly = find(flagIsKept)
+        for missingField = setdiff(fieldnames(template), fieldnames(results{ith_poly}))'
+            results{ith_poly}.(missingField{1}) = [];
+        end
+        results{ith_poly} = orderfields(results{ith_poly}, template);
+    end
+    results = [{template(1,[])} results];
+end
+shrunkPolytopes = [results{:}];
 
 %§
 %% Plot the results (for debugging)?
@@ -248,8 +281,11 @@ if flag_do_plots
     plotFormat.LineStyle = '-';
     plotFormat.Color = [1 0 0];
     fillFormat = [];
-    h_plot = fcn_MapGen_plotPolytopes(unshrunkPolytopes, (plotFormat), (fillFormat), (figNum)); 
-    set(h_plot,'DisplayName','unshrunkPolytopes')
+    if ~isempty(unshrunkPolytopes)
+        % (:)' makes a row: a column would be drawn only in part
+        h_plot = fcn_MapGen_plotPolytopes(unshrunkPolytopes(:)', (plotFormat), (fillFormat), (figNum));
+        set(h_plot,'DisplayName','unshrunkPolytopes')
+    end
 
     if ~isempty(shrunkPolytopes) % 'nonconvex' can leave nothing to plot
         plotFormat.LineWidth = 2;
@@ -261,7 +297,9 @@ if flag_do_plots
         set(h_plot,'DisplayName','shrunkPolytopes')
     end
 
-    legend(axesHandle,'Interpreter','none','Location','best');
+    if ~isempty(unshrunkPolytopes)
+        legend(axesHandle,'Interpreter','none','Location','best');
+    end
     box(axesHandle,'on')
     xlabel(axesHandle,'X Position')
     ylabel(axesHandle,'Y Position')
@@ -287,40 +325,22 @@ end % Ends the function
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
-%% fcn_INTERNAL_shrinkNonconvex
-function shrunkPolytopes = fcn_INTERNAL_shrinkNonconvex(unshrunkPolytopes, cutDistance)
-% Shrinks each polytope with the 'nonconvex' method, which gives none, one or
-% several pieces, and joins all pieces into one list. Each piece gets the
-% index of the polytope it came from as its parent_poly_id.
-
-% The fields that a shrunk polytope has, from a triangle in place of the
-% first polytope. An empty list and polytopes that are kept get these too.
-template = unshrunkPolytopes(1:min(1,numel(unshrunkPolytopes)));
-if isempty(template)
-    template = fcn_MapGen_polytopeFillEmptyPoly(-1);
+%% fcn_INTERNAL_shrunkTemplate
+function template = fcn_INTERNAL_shrunkTemplate(unshrunkPolytopes)
+% One polytope with the fields that a shrunk polytope of this map has: a
+% triangle in place of the first polytope. A map without polytopes keeps its
+% own fields, and gets those that are filled in.
+if isempty(unshrunkPolytopes)
+    if isstruct(unshrunkPolytopes)
+        names = fieldnames(unshrunkPolytopes)';
+        template = cell2struct(cell(numel(names),1), names, 1);
+    else
+        template = fcn_MapGen_polytopeFillEmptyPoly(-1);
+    end
+else
+    template = unshrunkPolytopes(1);
 end
 template.vertices = [0 0; 1 0; 0 1; 0 0];
-template = fcn_MapGen_polytopesFillFieldsFromVertices(template, 1, -1);
-
-results = cell(1,numel(unshrunkPolytopes));
-for ith_poly = 1:numel(unshrunkPolytopes)
-    if any(isnan(unshrunkPolytopes(ith_poly).vertices),'all')
-        % Degenerate: there is nothing to shrink, so it is kept as it is.
-        % Add the fields it lacks, empty, so that it fits into the list
-        pieces = unshrunkPolytopes(ith_poly);
-        for missingField = setdiff(fieldnames(template), fieldnames(pieces))'
-            pieces.(missingField{1}) = [];
-        end
-        pieces = orderfields(pieces, template);
-    else
-        pieces = fcn_MapGen_polytopeShrinkEvenly(unshrunkPolytopes(ith_poly), ...
-            cutDistance, SkeletonMethod='nonconvex', FigNum=-1);
-    end
-    if ~isempty(pieces)
-        [pieces.parent_poly_id] = deal(ith_poly);
-    end
-    results{ith_poly} = pieces;
-end
-shrunkPolytopes = [template(1,[]) results{:}];
-end % Ends fcn_INTERNAL_shrinkNonconvex
+template = fcn_MapGen_polytopesFillFieldsFromVertices(template, 1, -1, CostSeed=0); % the seed: uses no random numbers
+end % Ends fcn_INTERNAL_shrunkTemplate
 

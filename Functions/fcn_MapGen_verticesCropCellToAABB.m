@@ -17,7 +17,8 @@ function cellVertices = fcn_MapGen_verticesCropCellToAABB(seedPoints, seedIndex,
 % INPUTS:
 %
 %      seedPoints: an Nx2 list of seed points in [x y] format. They may be
-%      inside or outside the box.
+%      inside or outside the box. If a seed point is in the list twice, both
+%      have the same cell.
 %
 %      seedIndex: which seed point's cell to find, from 1 to N.
 %
@@ -49,12 +50,22 @@ function cellVertices = fcn_MapGen_verticesCropCellToAABB(seedPoints, seedIndex,
 %
 % This function was written on 2026_12_25 by S. Brennan
 % Questions or comments? sbrennan@psu.edu
+%
+% IVSG template: function v1.2 (2026-12-16)
 
 % REVISION HISTORY:
 %
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - wrote the code, to replace the steps that failed for cells that run off
 %   % to infinity (B012)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Corners are the same if they are closer than a billionth of the shorter
+%   % side of the box, not the longer one: in very long boxes, whole cells
+%   % disappeared (B053)
+% - Boxes far from the origin are worked out from their own corner, so that
+%   % less is lost to rounding
+% - Whole-number classes, such as uint8, give the right cell
 
 % TO-DO:
 %
@@ -136,18 +147,34 @@ end
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-thisSeed = seedPoints(seedIndex,:);
+% Whole-number classes cannot hold halves, or numbers below 0
+if isinteger(seedPoints), seedPoints = double(seedPoints); end
+if isinteger(AABB), AABB = double(AABB); end
+
+% If the box is far from the origin for its size, measure everything from the
+% lower left corner of the box: small numbers are rounded less.
+boxSize = AABB(3:4)-AABB(1:2);
+flagIsFarAway = max(abs(AABB)) > 1000*max(boxSize);
+if flagIsFarAway
+    origin = AABB(1:2);
+else
+    origin = [0 0];
+end
+seeds = seedPoints-origin;
+box = AABB-[origin origin];
+thisSeed = seeds(seedIndex,:);
 
 % Corners closer together than this are the same corner. It is far smaller
-% than any real cell, and far larger than the rounding of the numbers.
-sameCornerDistance = 1e-9*max(AABB(3)-AABB(1), AABB(4)-AABB(2));
+% than any real cell, and larger than the rounding of the numbers, which
+% matters for boxes that are extremely long, or far from the origin.
+sameCornerDistance = max([1e-9*min(boxSize), 64*eps(max(abs(box))), 4*eps(max(abs(AABB)))]);
 
 % Start with the whole box, counter-clockwise
-corners = [AABB(1) AABB(2); AABB(3) AABB(2); AABB(3) AABB(4); AABB(1) AABB(4)];
+corners = [box(1) box(2); box(3) box(2); box(3) box(4); box(1) box(4)];
 
 % Cut with the nearest seed points first: they do most of the cutting, so
 % that the far ones can be skipped
-distancesToSeeds = sqrt(sum((seedPoints-thisSeed).^2,2));
+distancesToSeeds = sqrt(sum((seeds-thisSeed).^2,2));
 [sortedDistances, sortedIndices] = sort(distancesToSeeds);
 
 for ith_other = 1:length(sortedIndices)
@@ -164,7 +191,7 @@ for ith_other = 1:length(sortedIndices)
     end
 
     % How far each corner is past the halfway line (negative: on our side)
-    otherSeed = seedPoints(sortedIndices(ith_other),:);
+    otherSeed = seeds(sortedIndices(ith_other),:);
     towardOther = (otherSeed-thisSeed)/thisDistance;
     distancePast = (corners-(thisSeed+otherSeed)/2)*towardOther';
 
@@ -209,6 +236,15 @@ if size(corners,1)<3
     cellVertices = zeros(0,2);
 else
     cellVertices = [corners; corners(1,:)];
+
+    % Back to the user's coordinates. A corner on a wall gets exactly the
+    % wall's number
+    if flagIsFarAway
+        isOnHighWall = cellVertices==box(3:4);
+        cellVertices = cellVertices+origin;
+        highWalls = repmat(AABB(3:4),size(cellVertices,1),1);
+        cellVertices(isOnHighWall) = highWalls(isOnHighWall);
+    end
 end
 
 %% Plot the results (for debugging)?
@@ -231,7 +267,7 @@ if flag_do_plots
     axis(axesHandle,'equal');
     plot(axesHandle, AABB([1 3 3 1 1]), AABB([2 2 4 4 2]), 'k-', 'LineWidth',3, 'DisplayName','Input: AABB');
     plot(axesHandle, seedPoints(:,1), seedPoints(:,2), 'r.', 'MarkerSize',10, 'DisplayName','Input: seedPoints');
-    plot(axesHandle, thisSeed(1), thisSeed(2), 'go', 'MarkerSize',10, 'DisplayName','Input: the chosen seed point');
+    plot(axesHandle, seedPoints(seedIndex,1), seedPoints(seedIndex,2), 'go', 'MarkerSize',10, 'DisplayName','Input: the chosen seed point');
     plot(axesHandle, cellVertices(:,1), cellVertices(:,2), 'b.-', 'LineWidth',2, 'MarkerSize',20, 'DisplayName','Output: cellVertices');
     legend(axesHandle, 'Interpreter','none', 'Location','best');
     xlabel(axesHandle,'X Position');

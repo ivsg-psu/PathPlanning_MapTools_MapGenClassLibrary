@@ -19,7 +19,8 @@ function [polytopes, allVertices] = fcn_MapGen_generatePolysFromVoronoiAABBWithT
 % INPUTS:
 %
 %     seedPoints: the list of seed points in [x y] format, where x and y
-%     are columns
+%     are columns. Points that fall on each other when the map is tiled
+%     count once.
 %
 %     AABB: the axis-aligned bounding box, in format of
 %     [xmin ymin xmax ymax], wherein the resulting polytopes must be
@@ -37,14 +38,17 @@ function [polytopes, allVertices] = fcn_MapGen_generatePolysFromVoronoiAABBWithT
 % OUTPUTS:
 %
 %     polytopes: the resulting polytopes after converting to polytope form.
+%     The extra field seed_point holds the [x y] of each one's seed point.
 %
 %     allVertices: a Mx3 array with M>N where N is number of polytopes
 %     containing NaN values separating rows of real data. Each column
-%     consists of [polyID vertexX vertexY] data, when not nan values.
+%     consists of [polyID vertexX vertexY] data, when not nan values. These
+%     are the vertices before the stretch.
 %
 % DEPENDENCIES:
 %
 %     fcn_MapGen_verticesTiling
+%     fcn_MapGen_verticesCropCellToAABB
 %     fcn_MapGen_polytopeFillEmptyPoly
 %     fcn_MapGen_polytopesFillFieldsFromVertices
 %     fcn_MapGen_plotPolytopes
@@ -93,6 +97,21 @@ function [polytopes, allVertices] = fcn_MapGen_generatePolysFromVoronoiAABBWithT
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
 % - In debug mode, all polytopes are drawn in the debug figure (two of the
 %   % plot calls named the other figure)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Works for a single seed point (B032), for cells with more than 19
+%   % corners, for seed points spread wider than the box, and for repeated
+%   % seed points
+% - Works for coordinates that are large for the size of the box, such as
+%   % UTM meters, and for very long boxes. These gave an error, wrong corners,
+%   % or corners at infinity (B049)
+% - The field seed_point holds [x y], stretched as the polytope is. It held
+%   % only x
+% - The plot is stretched as the polytopes are, and fits boxes that are far
+%   % from the origin
+% - Removed plotting code that was switched off and did not work: part of
+%   % it called fcn_MapGen_polytopesShrinkFromEdges, which is gone. The demo
+%   % script_demo_MapGen_tileMap shows the steps instead (B041)
 
 % TO-DO:
 % 
@@ -169,15 +188,15 @@ if (0==flag_max_speed)
         % arguments block above
 
         % Check the seedPoints input, make sure it is 2 columns
-        if ~isnumeric(seedPoints) || ~ismatrix(seedPoints) || isempty(seedPoints) || size(seedPoints,2)~=2 || any(isnan(seedPoints),'all')
+        if ~isnumeric(seedPoints) || ~ismatrix(seedPoints) || isempty(seedPoints) || size(seedPoints,2)~=2 || ~all(isfinite(seedPoints),'all')
             error('MapGen:generatePolysFromVoronoiAABBWithTiling:badSeedPoints', ...
-                'seedPoints must be 1 or more rows of 2 numbers, [x y], with no NaN.');
+                'seedPoints must be 1 or more rows of 2 finite numbers, [x y].');
         end
 
         % Check the AABB input, make sure it is 4 columns, 1 row
-        if ~isnumeric(AABB) || ~isequal(size(AABB),[1 4]) || any(isnan(AABB))
+        if ~isnumeric(AABB) || ~isequal(size(AABB),[1 4]) || ~all(isfinite(AABB)) || AABB(1)==AABB(3) || AABB(2)==AABB(4)
             error('MapGen:generatePolysFromVoronoiAABBWithTiling:badAABB', ...
-                'AABB must be 1 row of 4 numbers, [xmin ymin xmax ymax], with no NaN.');
+                'AABB must be 1 row of 4 finite numbers, [xmin ymin xmax ymax], with a width and a height.');
         end
 
         % Check the stretch input, make sure it is 2 columns, 1 row
@@ -208,26 +227,47 @@ end
 %See: http://patorjk.com/software/taag/#p=display&f=Big&t=Main
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
- % Put one copy of the points in a perimeter around the points, tiled by
- % the AABB
-tile_depth = 1;
-Nseedpoints = length(seedPoints);
-[tiled_original_seedPoints] = fcn_MapGen_verticesTiling(seedPoints,tile_depth,AABB, -1);
+boxSize = [AABB(3)-AABB(1), AABB(4)-AABB(2)];
+if max(abs(boxSize))>1E5*min(abs(boxSize))
+    error('MapGen:generatePolysFromVoronoiAABBWithTiling:boxTooLong', ...
+        'The box is more than 100000 times longer than it is wide: its cells cannot be calculated.');
+end
 
-% Calculate the resulting Voronoi diagram
-[V,C] = voronoin(tiled_original_seedPoints);
+% Seed points at the same place in the tiled map share one cell, so only the
+% first of them is used. Points on opposite walls of the box are such points.
+placeInBox = (seedPoints-AABB(1:2))./boxSize;
+[~,firstOfEach] = unique(mod(round(placeInBox*1E9),1E9),'rows','stable');
+seedPoints = seedPoints(firstOfEach,:);
+
+% Seed points that are spread wider than the box are first moved by whole
+% boxes, until they are less than one box apart. Their cells are the same,
+% and are moved back below
+lowestSeed = min(seedPoints,[],1);
+movedBy = zeros(size(seedPoints));
+if any(max(seedPoints,[],1)-lowestSeed>abs(boxSize))
+    movedBy = floor((seedPoints-lowestSeed)./abs(boxSize)).*abs(boxSize);
+end
+
+% Put one copy of the points in a perimeter around the points, tiled by
+% the AABB
+tile_depth = 1;
+Nseedpoints = size(seedPoints,1);
+[tiled_original_seedPoints] = fcn_MapGen_verticesTiling(seedPoints-movedBy,tile_depth,AABB, -1);
 
 % Choose the seed points from the middle area
 mid_tile_superindex = ceil((2*tile_depth+1)^2/2);
 mid_tile_range = ((Nseedpoints*(mid_tile_superindex-1)+1):Nseedpoints*mid_tile_superindex)';
 seedPoints_to_use = tiled_original_seedPoints(mid_tile_range,:);
 
+% Calculate the corners of the cells of these seed points
+cellCorners = fcn_INTERNAL_findCellCorners(seedPoints_to_use, tiled_original_seedPoints, mid_tile_range, tile_depth, boxSize);
+
 %% for each of the seed points, save the polytope for it
 % Start by initializing the data structure
 num_poly = size(seedPoints_to_use,1);
 polytopes(num_poly) = fcn_MapGen_polytopeFillEmptyPoly((-1));
 Npolys = length(polytopes);
-Nvertices_per_poly = 20; % Maximum estimate
+Nvertices_per_poly = max(20, max(cellfun(@(corners) size(corners,1),cellCorners))+2); % Room for the largest cell, closed, and a row of NaN after it
 Nvertices_per_map = Npolys*Nvertices_per_poly;
 allVertices = nan(Nvertices_per_map,3);
 % all_neighbors = nan(Nvertices_per_map,1);
@@ -244,39 +284,26 @@ if flag_do_debug
     axesDebugHandle = axes('Parent',figDebugHandle);
     hold(axesDebugHandle,'on');
 
-    scale = max(3*AABB,[],'all') - min(3*AABB,[],'all');
+    scale = 3*max(AABB(3)-AABB(1), AABB(4)-AABB(2));
     new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
     axis(axesDebugHandle,new_axis);
 end
 
 % Start the loop
-for ith_poly = 1:length(seedPoints)
-    % Find which seed index to use
-    offset_seed_index = mid_tile_range(ith_poly);
-
+for ith_poly = 1:Nseedpoints
     % Fill in seed_point
-    polytopes(ith_poly).seed_point = seedPoints_to_use(ith_poly);
+    polytopes(ith_poly).seed_point = seedPoints(ith_poly,:);
 
 
     %     if ith_poly==50
     %         disp('Stop here');
     %     end
 
-    vertices_open = V(C{offset_seed_index},:);
+    vertices_open = cellCorners{ith_poly} + movedBy(ith_poly,:);
 
-    % Remove ill-conditioned points by setting the ones really, really far
-    % away to infinity
-    scale = max(AABB,[],'all') - min(AABB,[],'all');
-    center = [AABB(1)+AABB(3), AABB(2)+AABB(4)]/2;
-    distances_from_center = sum((vertices_open-center).^2,2).^0.5;
-    near_infinite = (distances_from_center/scale)>1E7;
-    if any(near_infinite)
-        warning('on','backtrace');
-        warning('Near-infinite vertex found for polytope: %.0d, for seed point: (%.3f, %.3f)', ith_poly,seedPoints_to_use(ith_poly,1),seedPoints_to_use(ith_poly,2))
-        vertices_open(near_infinite,:) = inf;
-        % Remove repeated infinities
-        vertices_open = unique(vertices_open,'rows','stable');
-    end
+    % Far from the origin, rounding can put two corners at one place: keep one
+    distanceToNext = sqrt(sum((vertices_open([2:end 1],:)-vertices_open).^2,2));
+    vertices_open = vertices_open(distanceToNext>4*eps(max(abs(vertices_open),[],'all')),:);
 
     % Append results to close off the vector loop
     vertices = [vertices_open; vertices_open(1,:)]; % Close off the vertices
@@ -322,7 +349,7 @@ for ith_poly = 1:length(seedPoints)
         end
 
         % Plot this one's seed point:
-        plot(axesDebugHandle,seedPoints_to_use(ith_poly,1),seedPoints_to_use(ith_poly,2),'r.');
+        plot(axesDebugHandle,seedPoints(ith_poly,1),seedPoints(ith_poly,2),'r.');
 
     end
 
@@ -341,11 +368,8 @@ end
 %% Apply the stretch
 num_poly = length(polytopes);
 for poly = 1:num_poly % pull each cell from the voronoi diagram
-    try
-        polytopes(poly).vertices  = polytopes(poly).vertices.*stretch;
-    catch
-        error('stop here');
-    end
+    polytopes(poly).vertices   = polytopes(poly).vertices.*stretch;
+    polytopes(poly).seed_point = polytopes(poly).seed_point.*stretch;
 end % Ends for loop for stretch
 
 %% Fill in all the other fields
@@ -372,9 +396,6 @@ if flag_do_plots
     clf(figHandle);
     axesHandle = axes('Parent',figHandle);
     hold(axesHandle,'on');
-    scale = max(AABB,[],'all') - min(AABB,[],'all');
-    new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
-    axis(axesHandle,new_axis);
 
     % plot the polytopes    
     % fcn_MapGen_OLD_plotPolytopes(polytopes,figNum,'b',2);
@@ -386,10 +407,10 @@ if flag_do_plots
     h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
 
     % plot all vertices
-    plot(axesHandle,allVertices(:,2),allVertices(:,3),'-', 'Color',0.8*[1 1 1],'Linewidth',1, 'MarkerSize',20, 'DisplayName','vertices');
+    plot(axesHandle,allVertices(:,2)*stretch(1),allVertices(:,3)*stretch(2),'-', 'Color',0.8*[1 1 1],'Linewidth',1, 'MarkerSize',20, 'DisplayName','vertices');
 
     % plot the seed points in red
-    plot(axesHandle,seedPoints(:,1),seedPoints(:,2),'r.','Markersize',10, 'DisplayName', 'seedPoints');
+    plot(axesHandle,seedPoints(:,1)*stretch(1),seedPoints(:,2)*stretch(2),'r.','Markersize',10, 'DisplayName', 'seedPoints');
 
     % plot the means in black
     temp = zeros(length(polytopes),2);
@@ -403,7 +424,7 @@ if flag_do_plots
     % number the polytopes at seed points?
     if 1== flag_do_plots
         for ith_poly = 1:length(polytopes)
-            text_location = seedPoints(ith_poly,:);
+            text_location = polytopes(ith_poly).seed_point;
             text(axesHandle,text_location(1,1),text_location(1,2),sprintf('%.0d',ith_poly));
         end
     end
@@ -414,352 +435,13 @@ if flag_do_plots
     %         text(text_location(1,1),text_location(1,2),sprintf('%.0d',ith_poly));
     %     end
 
-    % plot the connections between the polytope neighbors
-    if 1==0
-        % Clean up and sort the vertices so that we can associate neighbors
-        allVertices_no_nan = allVertices(~isnan(allVertices(:,1)),:);
-        sorted_allVertices = sortrows(allVertices_no_nan,[2 3]);
-
-        % Remove repeats
-        sorted_allVertices = unique(sorted_allVertices,'rows','stable');
-
-        % Remove infinities
-        sorted_allVertices = sorted_allVertices(~isinf(sorted_allVertices(:,2)));
-
-        Nrealvertices = floor(length(sorted_allVertices(:,1))/3);
-        data = zeros(Nrealvertices*6,2);
-        for ith_poly = 1:Nrealvertices
-            row_offset = (ith_poly-1)*3;
-            neighbors = sorted_allVertices(row_offset+1:row_offset+3,1);
-
-            for jth_neighbor = 2:length(neighbors)
-                neigh_offset = (ith_poly-1)*6 + ((jth_neighbor-2)*3);
-                data(neigh_offset+1:neigh_offset+3,:) = [seedPoints(neighbors(1),:); seedPoints(neighbors(jth_neighbor),:); nan nan];
-            end
-        end
-        plot(axesHandle,data(:,1),data(:,2),'-','Linewidth',0.5);
-    end
-
-
-    %% Show a detailed step-by-step process behind construction of obstacle map
-    if 1==0
-        % using fcn_MapGen_generatePolysFromVoronoiAABB
-        figNum = 1010;
-        figure(figNum);
-        clf;
-
-        % Calculate the scale
-        scale = max(AABB,[],'all') - min(AABB,[],'all');
-        new_axis = [AABB(1)-1.5*scale AABB(3)+1.5*scale AABB(2)-1.5*scale AABB(4)+1.5*scale];
-
-
-        %% plot the seed points in red
-        subplot(2,3,1);
-
-        plot(seedPoints(:,1),seedPoints(:,2),'r.','Markersize',10);
-
-
-        % number the polytopes at seed points
-        for ith_poly = 1:length(polytopes)
-            text_location = seedPoints(ith_poly,:);
-            text(text_location(1,1),text_location(1,2),sprintf('%.0d',ith_poly));
-        end
-        axis(new_axis);
-        title('Seed points');
-
-        %% plot the tiled seed points
-        subplot(2,3,2);
-        cla;
-        plot(tiled_original_seedPoints(:,1),tiled_original_seedPoints(:,2),'b.','Markersize',20);
-        hold on;
-        plot(seedPoints(:,1),seedPoints(:,2),'r.','Markersize',10);
-
-        axis(new_axis);
-        title('Tiled Seed points');
-
-
-        %% PLOT THE VORONOI lines with the points
-        subplot(2,3,3);
-
-        % Start the loop to calculate all the vertices
-        num_poly = size(tiled_original_seedPoints,1);
-        voronoi_polytopes(num_poly) = fcn_MapGen_polytopeFillEmptyPoly((-1));
-
-        Npolys = length(voronoi_polytopes);
-        Nvertices_per_poly = 20; % Maximum estimate
-        Nvertices_per_map = Npolys*Nvertices_per_poly;
-        all_voronoi_vertices = nan(Nvertices_per_map,3);
-
-        for ith_poly = 1:length(tiled_original_seedPoints(:,1))
-
-            % Fill in seed_point
-            voronoi_polytopes(ith_poly).seed_point = tiled_original_seedPoints(ith_poly);
-
-            % Get the verticies
-            vertices_open = V(C{ith_poly},:);
-
-            % Append results to close off the vector loop
-            vertices = [vertices_open; vertices_open(1,:)]; % Close off the vertices
-
-            % Save verticies to this polytope
-            voronoi_polytopes(ith_poly).vertices = vertices;
-
-            % Save verticies to the all_verticies array
-            Nvertices = length(vertices(:,1));
-            if Nvertices>Nvertices_per_poly
-                error('Need to resize the number of allowable vertices');
-            else
-                row_offset = (ith_poly-1)*Nvertices_per_poly;
-                all_voronoi_vertices(row_offset+1:row_offset+Nvertices,1) = ith_poly;
-                all_voronoi_vertices(row_offset+1:row_offset+Nvertices,2:3) = vertices;
-            end
-        end
-
-
-        % plot the tiled seed points in blue
-        plot(tiled_original_seedPoints(:,1),tiled_original_seedPoints(:,2),'b.','Markersize',20);
-        hold on;
-
-        % plot all vertices
-        plot(all_voronoi_vertices(:,2),all_voronoi_vertices(:,3),'c','Linewidth',1);
-
-        axis(new_axis);
-        title('Voronoi boundaries');
-
-
-        %% PLOT THE VORONOI lines for just the middle
-        subplot(2,3,4);
-
-        % plot the polytopes on current axis
-        % fcn_MapGen_OLD_plotPolytopes(polytopes,gca,'b',2);
-        plotFormat.LineWidth = 2;
-        plotFormat.MarkerSize = 10;
-        plotFormat.LineStyle = '-';
-        plotFormat.Color = [0 0 1];
-        fillFormat = [];
-        h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        hold on;
-
-
-        % plot the seed points in red
-        plot(seedPoints(:,1),seedPoints(:,2),'r.','Markersize',10);
-
-        axis(new_axis);
-        title('Extract middle, tilable polytopes')
-
-
-        %% show that it's tilable
-        subplot(2,3,5);
-
-        % plot the polytopes
-        % fcn_MapGen_OLD_plotPolytopes(polytopes,gca,'b',5);
-        plotFormat.LineWidth = 5;
-        plotFormat.MarkerSize = 10;
-        plotFormat.LineStyle = '-';
-        plotFormat.Color = [0 0 1];
-        fillFormat = [];
-        h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-
-        hold on;
-
-        xscale = AABB(3)-AABB(1);
-        yscale = AABB(4)-AABB(2);
-
-        plotFormat.LineWidth = 2;
-        plotFormat.MarkerSize = 10;
-        plotFormat.LineStyle = '-';
-        fillFormat = [];
-
-        shifted_left_up = fcn_INTERNAL_shift_polys(polytopes,-xscale,yscale);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_left_up,gca,'-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_left_up, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_left = fcn_INTERNAL_shift_polys(polytopes,-xscale,0);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_left,gca,'-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_left, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_left_down = fcn_INTERNAL_shift_polys(polytopes,-xscale,-yscale);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_left_down,gca,'-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_left_down, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_up = fcn_INTERNAL_shift_polys(polytopes,0,yscale);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_up,gca,'-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_up, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_down = fcn_INTERNAL_shift_polys(polytopes,0,-yscale);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_down,gca,'-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_down, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_right_up = fcn_INTERNAL_shift_polys(polytopes,xscale,yscale);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_right_up,gca,'-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_right_up, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_right = fcn_INTERNAL_shift_polys(polytopes,xscale,0);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_right,gca,'-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_right, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_right_down = fcn_INTERNAL_shift_polys(polytopes,xscale,-yscale);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_right_down,gca,'-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_right_down, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        axis(new_axis);
-        title('Polytopes can tile');
-
-        %% plot the shrink to edge
-        subplot(2,3,6);
-
-        des_gap_size = 0.05;
-
-        shrunk_polytopes=...
-            fcn_MapGen_polytopesShrinkFromEdges(...
-            polytopes,des_gap_size, -1);
-
-        % plot the shrunk polytopes
-        fcn_MapGen_plotPolytopes(shrunk_polytopes,gca,'r',2);
-        hold on;
-
-        plotFormat.LineWidth = 5;
-        plotFormat.MarkerSize = 10;
-        plotFormat.LineStyle = '-';
-        plotFormat.Color = [0 0 1];
-        fillFormat = [];        
-
-        shifted_left_up = fcn_INTERNAL_shift_polys(shrunk_polytopes,-xscale,yscale);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_left_up,gca,'b-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_left_up, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_left = fcn_INTERNAL_shift_polys(shrunk_polytopes,-xscale,0);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_left,gca,'b-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_left, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_left_down = fcn_INTERNAL_shift_polys(shrunk_polytopes,-xscale,-yscale);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_left_down,gca,'b-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_left_down, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_up = fcn_INTERNAL_shift_polys(shrunk_polytopes,0,yscale);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_up,gca,'b-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_up, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_down = fcn_INTERNAL_shift_polys(shrunk_polytopes,0,-yscale);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_down,gca,'b-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_down, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_right_up = fcn_INTERNAL_shift_polys(shrunk_polytopes,xscale,yscale);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_right_up,gca,'b-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_right_up, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_right = fcn_INTERNAL_shift_polys(shrunk_polytopes,xscale,0);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_right,gca,'b-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_right, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        shifted_right_down = fcn_INTERNAL_shift_polys(shrunk_polytopes,xscale,-yscale);
-        % fcn_MapGen_OLD_plotPolytopes(shifted_right_down,gca,'b-',2);
-        h_plot = fcn_MapGen_plotPolytopes(shifted_right_down, (plotFormat),(fillFormat),(figNum)); %#ok<NASGU>
-
-        axis(new_axis);
-        title('Shrunk from edge polytopes, with tiling');
-    end
-
-    if 1==0
-        %% Confirm the tiling
-        % if it is a true tiling, then the parts that stick out, e.g. values
-        % greater than the AABB boundary, should match points that are in the
-        % interior - in other words, there is a seamless connection between the two
-        % areas.
-
-        % Find the parts that stick out
-        all_points = allVertices(~isnan(allVertices(:,1)),2:3);
-        all_points_shifted = all_points - AABB(1:2);
-        rounded_points = mod(all_points_shifted,1);
-        x_indices_stick_out = find(all_points_shifted(:,1)~=rounded_points(:,1));
-        y_indices_stick_out = find(all_points_shifted(:,2)~=rounded_points(:,2));
-        xy_indices_stick_out = intersect(x_indices_stick_out,y_indices_stick_out);
-
-        % Find the points that are entirely within the AABB
-        x_indices_inside = find(all_points_shifted(:,1)==rounded_points(:,1));
-        y_indices_inside = find(all_points_shifted(:,2)==rounded_points(:,2));
-        xy_indices_inside = intersect(x_indices_inside,y_indices_inside);
-        points_inside = all_points(xy_indices_inside,:);
-
-        % DEBUG AREA
-        tiling_figNum = 12312;
-        figure(tiling_figNum);
-        clf;
-        hold on
-
-        scale = max(AABB,[],'all') - min(AABB,[],'all');
-        new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
-        axis(new_axis);
-
-        % plot the polytopes
-        % fcn_MapGen_OLD_plotPolytopes(polytopes,tiling_figNum,'b',2);
-        plotFormat.LineWidth = 2;
-        plotFormat.MarkerSize = 10;
-        plotFormat.LineStyle = '-';
-        plotFormat.Color = [0 0 1];
-        fillFormat = [];
-        h_plot = fcn_MapGen_plotPolytopes(polytopes, (plotFormat),(fillFormat),(fig_debug)); %#ok<NASGU>
-
-        % plot all vertices
-        plot(all_points(:,1),all_points(:,2),'c.','Linewidth',1);
-
-        % Plot all the points that stick out
-        plot(all_points(x_indices_stick_out,1),all_points(x_indices_stick_out,2),'r.','Markersize',20);
-        plot(all_points(y_indices_stick_out,1),all_points(y_indices_stick_out,2),'m.','Markersize',15);
-        plot(all_points(xy_indices_stick_out,1),all_points(xy_indices_stick_out,2),'k.','Markersize',10);
-        legend('Polytopes','All points','X-data out of bounds','Y-data out of bounds','Both X and Y out of bounds');
-
-        % For each of the "stick out" points, check to see that there's an inside
-        % point that corresponds to the same location, but inside.
-
-        legend off;
-
-        % Start with x
-        error_inside_to_outside_x = nan(length(x_indices_stick_out),1);
-        for ith_outside_point = 1:length(x_indices_stick_out)
-            current_outside_point = all_points(x_indices_stick_out(ith_outside_point),:);
-            rounded_current_outside_point = mod(current_outside_point,1);
-
-            % Use a distance metric to find closest actual point
-            tolerance = 1E-10;
-            distances_to_outside_point = sum((rounded_current_outside_point-points_inside).^2,2).^0.5;
-            [min_distance,~] = min(distances_to_outside_point);
-            index_min = distances_to_outside_point<tolerance;
-            closest_points = points_inside(index_min,:);
-
-            % Show the results
-            plot(current_outside_point(:,1),current_outside_point(:,2),'ro','Markersize',20);
-            plot(closest_points(:,1),closest_points(:,2),'ro','Markersize',20);
-            error_inside_to_outside_x(ith_outside_point)= min_distance;
-        end
-
-        % Now with y
-        error_inside_to_outside_y = nan(length(y_indices_stick_out),1);
-        for ith_outside_point = 1:length(y_indices_stick_out)
-            current_outside_point = all_points(y_indices_stick_out(ith_outside_point),:);
-            rounded_current_outside_point = mod(current_outside_point,1);
-
-            % Use a distance metric to find closest actual point
-            tolerance = 1E-10;
-            distances_to_outside_point = sum((rounded_current_outside_point-points_inside).^2,2).^0.5;
-            [min_distance,~] = min(distances_to_outside_point);
-            index_min = distances_to_outside_point<tolerance;
-            closest_points = points_inside(index_min,:);
-
-            % Show the results
-            plot(current_outside_point(:,1),current_outside_point(:,2),'go','Markersize',20);
-            plot(closest_points(:,1),closest_points(:,2),'go','Markersize',20);
-            error_inside_to_outside_y(ith_outside_point)= min_distance;
-        end
-        figure(1234);
-        clf;
-        hold on;
-        plot(error_inside_to_outside_x);
-        plot(error_inside_to_outside_y);
-        legend('X errors', 'Y errors');
-    end
+    % Show the box with some room around it. This comes last, since
+    % fcn_MapGen_plotPolytopes sets limits of its own
+    xOfBox = sort(AABB([1 3])*stretch(1)); % the box, stretched as the map is
+    yOfBox = sort(AABB([2 4])*stretch(2));
+    scale = max(diff(xOfBox),diff(yOfBox));
+    new_axis = [xOfBox(1)-scale/2 xOfBox(2)+scale/2 yOfBox(1)-scale/2 yOfBox(2)+scale/2];
+    axis(axesHandle,new_axis);
 
 end % Ends the flag_do_plot if statement
 
@@ -782,10 +464,34 @@ end % Ends the function
 % See: https://patorjk.com/software/taag/#p=display&f=Big&t=Functions
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
-function shifted_polytopes = fcn_INTERNAL_shift_polys(polytopes,xshift,yshift)
-shifted_polytopes = polytopes;
-for ith_poly = 1:length(polytopes)
-    % Shift verticies
-    shifted_polytopes(ith_poly).vertices = polytopes(ith_poly).vertices + [xshift yshift];
+%% fcn_INTERNAL_findCellCorners
+function cellCorners = fcn_INTERNAL_findCellCorners(theseSeedPoints, tiledSeedPoints, theseIndices, tileDepth, boxSize)
+% Finds the corners of the Voronoi cell of each of theseSeedPoints, in a
+% cell array. Each cell fits in a box of boxSize around its seed point: any
+% place farther away is closer to one of that seed point's own copies, one
+% box away. So no corner can be at infinity.
+
+% voronoin squares the coordinates. If they are large for the size of the
+% box, rounding then makes its corners wrong, or it stops with an error
+largestCoordinate = max(abs(tiledSeedPoints),[],'all');
+if largestCoordinate<=1E3*min(abs(boxSize))
+    [V,C] = voronoin(tiledSeedPoints);
+    cellCorners = cellfun(@(indices) V(indices,:), C(theseIndices), 'UniformOutput', false);
+    return
 end
+
+% Otherwise cut each cell out of the box around its seed point, with all
+% coordinates measured from that seed point
+Nseeds = size(theseSeedPoints,1);
+fromFirst = theseSeedPoints-theseSeedPoints(1,:);
+tiledFromFirst = fcn_MapGen_verticesTiling(fromFirst, tileDepth, [0 0 boxSize], -1);
+cellCorners = cell(Nseeds,1);
+for ith_seed = 1:Nseeds
+    fromThis = tiledFromFirst-fromFirst(ith_seed,:);
+    fromThis(theseIndices(ith_seed),:) = [0 0];
+    % A box that is larger than the cell can be
+    aroundThis = abs(boxSize).*[-1 -1; 1 1]*0.75;
+    corners = fcn_MapGen_verticesCropCellToAABB(fromThis, theseIndices(ith_seed), [aroundThis(1,:) aroundThis(2,:)], FigNum=-1);
+    cellCorners{ith_seed} = corners(1:end-1,:)+theseSeedPoints(ith_seed,:);
 end
+end % Ends fcn_INTERNAL_findCellCorners

@@ -69,6 +69,9 @@ warning(['fcn_MapGen_haltonVoronoiTiling is being deprecated. ' ...
 % 2025_04_25 by Sean Brennan
 % -- added global debugging options
 % -- switched input checking to fcn_DebugTools_checkInputsToFunctions
+% 2026_12_26 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% -- plots again: fcn_MapGen_plotPolytopes was called in a form that it no
+%    longer has (B056)
 
 % TO DO:
 % -- check cross product around entire polytope
@@ -210,7 +213,8 @@ if flag_do_plot
     hold on  
  
     % plot the polytopes
-    fcn_MapGen_plotPolytopes(polytopes,fig_num,'b',2);
+    plotFormat = struct('Color',[0 0 1],'LineStyle','-','LineWidth',2);
+    h_plot = fcn_MapGen_plotPolytopes(polytopes, PlotFormat=plotFormat, FigNum=fig_num); %#ok<NASGU>
 
     % plot the seed points in red
     moved_seed_points = seed_points.*stretch;

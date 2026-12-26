@@ -119,6 +119,14 @@ function tiledPoints = fcn_MapGen_verticesTiling(...
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - Tiles a single point too. It stopped with a size error, or, for a
 %   % tileDepth of 0, returned the point twice (B025)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The middle tile is exactly the points as given, as the header says; for
+%   % some boxes, their last digit was changed
+% - Whole-number classes, such as uint8, no longer stop it
+% - A box without limits is an error; the points became NaN
+% - In the plot, the boxes are drawn a little smaller, so that all their
+%   % colors show, as was meant
 
 
 % TO-DO:
@@ -208,9 +216,9 @@ if (0==flag_max_speed)
         end
 
         % Check the AABB input, make sure it is 1x4
-        if ~isnumeric(AABB) || ~isequal(size(AABB),[1 4]) || any(isnan(AABB))
+        if ~isnumeric(AABB) || ~isequal(size(AABB),[1 4]) || ~all(isfinite(AABB))
             error('MapGen:verticesTiling:badAABB', ...
-                'AABB must be 1 row of 4 numbers, [xmin ymin xmax ymax], with no NaN.');
+                'AABB must be 1 row of 4 finite numbers, [xmin ymin xmax ymax].');
         end
 
     end
@@ -238,6 +246,11 @@ end
 % ind2sub calculation of each subset matrix relative to the center. Then,
 % using these offsets, the points are calculated for the entire
 % supermatrix in one step.
+
+% Whole-number classes cannot hold offsets below 0
+if isinteger(inputPoints), inputPoints = double(inputPoints); end
+if isinteger(AABB), AABB = double(AABB); end
+tileDepth = double(tileDepth);
 
 % Calculate the number of tiles to create, e.g. the K value
 Npoints = size(inputPoints,1); % The rows. (length gives 2 for a single point)
@@ -301,6 +314,10 @@ BIG_shifted_points = repmat(shifted_points,NumTiles,1);
 % Finally, calculate the tiledPoints by transforming the points
 tiledPoints = (BIG_shifted_points+BIG_offsets)+origin_point;
 
+% The middle tile is the original points, without any rounding
+rowsOfMiddle = (NumTiles-1)/2*Npoints + (1:Npoints);
+tiledPoints(rowsOfMiddle,:) = inputPoints;
+
 
 
 %§
@@ -334,15 +351,15 @@ if flag_do_plots
     label_location = center_of_label;
     text(axesHandle,label_location(1,1), label_location(1,2),sprintf('Original\nPoints'),'Fontsize',14,'Color',[0 0 1],'HorizontalAlignment','Center');
 
-    % Calculate the AABB, but shifted in by some eps factor so that they don't
-    % lie on top of each other when tiled
-    offset = 1000*eps;
+    % Calculate the AABB, but shifted in a little so that they don't lie on
+    % top of each other when tiled
+    offset = 0.01*range_xy_points;
     AABB_coordinates = [...
-        AABB(1,1)+offset  AABB(1,2)+offset;
-        AABB(1,3)-offset  AABB(1,2)+offset;
-        AABB(1,3)-offset  AABB(1,4)-offset;
-        AABB(1,1)+offset  AABB(1,4)-offset;
-        AABB(1,1)+offset  AABB(1,2)+offset;
+        AABB(1,1)+offset(1)  AABB(1,2)+offset(2);
+        AABB(1,3)-offset(1)  AABB(1,2)+offset(2);
+        AABB(1,3)-offset(1)  AABB(1,4)-offset(2);
+        AABB(1,1)+offset(1)  AABB(1,4)-offset(2);
+        AABB(1,1)+offset(1)  AABB(1,2)+offset(2);
         ];
 
     % Plot the AABB

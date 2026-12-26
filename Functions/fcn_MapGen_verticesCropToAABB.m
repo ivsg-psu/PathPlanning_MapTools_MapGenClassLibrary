@@ -19,10 +19,15 @@ function croppedVertices = fcn_MapGen_verticesCropToAABB(...
 % INPUTS:
 %
 %     vertices: the list of vertex points defining the polytope, in [x y]
-%     format, where x and y are columns
+%     format, where x and y are columns. A corner at infinity is an error,
+%     since the directions of its two edges are not known. The outer cells of
+%     a Voronoi diagram have such corners: use
+%     fcn_MapGen_verticesCropCellToAABB for them. It finds a cell from the
+%     seed points.
 %
 %     interiorPoint: a point inside the polytope, in [x y]
-%     format, where x and y are scalars
+%     format, where x and y are scalars. If the polytope is not convex, all
+%     of it must be in sight from this point.
 %
 %     AABB: the axis-aligned bounding box, in format of
 %     [xmin ymin xmax ymax], wherein the resulting polytopes must be
@@ -42,7 +47,6 @@ function croppedVertices = fcn_MapGen_verticesCropToAABB(...
 %
 % DEPENDENCIES:
 %
-%     fcn_MapGen_AABBsnapTo
 %     fcn_MapGen_AABBConvertToWalls
 %     fcn_MapGen_polytopeProjectVerticesOntoWalls
 %     fcn_MapGen_polytopeRemoveColinearVertices
@@ -95,11 +99,27 @@ function croppedVertices = fcn_MapGen_verticesCropToAABB(...
 % 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
 % - An interior point on or outside the box is moved just inside the given
 %   % box. It was moved to about 0 or 1, right only for the unit square (B026)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The size and place of the box no longer matter: the work is done in
+%   % fractions of the box. Crops in small and in large boxes lost corners,
+%   % or stopped (B031)
+% - The corners are not rounded to 6 decimals any more
+% - Checks that the interior point is inside the polytope; if it is not, a
+%   % better one is found
+% - An error, not the whole box, if the polytope is beside the box
+% - The plot shows the inputs as they were given
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - A corner at infinity is an error. Its place was guessed, and the guess
+%   % was wrong for about 3 of 4 Voronoi cells (B045)
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The debugging plot gives its axis limits directly (B054)
 
 % TO-DO:
 %
-% 2025_11_20 by Sean Brennan, sbrennan@psu.edu
-% - check that interior point is actually inside vertices!
+% (none)
 
 % Declare the inputs. This block only names the inputs and sets the
 % defaults. The real input checks are in the gated section below.
@@ -209,9 +229,50 @@ end
 %See: http://patorjk.com/software/taag/#p=display&f=Big&t=Main
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
+% A corner at infinity cannot be cropped: where its two edges go is not in
+% the inputs. (This is checked in fast mode too, as it takes no time)
+if any(isinf(vertices),'all')
+    error('MapGen:verticesCropToAABB:infiniteCorner', ...
+        ['vertices has a corner at infinity, and where its two edges go is not known. ' ...
+        'For the cells of a Voronoi diagram, use ' ...
+        'fcn_MapGen_verticesCropCellToAABB(seedPoints, seedIndex, AABB): it needs all the seed points, ' ...
+        'and the row number of the one whose cell is wanted.']);
+end
+
+% Numbers of class single give a result of class single
+flagIsSingle = isa(vertices,'single') || isa(AABB,'single') || isa(interiorPoint,'single');
+
+% The box as given, with its lower limits first
+box = double(AABB);
+box = [min(box(1:2),box(3:4)) max(box(1:2),box(3:4))];
+vertices = double(vertices);
+interiorPoint = double(interiorPoint);
+
+% A side of the box without a limit is put well beyond the polytope
+beyond = 1 + max(abs([vertices; interiorPoint; reshape(box(isfinite(box)),[],1)*[1 1]]),[],'all');
+box = min(max(box,-2*beyond),2*beyond);
+
+boxCorner = box(1:2);
+boxSize   = box(3:4)-box(1:2);
+if any(boxSize<=0)
+    error('MapGen:verticesCropToAABB:badAABB', ...
+        'AABB must be wider and taller than zero, but it is %g by %g.', boxSize(1), boxSize(2));
+end
+
+% The box and the vertices as the user gave them, for the plots
+givenWalls = fcn_MapGen_AABBConvertToWalls(AABB, -1);
+givenVertices = vertices;
+givenInteriorPoint = interiorPoint;
+
 % Make sure vertices are not looped around or have any repeats
-vertices = unique(round(vertices,6),'rows','stable');
-NuniqueVertices = length(vertices(:,1));
+vertices = unique(vertices,'rows','stable');
+
+% From here on, everything is in fractions of the box: 0 is the left or
+% bottom wall, 1 the right or top wall. So a tolerance means the same for a
+% box of any size and place. The result is turned back at the end.
+vertices      = (vertices-boxCorner)./boxSize;
+interiorPoint = (interiorPoint-boxCorner)./boxSize;
+AABB = [0 0 1 1];
 
 % Convert axis-aligned bounding box to wall format
 walls = fcn_MapGen_AABBConvertToWalls(AABB, -1);
@@ -224,12 +285,11 @@ if flag_do_debug
     hold(debugAxes,'on');
 
     % Set the axis
-    scale = max(AABB,[],'all') - min(AABB,[],'all');
-    new_axis = [AABB(1)-scale/2 AABB(3)+scale/2 AABB(2)-scale/2 AABB(4)+scale/2];
-    axis(debugAxes,new_axis);
+    axis(debugAxes,[-0.5 1.5 -0.5 1.5]); % the box is from 0 to 1 here
 
     % Plot the original vertices as quiver
-    vertexLoop = [vertices; vertices(1,:)];    
+    % (This figure is in fractions of the box)
+    vertexLoop = [vertices; vertices(1,:)];
     arrowMagnitudes = diff(vertexLoop,1,1);
     quiver(debugAxes,vertices(:,1), vertices(:,2), arrowMagnitudes(:,1), arrowMagnitudes(:,2),1,'-','LineWidth',3);    
 
@@ -243,7 +303,7 @@ end
 
 % Nudge the interior point inward, if it is on a border
 interiorPoint = ...
-    fcn_INTERNAL_nudgeInteriorPointInward(interiorPoint, AABB);
+    fcn_INTERNAL_nudgeInteriorPointInward(interiorPoint);
 
 if flag_do_debug
     % Plot the new interior point
@@ -251,50 +311,29 @@ if flag_do_debug
 
 end
 
-% Remove any infinite points
-if any(isinf(vertices(:,1)))
-    indicesInfinite = find(isinf(vertices(:,1)));
-    if length(indicesInfinite)>2
-        error('More than 2 infinite vertices found in a polytope. May cause problems!');
-    end
-    indexBefore = mod(indicesInfinite-2,NuniqueVertices)+1;
-    indexAfter  = mod(indicesInfinite,NuniqueVertices)+1;
-
-    % Snap points to nearest wall
-    pointBeforeInf = fcn_MapGen_AABBsnapTo(AABB,vertices(indexBefore,:),1,-1);
-    pointAfterInf  = fcn_MapGen_AABBsnapTo(AABB,vertices(indexAfter,:),1,-1);
-
-    if flag_do_debug
-        % Plot the snap points
-        plot(debugAxes,pointBeforeInf(:,1),pointBeforeInf(:,2),'g.','MarkerSize',30);
-        plot(debugAxes,pointAfterInf(:,1),pointAfterInf(:,2),'r.','MarkerSize',30);
-    end
-
-    if indexBefore<indexAfter
-        % Normal case
-        vertices_no_infinite = [vertices(1:indexBefore,:); pointBeforeInf; pointAfterInf; vertices(indexAfter:end,:)];
-    else
-        % This case happens when inf is either at very start or end
-        % this [inf 2a 3 4 5b]  
-        % or   [1a 2 3 4b inf]
-        vertices_no_infinite = [pointBeforeInf; pointAfterInf; vertices(indexAfter:indexBefore,:)];
-    end
-else
-    vertices_no_infinite = vertices;
-end
-
-if flag_do_debug
-    % Plot the vertices_no_infinite as a vertex loop
-    verticesLooped = [vertices_no_infinite; vertices_no_infinite(1,:)];
-    plot(debugAxes,verticesLooped(:,1),verticesLooped(:,2),'c.-','MarkerSize',10);
-end
-
-
 % Sometimes the polytopes intersect the box boundaries. We can artificially
 % add these border crossings as extra points so that we can project the
 % polytope correctly back onto walls (in a later step).
-[all_points, flag_was_intersection] = ...
-    fcn_INTERNAL_findAllPoints(vertices_no_infinite, walls);
+[all_points, flag_was_intersection, sharedPoints] = ...
+    fcn_INTERNAL_findAllPoints(vertices, walls);
+
+% Does the polytope reach into the box at all? If all shared points are on
+% one line, it only touches the box
+if isempty(sharedPoints) || isempty(fcn_MapGen_polytopeRemoveColinearVertices(sharedPoints, -1))
+    error('MapGen:verticesCropToAABB:noOverlap', ...
+        'The polytope and the AABB do not overlap, so nothing is left after the crop.');
+end
+
+% The interior point must be inside the polytope. If it is not, or moving it
+% into the box took it out, use the middle of the points that the polytope
+% and the box share: for a convex polytope, that is always inside both.
+if ~fcn_INTERNAL_isStrictlyInside(interiorPoint, vertices)
+    interiorPoint = mean(sharedPoints,1);
+    if ~fcn_INTERNAL_isStrictlyInside(interiorPoint, vertices)
+        error('MapGen:verticesCropToAABB:badInteriorPoint', ...
+            'interiorPoint must be inside the polytope, and the polytope must reach into the AABB.');
+    end
+end
 
 if flag_do_debug
     % Plot the all_points locations
@@ -304,27 +343,24 @@ end
 % Check for the enclosing case where the polytope goes completely around
 % the bounding box (e.g. bounding box is INSIDE the polytope!?!). In this
 % case, there will be no projection, and so we should just exit.
-flag_vertices_outside = ((vertices_no_infinite(:,1)>=AABB(1,3)) + ...
-    (vertices_no_infinite(:,1)<=AABB(1,1))).*((vertices_no_infinite(:,2)>=AABB(1,4)) + ...
-    (vertices_no_infinite(:,2)<=AABB(1,2)));
+flag_vertices_outside = ((vertices(:,1)>=AABB(1,3)) + ...
+    (vertices(:,1)<=AABB(1,1))).*((vertices(:,2)>=AABB(1,4)) + ...
+    (vertices(:,2)<=AABB(1,2)));
 if all(flag_vertices_outside) && (flag_was_intersection==0)
     croppedVertices = walls;
 else
-
-    % all_points_no_inf = all_points(~isinf(all_points(:,1)),:);
-    all_points_no_inf = all_points; 
 
     % From the interior point, project all_points back onto the wall to create
     % a polytope limited by the bounding box.
     [projected_points_raw] = ...
         fcn_MapGen_polytopeProjectVerticesOntoWalls(...,
         interiorPoint,...
-        all_points_no_inf,...
+        all_points,...
         walls(1:end-1,:),...
         walls(2:end,:), -1);
 
     % Remove repeat points
-    projected_points = unique(round(projected_points_raw,6),'rows','stable');
+    projected_points = unique(projected_points_raw,'rows','stable');
 
     if flag_do_debug
         % Plot the projected_points locations
@@ -346,12 +382,23 @@ else
             croppedVertices = [croppedVertices; croppedVertices(1,:)];
         end
     else
-        error('Error in cropPolytopeToRange');
+        error('MapGen:verticesCropToAABB:noOverlap', ...
+            'The polytope only touches the AABB, so nothing is left after the crop.');
     end
 
-
-
 end % Ends if statement to check if all points are enclosed
+
+% Back to the user's units. A corner on a wall gets exactly the wall's number
+isOnLowWall  = croppedVertices<1E-12;
+isOnHighWall = croppedVertices>1-1E-12;
+croppedVertices = croppedVertices.*boxSize + boxCorner;
+lowWalls  = repmat(box(1:2),size(croppedVertices,1),1);
+highWalls = repmat(box(3:4),size(croppedVertices,1),1);
+croppedVertices(isOnLowWall)  = lowWalls(isOnLowWall);
+croppedVertices(isOnHighWall) = highWalls(isOnHighWall);
+if flagIsSingle
+    croppedVertices = single(croppedVertices);
+end
 
 
 %§
@@ -379,16 +426,16 @@ if flag_do_plots
     hold(axesHandle,'on');
 
     % Plot the input interiorPoint
-    plot(axesHandle,interiorPoint(:,1),interiorPoint(:,2),'g.','MarkerSize', 30, 'DisplayName','Input: interiorPoint');
+    plot(axesHandle,givenInteriorPoint(:,1),givenInteriorPoint(:,2),'g.','MarkerSize', 30, 'DisplayName','Input: interiorPoint');
 
     % Plot the original vertices
     plot(axesHandle,...
-        [vertices(:,1); vertices(1,1)],...
-        [vertices(:,2); vertices(1,2)],...
+        [givenVertices(:,1); givenVertices(1,1)],...
+        [givenVertices(:,2); givenVertices(1,2)],...
         '.-', 'LineWidth',5, 'DisplayName','Input: vertices');
 
     % Plot the AABB
-    plot(axesHandle,walls(:,1),walls(:,2),'k.-','LineWidth',3,'DisplayName','Input: AABB');
+    plot(axesHandle,givenWalls(:,1),givenWalls(:,2),'k.-','LineWidth',3,'DisplayName','Input: AABB');
 
     % Plot the croppedVertices locations
     plot(axesHandle,croppedVertices(:,1),croppedVertices(:,2),'mo-','LineWidth',1, 'DisplayName','Output: croppedVertices');
@@ -417,12 +464,16 @@ end % Ends the function
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
 %% fcn_INTERNAL_findAllPoints
-function [all_points, flag_was_intersection] = fcn_INTERNAL_findAllPoints(vertices,walls)
+function [all_points, flag_was_intersection, sharedPoints] = fcn_INTERNAL_findAllPoints(vertices,walls)
 % Finds all vertices where the polytope intersects the walls, as well as
-% any wall start locations that are within the polytope
+% any wall start locations that are within the polytope. sharedPoints are
+% the points that both the polytope and the box contain: the crossings, the
+% corners of the box in the polytope, and the vertices in the box. (The box
+% is from 0 to 1 here)
 
 % Fill in blank all_points as starter
 all_points = [];
+sharedPoints = vertices(all(vertices>=0 & vertices<=1,2),:);
 
 % Check if any of the corners, e.g. where the walls start, are inside the
 % polytope. If so, need to add these.
@@ -430,6 +481,7 @@ test_points = walls(1:4,:);
 in_polytope = inpolygon(test_points(:,1),test_points(:,2),vertices(:,1),vertices(:,2));
 if any(in_polytope)
     all_points = [all_points; test_points(in_polytope,:)];
+    sharedPoints = [sharedPoints; test_points(in_polytope,:)];
 end
 
 % Pad the vertices to wrap around, so we don't miss the last wall
@@ -467,6 +519,7 @@ for ith_point = 1:length(start_vertices(:,1))
 
     if ~isnan(distance)
         all_points = [all_points; location]; %#ok<AGROW>
+        sharedPoints = [sharedPoints; location]; %#ok<AGROW>
         flag_was_intersection = 1;
     end
 
@@ -475,36 +528,26 @@ end
 all_points = [all_points; end_vertices(ith_point,:)]; 
 
 % Get rid of duplicates (occurs when two points are both on edges)
-all_points = unique(round(all_points,6),'rows','stable');
+all_points = unique(all_points,'rows','stable');
 
 end % Ends fcn_INTERNAL_findAllPoints
 
 %% fcn_INTERNAL_nudgeInteriorPointInward
-function interiorPoint = fcn_INTERNAL_nudgeInteriorPointInward(interiorPoint,box)
+function interiorPoint = fcn_INTERNAL_nudgeInteriorPointInward(interiorPoint)
 % If the interior point is on the edge of the box, or even outside, this
 % nudges the interior point to the true interior: just inside the wall that
-% it is on or beyond. x (column 1) and y (column 2) are done one by one.
-
-box = double(box);
-for ith_axis = 1:2
-    lowWall  = box(1,ith_axis);
-    highWall = box(1,ith_axis+2);
-
-    % "Just inside" is 1e-8 from the wall, or less for a box smaller than 1.
-    % Far from the origin, such as UTM meters, numbers are too coarse for
-    % that, so there it is 1000 times their spacing (eps); but never beyond
-    % the middle of the box.
-    boxSize = highWall - lowWall;
-    lowNudge  = min(max(1e-8*min(1,boxSize), 1000*eps(lowWall)),  boxSize/2);
-    highNudge = min(max(1e-8*min(1,boxSize), 1000*eps(highWall)), boxSize/2);
-
-    if interiorPoint(1,ith_axis)<=lowWall
-        interiorPoint(1,ith_axis) = lowWall + lowNudge;
-    elseif interiorPoint(1,ith_axis)>=highWall
-        interiorPoint(1,ith_axis) = highWall - highNudge;
-    end
-end
+% it is on or beyond. (The box is from 0 to 1 here)
+nudge = 1e-8;
+interiorPoint(interiorPoint<=0) = nudge;
+interiorPoint(interiorPoint>=1) = 1 - nudge;
 end % Ends fcn_INTERNAL_nudgeInteriorPointInward
+
+%% fcn_INTERNAL_isStrictlyInside
+function flagIsInside = fcn_INTERNAL_isStrictlyInside(point,vertices)
+% Is the point inside the polytope, and not on its edge?
+[isIn,isOn] = inpolygon(point(1),point(2),vertices(:,1),vertices(:,2));
+flagIsInside = isIn && ~isOn;
+end % Ends fcn_INTERNAL_isStrictlyInside
 
 
 

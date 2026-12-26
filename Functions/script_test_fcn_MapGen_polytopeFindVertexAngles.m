@@ -19,6 +19,10 @@
 % - Calls use the new form, with FigNum=
 % - Added TEST cases 20001 to 20002: the older form, both forms at once
 %   % Checks each case's own figure, not gcf
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases 20003 to 20005: angles are real numbers and right in
+%   % both directions, the labels in the plot, and inputs that are refused
 
 % TO-DO:
 % 
@@ -237,6 +241,59 @@ end
 % Make sure plot did NOT open up
 figHandles = get(groot, 'Children');
 assert(~any(figHandles==figNum));
+
+%% TEST case: angles are real numbers, and right in both directions
+figNum = 20003;
+titleString = sprintf('TEST case: angles are real numbers, and right in both directions');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% An L shape, turned by many amounts. Rounding made about a fifth of such
+% right angles complex numbers before
+Lshape = [0 0; 2 0; 2 1; 1 1; 1 2; 0 2; 0 0];
+outsideAngles = [90; 90; 90; -90; 90; 90]*pi/180; % the inward corner turns to the right
+for turn = linspace(0,2*pi,1000)
+    vertices = Lshape*[cos(turn) sin(turn); -sin(turn) cos(turn)];
+    angles = fcn_MapGen_polytopeFindVertexAngles(vertices, FigNum=-1);
+    assert(isreal(angles) && max(abs(angles-outsideAngles))<1e-9);
+    clockwiseAngles = fcn_MapGen_polytopeFindVertexAngles(flipud(vertices), FigNum=-1);
+    assert(isreal(clockwiseAngles) && max(abs(clockwiseAngles+outsideAngles([1 6:-1:2])))<1e-9);
+end
+
+% An outline that goes out and straight back turns by 180 degrees at both ends
+angles = fcn_MapGen_polytopeFindVertexAngles([0 0; 2 0; 1 0; 0 0], FigNum=-1);
+assert(max(abs(angles-[pi; pi; 0]))<1e-12);
+
+% A point that repeats has no angle
+assert(all(isnan(fcn_MapGen_polytopeFindVertexAngles([1 1; 1 1; 1 1], FigNum=-1))));
+
+%% TEST case: the plot shows the inside angles in both directions
+figNum = 20004;
+titleString = sprintf('TEST case: the plot shows the inside angles in both directions');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+figHandle = figure(figNum); clf(figHandle);
+
+Lshape = [0 0; 2 0; 2 1; 1 1; 1 2; 0 2; 0 0];
+for vertices = {Lshape, flipud(Lshape)}
+    fcn_MapGen_polytopeFindVertexAngles(vertices{1}, FigNum=figNum);
+    labels = findobj(figHandle,'Type','text');
+    assert(isequal(sort({labels.String}),sort({'90 deg','90 deg','90 deg','270 deg','90 deg','90 deg'})));
+end
+
+%% TEST case: inputs that are refused
+figNum = 20005;
+titleString = sprintf('TEST case: inputs that are refused');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+badVertices = {[]; 'text'; {0 0; 1 1}; [0 0 0; 1 0 0; 0 1 0; 0 0 0]; [1 2]};
+for ith_case = 1:numel(badVertices)
+    errorID = '';
+    try
+        fcn_MapGen_polytopeFindVertexAngles(badVertices{ith_case});
+    catch ME
+        errorID = ME.identifier;
+    end
+    assert(strcmp(errorID,'MapGen:polytopeFindVertexAngles:badVertices'), 'case %.0f: error ID "%s"', ith_case, errorID);
+end
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

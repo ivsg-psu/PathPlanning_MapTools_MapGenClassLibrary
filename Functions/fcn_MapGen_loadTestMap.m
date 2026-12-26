@@ -54,7 +54,9 @@ function [polytopes, starts, finishes, resolution_scale, length_cost_weights, na
 %
 %     finishes: n-by-2 vector qty. n (x,y) pairs representing n possible finishes
 %
-%     polytopes - the polytope struct array of obstacles in the map
+%     polytopes - the polytope struct array of obstacles in the map, with the
+%         costs that are stored with the map. Maps 7 and 9, and an added
+%         boundary, have random costs
 %
 %     length_cost_weights - 1xn vector of relative weight values for each
 %         start-finish pair. Weights are intended to be applied to the cost
@@ -138,6 +140,11 @@ function [polytopes, starts, finishes, resolution_scale, length_cost_weights, na
 %   % form still works
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Every plotting command names its figure or axes
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Maps 2 to 6 come with the costs and parent_poly_id that are stored with
+%   % them. Before, each load gave them new random costs (B040)
+% - In debug mode, says when the function ends, as the other functions do
 
 % TO-DO:
 % 
@@ -491,9 +498,11 @@ switch mapIndex
             boundary.vertices = [boundary.vertices; boundary.vertices(1,:)]; % close the shape by repeating first vertex
             % The stored map has other fields than a newly filled polytope,
             % and MATLAB joins structures only if their fields match. So
-            % join only the vertices: the conversion to ENU below uses
-            % nothing else, and fills in all the other fields again.
-            polytopes = [boundary, struct('vertices',{polytopes.vertices})]; % put the boundary polytope as the first polytope
+            % join only the vertices and the costs: the conversion to ENU
+            % below fills in all the other fields again. (The boundary has
+            % no cost yet: it gets a random one there.)
+            boundary.cost = [];
+            polytopes = [boundary, struct('vertices',{polytopes.vertices},'cost',{polytopes.cost})]; % put the boundary polytope as the first polytope
         end
         resolution_scale = 0.8;
 
@@ -556,6 +565,7 @@ switch mapIndex
 
         % shrink polytopes to desired radius
         des_rad = 2; sigma_radius = 0.4; min_rad = 0.1;
+        [stretched_polytopes.cost] = deal([]); % new costs, made while shrinking
         [polytopes,~,~] = fcn_MapGen_polytopesShrinkToRadius(stretched_polytopes,des_rad,sigma_radius,min_rad);
 
         clear Halton_range
@@ -642,6 +652,7 @@ switch mapIndex
 
         % shrink polytopes to desired radius
         des_rad = 2; sigma_radius = 1.5; min_rad = 0.1;
+        [stretched_polytopes.cost] = deal([]); % new costs, made while shrinking
         [polytopes,~,~] = fcn_MapGen_polytopesShrinkToRadius(stretched_polytopes,des_rad,sigma_radius,min_rad);
 
         clear Halton_range
@@ -708,6 +719,11 @@ if flag_do_plots
     fcn_MapGen_plotPolytopes(polytopes, (plotFormat), (fillFormat), (figNum));
 
 end
+
+if flag_do_debug
+    fprintf(1,'ENDING function: %s, in file: %s\n\n',st(1).name,st(1).file);
+end
+
 end % end function
 
 %% Functions follow
@@ -817,6 +833,12 @@ for i = 1:Npolys
         wgs_verts(j,:) = [xyz(1),xyz(2)];
     end
     new_polytopes(i).vertices = wgs_verts;
+end
+% The cost and the parent do not depend on the coordinates
+for keptField = {'cost','parent_poly_id'}
+    if isfield(polytopes,keptField{1})
+        [new_polytopes.(keptField{1})] = polytopes.(keptField{1});
+    end
 end
 polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(new_polytopes, 1);
 end % Ends fcn_INTERNAL_convertLLAtoENU

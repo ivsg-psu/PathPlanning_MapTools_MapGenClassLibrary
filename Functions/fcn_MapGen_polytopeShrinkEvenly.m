@@ -54,27 +54,29 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %
 %    SkeletonMethod: which skeleton to use, as text:
 %
-%      'convex' (default): for convex polytopes only, with their corners
-%      counter-clockwise. Always gives exactly one polytope back. If the cut
-%      is so deep that nothing is left, its corners are NaN and its area is
-%      0. A polytope with an inward corner, a repeated corner, or its
-%      corners clockwise is an error. An extra corner on a straight side
-%      gives NaN corners.
+%      'convex' (default): for convex polytopes only. Always gives exactly
+%      one polytope back. If the cut is so deep that nothing is left, or
+%      only a line, its corners are NaN and its area is 0. Repeated corners
+%      and extra corners on a straight side are left out, and corners listed
+%      clockwise are turned around. A polytope with an inward corner is an
+%      error, MapGen:polytopeShrinkEvenly:notConvex: use 'nonconvex'.
 %
-%      'nonconvex': for any simple outline, also with inward corners. It is
-%      several times slower. NOTE that the number of polytopes given back
-%      can change:
+%      'nonconvex': for any simple outline, also with inward corners, for
+%      which it is several times slower. NOTE that the number of polytopes
+%      given back can change:
 %        - SPLIT: where a narrow part closes, one polytope becomes two or
 %          more. They are given back as a 1-by-N structure array.
 %        - VANISH: if nothing is left, the result is a 1-by-0 structure
-%          array (check it with isempty), not a polytope of NaN values. A
-%          cut within rounding of the last depth can instead leave one
-%          polytope with practically no area.
+%          array (check it with isempty), not a polytope of NaN values.
 %        - HOLES: MapGen's polytopes cannot hold a hole. If unshrunkPolytope
 %          has a field holes (see fcn_VSkel_polytopeShrinkFromEdges_fast),
 %          the holes are used in the shrinking. If any piece that is left
 %          still has a hole, this is an error, so that no hole is lost
 %          silently. An unshrunkPolytope without holes never gives one.
+%        - CAUTION: for an outline with inward corners that is almost, but
+%          not quite, symmetric (to about 1e-10 to 1e-5 of its size), the
+%          VertexSkeleton library can run forever (release
+%          VSkel_2026_12_16b): Ctrl+C stops it.
 %
 %    PrecalcVertices, PrecalcProjectionVectors, PrecalcCutDistance: the
 %    skeleton, which is the 2nd, 3rd and 4th output of an earlier call for
@@ -93,9 +95,9 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %    shrinkage is equally cut from all sides of the polytope. Note: the
 %    number of vertices may change due to the cutting process. For
 %    'nonconvex' there can be several polytopes, or none: see above. Fields
-%    that MapGen does not know are copied from the input to each. The cost
-%    is a new random number, and parent_poly_id is empty (see
-%    fcn_MapGen_polytopesFillFieldsFromVertices).
+%    that MapGen does not know are copied from the input to each, and so are
+%    its cost and parent_poly_id. Only a polytope without a cost gets a
+%    random one; for the others, no random numbers are used.
 %
 %    [newVertices, newProjectionVectors, cutDistance]: the skeleton, to be
 %    given back in on the next call for the same polytope.
@@ -105,17 +107,22 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %        the first corner repeated at the end
 %        newProjectionVectors: a 1-by-M cell array with how far, and in
 %        which direction, each of these corners moves for a cut of 1
-%        cutDistance: an M-by-1 list of the depths, starting at 0
+%        cutDistance: an M-by-1 list of the depths, starting at 0. The last
+%        one is the depth where nothing is left: a point, or a line. (For a
+%        line, the last two depths are the same: first the line, then its
+%        middle.)
 %
 %      For 'nonconvex':
 %        newVertices: the structure vertexSkeleton of the VertexSkeleton
-%        library (see fcn_VSkel_polytopeFindVertexSkeleton)
+%        library (see fcn_VSkel_polytopeFindVertexSkeleton). For a convex
+%        polytope, the fields that are there for debugging only are zeros
 %        newProjectionVectors: empty, since that structure holds them
 %        cutDistance: an M-by-1 list of the depths, starting at 0
 %
 % DEPENDENCIES:
 %
 %     fcn_VSkel_polytopeFindVertexSkeleton_2DConvex (VertexSkeleton library)
+%     fcn_VSkel_polytopeFindVertexSkeleton          (VertexSkeleton library)
 %     fcn_VSkel_polytopeShrinkFromEdges_fast        (VertexSkeleton library)
 %     fcn_MapGen_checkPolytopes
 %     fcn_MapGen_polytopesFillFieldsFromVertices
@@ -171,6 +178,28 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 % - Options can be given by name, FigNum=3; the older form still works
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - In the 'convex' method (B038, B042)
+%   % * extra corners on a side, repeated corners and clockwise corners work
+%   % * a shape that shrinks to a line is gone at that depth. Before, the
+%   %   % line went on shrinking, and the last depth was too large
+%   % * an inward corner, or an outline that crosses itself, gives an error
+%   %   % that says what to do
+% - In both methods
+%   % * right angles in a turned polytope no longer stop the function at
+%   %   % random, because of rounding ('convex' only)
+%   % * polytopes that are very small, very large, or far from the origin
+%   %   % (such as UTM meters) work. Some gave errors, wrong shapes, or ran
+%   %   % forever
+%   % * an outline without its first corner repeated at the end works
+%   % * a cut given as a whole-number type (int8, ...) no longer rounds the
+%   %   % corners
+% - 'nonconvex' leaves out pieces with practically no area, and uses the
+%   % skeleton of the 'convex' method for convex polytopes, since the
+%   % library's other one can run forever for almost regular shapes
+% - The cost and parent_poly_id of the polytope are kept (B040), and no
+%   % random numbers are used if it has a cost
 
 % TO-DO:
 %
@@ -276,13 +305,16 @@ if (0==flag_max_speed)
         fcn_MapGen_checkPolytopes(unshrunkPolytope, 'polytopeShrinkEvenly');
 
         % Check the edgeCut input: 1 number, zero or more
-        if ~isnumeric(edgeCut) || ~isscalar(edgeCut) || isnan(edgeCut) || edgeCut<0
+        if ~isnumeric(edgeCut) || ~isscalar(edgeCut) || ~isreal(edgeCut) || isnan(edgeCut) || edgeCut<0
             error('MapGen:polytopeShrinkEvenly:badEdgeCut', ...
                 'edgeCut must be 1 number, zero or more.');
         end
 
     end
 end
+
+% A cut of a whole-number type would round the corners
+edgeCut = double(edgeCut);
 
 % The checks below also run in fast mode, since they take almost no time
 if ~isscalar(unshrunkPolytope)
@@ -336,7 +368,7 @@ if flagUseConvexMethod
         cutDistance          = precalcCutDistance;
     else
         [newVertices, newProjectionVectors, cutDistance] = ...
-            fcn_VSkel_polytopeFindVertexSkeleton_2DConvex(unshrunkPolytope.vertices, -1);
+            fcn_INTERNAL_findConvexSkeleton(unshrunkPolytope.vertices);
     end
 
     %% STEP 2. Using the cut distance, find the template
@@ -344,31 +376,46 @@ if flagUseConvexMethod
     % less, then calculate the additional cut and project the verticies to
     % their new points based on residual cut.
 
-    % Find the shape that is less than or equal to the cut
-    shape_index = find(cutDistance<=edgeCut,1,'last');
+    % Find the shape that is less than or equal to the cut, within the
+    % rounding of the depths and of the coordinates
+    roundoff = max(1e-13*cutDistance(end), 10*eps(max(abs(newVertices{1}),[],'all')));
+    shape_index = find(cutDistance<=edgeCut+roundoff,1,'last');
 
     % Grab vertices to start from, cut to start from
     template_vertices = newVertices{shape_index};
     template_start_cut = cutDistance(shape_index);
 
-    % Calculate projection distance
-    additional_cutDistance = edgeCut - template_start_cut;
+    if shape_index==numel(newVertices)
+        % At the last depth nothing is left, and nothing moves any more
+        final_vertices = template_vertices;
+    else
+        % Calculate projection distance
+        additional_cutDistance = max(0, edgeCut - template_start_cut);
 
-    % Determine final vertices
-    final_vertices = template_vertices + newProjectionVectors{shape_index}*additional_cutDistance;
+        % Determine final vertices
+        final_vertices = template_vertices + newProjectionVectors{shape_index}*additional_cutDistance;
+
+        % If the cut ends just as corners meet, the same corner can be there
+        % twice, which would make all corners NaN below
+        final_vertices = fcn_INTERNAL_mergeMetCorners(final_vertices);
+    end
 
     %% STEP 3. Convert the resulting verticies into the standard polytope form
     shrunkPolytope = unshrunkPolytope;
     shrunkPolytope.vertices = final_vertices;
 
     % fill in other fields from the vertices field
-    shrunkPolytope = fcn_MapGen_polytopesFillFieldsFromVertices(shrunkPolytope, [], -1);
+    shrunkPolytope = fcn_INTERNAL_fillFields(shrunkPolytope, []);
 
 else
 
-    % STEPS 1 and 2 are done by the VertexSkeleton library, which gives
-    % back only the corners of each piece. If no skeleton is given (both
-    % options are empty), it is calculated there.
+    % STEP 1. Calculate the polytope skeleton, if it is not given
+    if ~flag_use_user_skeleton
+        [precalcCutDistance, precalcVertices] = fcn_INTERNAL_findNonconvexSkeleton(unshrunkPolytope);
+    end
+
+    % STEP 2 is done by the VertexSkeleton library, which gives back only
+    % the corners of each piece
     [pieces, cutDistance, newVertices] = fcn_VSkel_polytopeShrinkFromEdges_fast(...
         unshrunkPolytope, edgeCut, CutDistance=precalcCutDistance, VertexSkeleton=precalcVertices);
     newProjectionVectors = [];
@@ -383,7 +430,8 @@ else
 
     % Where a cut ends just as corners meet, a piece has the same corner
     % twice. Merge these, since a repeated corner would make all its corners
-    % NaN below. A piece with fewer than 3 corners left has vanished.
+    % NaN below. A piece with fewer than 3 corners left, or with practically
+    % no area, has vanished.
     pieces = fcn_INTERNAL_mergeRepeatedCorners(pieces, unshrunkPolytope.vertices);
 
     % STEP 3. Convert each piece into the standard polytope form, starting
@@ -402,7 +450,7 @@ else
 
     % fill in other fields from the vertices field. The 1 says that inward
     % corners are allowed
-    shrunkPolytope = fcn_MapGen_polytopesFillFieldsFromVertices(shrunkPolytope, 1, -1);
+    shrunkPolytope = fcn_INTERNAL_fillFields(shrunkPolytope, 1);
     shrunkPolytope = shrunkPolytope(1,1:numel(pieces));
 
 end
@@ -482,12 +530,324 @@ else
 end
 end % Ends fcn_INTERNAL_mergeInput
 
+%% fcn_INTERNAL_fillFields
+function polytopes = fcn_INTERNAL_fillFields(polytopes, isNonconvex)
+% Fills in the fields that follow from the vertices. The filling function
+% makes a random number for each polytope, also if it has a cost. A seed
+% leaves MATLAB's own random numbers alone; the costs are then put back.
+if isfield(polytopes,'cost') && ~any(cellfun(@isempty,{polytopes.cost}))
+    costs = {polytopes.cost};
+    polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, isNonconvex, -1, CostSeed=0);
+    [polytopes.cost] = costs{:};
+else
+    polytopes = fcn_MapGen_polytopesFillFieldsFromVertices(polytopes, isNonconvex, -1);
+end
+end % Ends fcn_INTERNAL_fillFields
+
+%% fcn_INTERNAL_findConvexSkeleton
+function [newVertices, newProjectionVectors, cutDistance, flagIsConvex] = fcn_INTERNAL_findConvexSkeleton(vertices)
+% Calculates the skeleton of a convex polytope with the VertexSkeleton
+% library, after cleaning the corners, since the library expects each corner
+% to be a real one, with all of them counter-clockwise. If the polytope is
+% not convex, this is an error, unless flagIsConvex is asked for: that is
+% then false, and there is no skeleton.
+flagIsConvex = true;
+
+if any(isinf(vertices),'all')
+    error('MapGen:polytopeShrinkEvenly:badVertices', ...
+        'A corner of the polytope is infinite.');
+end
+
+[corners, flagChanged] = fcn_INTERNAL_cleanCorners(vertices);
+if size(corners,1)<3
+    % Nothing to shrink: NaN corners, a point, or a line
+    middle = mean(corners,1);
+    newVertices = {[middle; middle]};
+    newProjectionVectors = {zeros(2,2)};
+    cutDistance = 0;
+    return
+end
+
+% Is it convex? Then every corner turns left, and all the turns together are
+% one full turn. (An outline that crosses itself, like a five-pointed star,
+% can turn left at every corner too, but it turns around more than once.)
+[turnCross, turnDot] = fcn_INTERNAL_cornerTurns(corners);
+if any(turnCross<=0) || sum(atan2(turnCross,turnDot))>3*pi
+    if nargout>3
+        flagIsConvex = false;
+        newVertices = {}; newProjectionVectors = {}; cutDistance = [];
+        return
+    end
+    error('MapGen:polytopeShrinkEvenly:notConvex', ...
+        ['The polytope is not convex: it has a corner that points inward, or its outline crosses itself. ' ...
+        'The default SkeletonMethod=''convex'' cannot shrink it. Use SkeletonMethod=''nonconvex''.']);
+end
+
+% With clean corners, use the outline as it was given, to the last digit
+if flagChanged
+    outline = [corners; corners(1,:)];
+else
+    outline = vertices;
+end
+
+% The library compares lengths with fixed numbers, about 2e-11. For a
+% polytope that is very small, or has large coordinates (whose rounding is
+% larger than that), it can merge the wrong corners, or stop. Such a polytope
+% is moved to the origin and scaled to a size of 1
+polytopeSize = max(max(corners,[],1) - min(corners,[],1));
+flagScale = polytopeSize<1e-3 || max(abs(corners),[],'all')>50;
+if flagScale
+    origin = outline(1,:);
+    scaledOutline = (outline-origin)/polytopeSize;
+else
+    scaledOutline = outline;
+end
+[newVertices, newProjectionVectors, cutDistance, flagTurned] = fcn_INTERNAL_callConvexLibrary(scaledOutline);
+
+% A shape that shrinks to a line (3 rows: both ends, and the first again) is
+% gone at that depth. The library lets the line go on shrinking to its
+% middle, as if that took more cutting. (VertexSkeleton release
+% VSkel_2026_12_16b; with a later release that does not, this changes nothing)
+if numel(newVertices)>1 && size(newVertices{end-1},1)==3
+    cutDistance(end) = cutDistance(end-1);
+    newProjectionVectors{end-1} = zeros(3,2);
+end
+
+% Back to the size and place of the polytope
+if flagScale
+    newVertices = cellfun(@(rows) rows*polytopeSize+origin, newVertices, 'UniformOutput',false);
+    cutDistance = cutDistance*polytopeSize;
+end
+if flagTurned || flagScale
+    newVertices{1} = outline; % without the rounding
+end
+end % Ends fcn_INTERNAL_findConvexSkeleton
+
+%% fcn_INTERNAL_callConvexLibrary
+function [newVertices, newProjectionVectors, cutDistance, flagTurned] = fcn_INTERNAL_callConvexLibrary(outline)
+% Calls the VertexSkeleton library for a convex outline with clean corners.
+%
+% The library finds the angle of a corner with asin and acos. At a right
+% angle, or a nearly straight corner, rounding can make their input a little
+% larger than 1. The angle is then a complex number, and the library stops,
+% or gives complex corners. Whether that happens depends on how the outline
+% is turned. So, if it does, the outline is turned about the origin, and the
+% result is turned back. (VertexSkeleton release VSkel_2026_12_16b)
+%
+% It can also stop if corners that should meet at one depth do not, because
+% the rounding of the coordinates is large (UTM meters). For the library,
+% "at one depth" is within 2e-11, so after every 10 tries the outline is also
+% made 10 times smaller, which makes that a larger part of its size.
+Ntries = 50;
+for ith_try = 0:Ntries
+    turnAngle = 0.7*ith_try; % radians. No two of these turn it the same way
+    resize = 10^-floor(ith_try/10);
+    rotation = resize*[cos(turnAngle) sin(turnAngle); -sin(turnAngle) cos(turnAngle)];
+    flagTurned = ith_try>0;
+    turnedOutline = outline;
+    if flagTurned
+        turnedOutline = outline*rotation;
+    end
+
+    % Will it happen at the first corners? The same steps as in the library
+    sides = diff(turnedOutline,1,1);
+    sides = sides./(sum(sides.^2,2).^0.5);
+    sidesBefore = sides([end 1:end-1],:);
+    if any(abs(sidesBefore(:,1).*sides(:,2)-sidesBefore(:,2).*sides(:,1))>1) || any(abs(dot(sidesBefore,sides,2))>1)
+        lastError = MException('MapGen:polytopeShrinkEvenly:noSkeleton','The skeleton could not be calculated.');
+        continue
+    end
+
+    % It can also happen at a deeper depth. Any error here is one of rounding,
+    % since the outline was checked before
+    try
+        [newVertices, newProjectionVectors, cutDistance] = ...
+            fcn_VSkel_polytopeFindVertexSkeleton_2DConvex(turnedOutline, -1);
+    catch ME
+        lastError = ME;
+        continue
+    end
+    if isreal(cutDistance) && all(cellfun(@isreal,newVertices)) && all(cellfun(@isreal,newProjectionVectors))
+        if flagTurned
+            newVertices          = cellfun(@(rows) rows*rotation'/resize^2, newVertices, 'UniformOutput',false);
+            newProjectionVectors = cellfun(@(rows) rows*rotation'/resize, newProjectionVectors, 'UniformOutput',false);
+            cutDistance          = cutDistance/resize;
+        end
+        return
+    end
+    lastError = MException('MapGen:polytopeShrinkEvenly:noSkeleton','The skeleton could not be calculated.');
+end
+rethrow(lastError);
+end % Ends fcn_INTERNAL_callConvexLibrary
+
+%% fcn_INTERNAL_findNonconvexSkeleton
+function [cutDistance, vertexSkeleton] = fcn_INTERNAL_findNonconvexSkeleton(polytope)
+% Calculates the skeleton of any simple outline, with its holes if it has
+% the field holes, with the VertexSkeleton library.
+flagHasHoles = isfield(polytope,'holes') && ~isempty(polytope.holes);
+
+% The library's function for these outlines compares lengths with a fixed
+% number, about 2e-11. If a small piece that is left gets close to that, its
+% cut becomes NaN, and the function never ends. (VertexSkeleton release
+% VSkel_2026_12_16b.) That happens for almost regular shapes. Convex ones are
+% most of these, and do not need this function
+if ~flagHasHoles
+    [corners, directions, cutDistance, flagIsConvex] = fcn_INTERNAL_findConvexSkeleton(polytope.vertices);
+    if flagIsConvex
+        vertexSkeleton = fcn_INTERNAL_convertSkeleton(corners, directions, cutDistance);
+        return
+    end
+end
+
+% For the others, a size of 1000 gives the fewest of these cases: a test of
+% 264 almost symmetric shapes had 41, against 78 with a size of 1
+outline = polytope.vertices;
+origin = outline(1,:);
+scale = max(max(outline,[],1) - min(outline,[],1))/1000;
+if all(abs(outline(end,:)-origin)<=max(1e-9*scale, 10*eps(max(abs(outline),[],'all'))))
+    outline(end,:) = [];
+end
+outline = [outline; origin]; % closed, also if the first corner was not repeated
+loops = (outline-origin)/scale;
+if flagHasHoles
+    loops = [{loops} cellfun(@(hole) (hole-origin)/scale, reshape(polytope.holes,1,[]), 'UniformOutput',false)];
+end
+[cutDistance, vertexSkeleton] = fcn_VSkel_polytopeFindVertexSkeleton(loops, -1);
+
+% Back to the size and place of the polytope
+cutDistance = cutDistance*scale;
+for ith_depth = 1:numel(vertexSkeleton)
+    for ith_piece = 1:numel(vertexSkeleton(ith_depth).polytope)
+        piece = vertexSkeleton(ith_depth).polytope(ith_piece);
+        piece.Vertices            = piece.Vertices*scale+origin;
+        piece.intersection_points = piece.intersection_points*scale+origin;
+        piece.min_cut             = piece.min_cut*scale;
+        vertexSkeleton(ith_depth).polytope(ith_piece) = piece;
+    end
+end
+end % Ends fcn_INTERNAL_findNonconvexSkeleton
+
+%% fcn_INTERNAL_convertSkeleton
+function vertexSkeleton = fcn_INTERNAL_convertSkeleton(corners, directions, cutDistance)
+% Turns the skeleton of the convex method (cell arrays) into the structure
+% that fcn_VSkel_polytopeFindVertexSkeleton gives: at each depth one piece,
+% with each corner once, and its sides as pairs of corner numbers
+vertexSkeleton = struct('polytope',cell(1,numel(cutDistance)));
+for ith_depth = 1:numel(cutDistance)
+    Ncorners = size(corners{ith_depth},1)-1;
+    if Ncorners>1
+        faces = [(1:Ncorners)' [2:Ncorners 1]'];
+    else
+        faces = zeros(0,2); % a point has no sides
+    end
+    piece.Vertices = corners{ith_depth}(1:Ncorners,:);
+    piece.Faces    = faces;
+    piece.vector_direction_of_unit_cut   = directions{ith_depth}(1:Ncorners,:);
+
+    % For debugging only. These are in the closed form, one row more
+    piece.unit_vertex_projection_vectors = zeros(Ncorners+1,2);
+    piece.flag_vertexIsNonConvex         = zeros(Ncorners+1,1);
+    piece.boundaries                     = {[(1:Ncorners+1)'; 1]};
+    piece.boundaryEngagedAtMinCut        = zeros(Ncorners+1,1);
+    piece.indices_repeated               = zeros(Ncorners+1,1);
+    piece.intersection_points            = zeros(Ncorners+1,2);
+
+    % How much further this piece can be cut before it changes
+    piece.min_cut = cutDistance(min(ith_depth+1,end)) - cutDistance(ith_depth);
+    vertexSkeleton(ith_depth).polytope = piece;
+end
+end % Ends fcn_INTERNAL_convertSkeleton
+
+%% fcn_INTERNAL_cornerTurns
+function [turnCross, turnDot, sideLength] = fcn_INTERNAL_cornerTurns(corners)
+% For each corner: the cross and dot product of the side before it and the
+% side after it, and the length of the side after it
+after = corners([2:end 1],:) - corners;
+before = after([end 1:end-1],:);
+turnCross = before(:,1).*after(:,2) - before(:,2).*after(:,1);
+turnDot   = sum(before.*after,2);
+sideLength = sqrt(sum(after.^2,2));
+end % Ends fcn_INTERNAL_cornerTurns
+
+%% fcn_INTERNAL_cleanCorners
+function [corners, flagChanged] = fcn_INTERNAL_cleanCorners(vertices)
+% Gives the corners of an outline, once each, without repeated corners or
+% corners on a straight side, counter-clockwise. Fewer than 3 corners means
+% that the outline has no area. "The same place" is 1e-12 times the size of
+% the polytope, or, far from the origin, the rounding of its coordinates.
+corners = vertices;
+flagChanged = true;
+if any(isnan(corners),'all')
+    corners = [NaN NaN];
+    return
+end
+if size(corners,1)<2
+    return
+end
+polytopeSize = max(max(corners,[],1) - min(corners,[],1));
+tolerance = max(1e-12*polytopeSize, 10*eps(max(abs(corners),[],'all')));
+if all(abs(corners(1,:)-corners(end,:))<=tolerance)
+    corners(end,:) = [];
+    flagChanged = false;
+end
+if size(corners,1)<3
+    return
+end
+
+% Leave out one corner at a time, since that can make its neighbor one to
+% leave out as well
+while size(corners,1)>=3
+    [turnCross, turnDot, sideLength] = fcn_INTERNAL_cornerTurns(corners);
+    neighborDistance = sqrt(sum((corners([2:end 1],:) - corners([end 1:end-1],:)).^2,2));
+    flagIsExtra = sideLength<=tolerance | (abs(turnCross)<=tolerance*neighborDistance & turnDot>0);
+    firstExtra = find(flagIsExtra,1);
+    if isempty(firstExtra)
+        break
+    end
+    corners(firstExtra,:) = [];
+    flagChanged = true;
+end
+if size(corners,1)<3
+    return
+end
+
+% No area, although there are 3 corners or more: a line
+relative = corners - corners(1,:);
+next = relative([2:end 1],:);
+signedArea = sum(relative(:,1).*next(:,2) - relative(:,2).*next(:,1))/2;
+if all(abs(turnCross)<=tolerance*sideLength)
+    [~, farthest] = max(sum(relative.^2,2));
+    corners = corners([1 farthest],:);
+    flagChanged = true;
+elseif signedArea<0
+    corners = corners([1 end:-1:2],:);
+    flagChanged = true;
+end
+end % Ends fcn_INTERNAL_cleanCorners
+
+%% fcn_INTERNAL_mergeMetCorners
+function vertices = fcn_INTERNAL_mergeMetCorners(vertices)
+% Merges corners of a shrunk outline (first corner repeated at the end) that
+% have met, to the rounding of their coordinates. If fewer than 3 are left,
+% nothing is left: the result is a point, given twice.
+tolerance = 10*eps(max(abs(vertices),[],'all'));
+flagMet = all(abs(diff(vertices,1,1))<=tolerance,2);
+if any(flagMet)
+    corners = vertices([~flagMet; false],:);
+    if size(corners,1)<3
+        corners = vertices(1,:);
+    end
+    vertices = [corners; corners(1,:)];
+end
+end % Ends fcn_INTERNAL_mergeMetCorners
+
 %% fcn_INTERNAL_mergeRepeatedCorners
 function pieces = fcn_INTERNAL_mergeRepeatedCorners(pieces, originalVertices)
 % Merges corners of a piece that follow each other at the same place, within
-% rounding, and leaves out pieces with fewer than 3 different corners.
-% "The same place" is 1e-10 times the size of the original polytope, or, for
-% a polytope far from the origin, the rounding of its coordinates.
+% rounding, and leaves out pieces with fewer than 3 different corners, or
+% thinner than this rounding. "The same place" is 1e-10 times the size of
+% the original polytope, or, for a polytope far from the origin, the rounding
+% of its coordinates.
 polytopeSize = max(max(originalVertices,[],1) - min(originalVertices,[],1));
 tolerance = max(1e-10*polytopeSize, 10*eps(max(abs(originalVertices),[],'all')));
 
@@ -503,11 +863,18 @@ for ith_piece = 1:numel(pieces)
             lastCorner = corners(ith_corner,:);
         end
     end
-    if sum(flagIsNew)<3
+    corners = corners(flagIsNew,:);
+    if size(corners,1)<3
         flagKeepPiece(ith_piece) = false;
-    elseif ~all(flagIsNew)
-        corners = corners(flagIsNew,:);
+    else
         pieces(ith_piece).vertices = [corners; corners(1,:)];
+
+        % The width of a thin shape is about 2*area/perimeter
+        relative = corners-corners(1,:);
+        next = relative([2:end 1],:);
+        twiceArea = abs(sum(relative(:,1).*next(:,2)-relative(:,2).*next(:,1)));
+        perimeter = sum(sqrt(sum((next-relative).^2,2)));
+        flagKeepPiece(ith_piece) = twiceArea>2*tolerance*perimeter;
     end
 end
 pieces = pieces(flagKeepPiece);

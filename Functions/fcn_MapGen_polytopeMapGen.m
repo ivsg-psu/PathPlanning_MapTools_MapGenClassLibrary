@@ -38,7 +38,9 @@ function [polytopes,allPoints,averageRadiusFinal,sigmaRadiusFinal] = ...
 %
 %    minimumRadius:
 %
-%    shrinkSeed:
+%    shrinkSeed: a whole number, 0 or larger, from which the random radii and
+%    costs are made: the same number gives exactly the same map. It sets
+%    MATLAB's own random numbers (see "help rng")
 %
 %     (OPTIONAL INPUTS, given as Name=Value pairs)
 %
@@ -106,6 +108,12 @@ function [polytopes,allPoints,averageRadiusFinal,sigmaRadiusFinal] = ...
 %   % works
 % - Checks its inputs with MATLAB's own functions, not DebugTools
 % - Plots by handle; layout follows the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - The costs come from shrinkSeed again, as the radii do: the same inputs
+%   % give the same map. The obstacles keep their cost while they are shrunk
+%   % (B040), so the costs of the tiling are taken off first (B050)
+% - A bounding box with no polytope inside gives an empty map, not an error
 
 % TO-DO:
 % 
@@ -234,6 +242,7 @@ trimmed_polytopes = ...
     fcn_MapGen_polytopesDeleteByAABB(tiled_polytopes,boundingBox,-1);
 
 % shink the polytopes so that they are no longer tiled
+[trimmed_polytopes.cost] = deal([]); % new costs are made below, from the shrink seed
 rng(shrinkSeed) % set the random number generator with the shrink seed
 [polytopes,averageRadiusFinal,sigmaRadiusFinal] = ...
     fcn_MapGen_polytopesShrinkToRadius(trimmed_polytopes,...
@@ -249,8 +258,12 @@ for poly = 1:size(polytopes,2) % check each polytope
     beg_end([curpt+1,curpt+verts]) = 1; % the first and last vertices are marked with 1 and all others are 0
     curpt = curpt+verts;
 end
-obs_id = [polytopes.obs_id];
-allPoints = [[polytopes.xv];[polytopes.yv];1:point_tot;obs_id;beg_end]'; % all points [x y point_id obs_id flag_beg_end]
+if isempty(polytopes)
+    allPoints = zeros(0,5); % no polytope is inside the bounding box, so there are no points
+else
+    obs_id = [polytopes.obs_id];
+    allPoints = [[polytopes.xv];[polytopes.yv];1:point_tot;obs_id;beg_end]'; % all points [x y point_id obs_id flag_beg_end]
+end
 
 %% Plot results?
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

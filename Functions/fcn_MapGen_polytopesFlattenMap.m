@@ -35,7 +35,6 @@ function flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, figNum,
 %
 %     fcn_MapGen_polytopesFillFieldsFromVertices
 %     fcn_MapGen_plotPolytopes
-%     extractfield (Mapping Toolbox)
 %
 % EXAMPLES:
 %
@@ -83,6 +82,12 @@ function flattened_polytopes = fcn_MapGen_polytopesFlattenMap(polytopes, figNum,
 % - Options can be given by name, FigNum=3; the older form still works
 % - Corrected the dependencies in the header
 % - Layout and plotting (by handle) follow the IVSG function template v1.2
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Works with column arrays in which some polytopes overlap and others do
+%   % not, and gives an empty map back for an empty one
+% - An overlapping polytope without a cost gives an error that says so
+% - The Mapping Toolbox is no longer needed
 
 % TO-DO:
 % 
@@ -180,6 +185,12 @@ end
 %See: http://patorjk.com/software/taag/#p=display&f=Big&t=Main
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%§
 
+% An empty map stays as it is
+if isempty(polytopes)
+    flattened_polytopes = polytopes;
+    return
+end
+
 % The polytopes as given, kept for the plot
 original_polytopes = polytopes;
 
@@ -204,6 +215,12 @@ end
 regions = polyshape.empty;
 region_costs = [];
 for ith_poly = find(flags_overlapping)
+    if ~isfield(polytopes,'cost') || ~isscalar(polytopes(ith_poly).cost)
+        error('MapGen:polytopesFlattenMap:noCost', ...
+            'Polytope %.0f overlaps another one, so it must have a cost, one number.', ith_poly);
+    end
+end
+for ith_poly = find(flags_overlapping)
     rest_of_poly = polyshapes(ith_poly);
     this_cost = polytopes(ith_poly).cost;
     for ith_region = 1:length(regions)
@@ -225,7 +242,7 @@ end
 % TODO when making them triangles, set an ID field that the planner can use,
 % to know that when planning between two tris from the same parent poly,
 % the traversal counts as being interior
-flattened_polytopes = polytopes(~flags_overlapping);
+flattened_polytopes = reshape(polytopes(~flags_overlapping),1,[]);
 for ith_region = 1:length(regions)
     if area(regions(ith_region)) > smallest_area
         flattened_polytopes = [flattened_polytopes, ...
@@ -233,8 +250,10 @@ for ith_region = 1:length(regions)
     end
 end
 % remove very small polytopes
-small_poly_logical = extractfield(flattened_polytopes,'area')<1e-10;
-flattened_polytopes(small_poly_logical) = [];
+if ~isempty(flattened_polytopes)
+    small_poly_logical = [flattened_polytopes.area]<1e-10;
+    flattened_polytopes(small_poly_logical) = [];
+end
 
 %% Plot the results (for debugging)?
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

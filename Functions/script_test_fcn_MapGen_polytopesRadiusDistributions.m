@@ -20,6 +20,9 @@
 % - The demos show the new form of the call, with FigNum=
 % - Added TEST cases: the older form, both forms at once, and inputs that
 %   % are not allowed
+%
+% 2026_12_25 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST cases, up to figure 20009: see the titles
 
 % TO-DO:
 %
@@ -246,6 +249,71 @@ for ith_case = 1:size(badCalls,1)
     assert(strcmp(errorID,['MapGen:polytopesRadiusDistributions:' badCalls{ith_case,2}]), 'case %.0f: error ID "%s"', ith_case, errorID);
 end
 
+
+%% TEST case: the chance of occupation is right for shapes of all kinds
+figNum = 20007;
+titleString = sprintf('TEST case: the chance of occupation is right for shapes of all kinds');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% A square (upright sides), an L and a C (corners that point inward; the
+% center of the C is outside it), each both ways around, very small and
+% large ones. The answer is compared with points in 360 directions
+shapes = {0.1*[0 0; 1 0; 1 1; 0 1; 0 0], 0.05*[0 0; 3 0; 3 1; 1 1; 1 3; 0 3; 0 0], ...
+    0.05*[0 0; 3 0; 3 1; 1 1; 1 2; 3 2; 3 3; 0 3; 0 0], 1e-5*[0 0; 2 0; 1 1; 0 0], 40*[0 0; 2 0; 1 1; 0 0]};
+for ith_shape = 1:length(shapes)
+    for isClockwise = 0:1
+        polytope = struct('vertices',shapes{ith_shape});
+        if isClockwise
+            polytope.vertices = flipud(polytope.vertices);
+        end
+        polytope = fcn_MapGen_polytopesFillFieldsFromVertices(polytope, 1, -1);
+        poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(polytope, -1);
+        Nbins = length(poly_size_stats.bin_edges_all_polys);
+        for ith_bin = round(linspace(1,Nbins,20))
+            radius = poly_size_stats.bin_edges_all_polys(ith_bin)/1000;
+            pointsX = polytope.mean(1)+radius*cosd(0.5:359.5);
+            pointsY = polytope.mean(2)+radius*sind(0.5:359.5);
+            expected = mean(inpolygon(pointsX, pointsY, polytope.xv, polytope.yv));
+            assert(abs(poly_size_stats.N_all_polys(ith_bin)-expected) < 0.06, ...
+                'shape %.0f, clockwise %.0f, radius %g: %.3f, not %.3f', ith_shape, isClockwise, radius, poly_size_stats.N_all_polys(ith_bin), expected);
+        end
+    end
+end
+
+%% TEST case: the expected radius of a square, worked out by hand
+figNum = 20008;
+titleString = sprintf('TEST case: the expected radius of a square, worked out by hand');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The mean distance from the center of a square of width w to its edge is
+% the mean of (w/2)/cos(angle) from -45 to 45 degrees: w*log(1+sqrt(2))*2/pi
+width = 0.1;
+square = fcn_MapGen_polytopesFillFieldsFromVertices(struct('vertices',width*[0 0; 1 0; 1 1; 0 1; 0 0]), 0, -1);
+poly_size_stats = fcn_MapGen_polytopesRadiusDistributions(square, -1);
+expected = 1000*width*log(1+sqrt(2))*2/pi;
+assert(abs(poly_size_stats.expected_radii-expected) < 0.01*expected);
+
+%% TEST case: polytopes without an area are left out, and columns are read whole
+figNum = 20009;
+titleString = sprintf('TEST case: polytopes without an area are left out, and columns are read whole');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+pre_shrink_polytopes = fcn_MapGen_generatePolysFromSeedGeneratorNames('haltonset', [1 10], [0 0 1 1], [1 1], -1);
+polytopes = fcn_MapGen_polytopesShrinkEvenly(pre_shrink_polytopes, 0.01, -1);
+rng(1);
+expected = fcn_MapGen_polytopesRadiusDistributions(polytopes, -1);
+vanished = polytopes(1);
+vanished.vertices = nan(4,2); vanished.xv = nan(1,3); vanished.yv = nan(1,3); vanished.area = 0;
+rng(1);
+poly_size_stats = fcn_MapGen_polytopesRadiusDistributions([polytopes vanished]', -1);
+assert(isequaln(poly_size_stats, expected));
+errorID = '';
+try
+    fcn_MapGen_polytopesRadiusDistributions(vanished);
+catch ME
+    errorID = ME.identifier;
+end
+assert(strcmp(errorID,'MapGen:polytopesRadiusDistributions:noPolytopes'));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
