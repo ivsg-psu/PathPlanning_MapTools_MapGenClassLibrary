@@ -1,11 +1,11 @@
-# Handoff — 2026-12-25 23:05 ET
-Was doing: clearing the Someday items (W010, W013, W015, W021, the old grid map names, B022 to B030). All are merged (pull request #18, 2d9361b); the release MapGenClass_v2026_12_25b is card #1 (W022).
-Branch: claude/2026-12-25-release-notes, from origin/main: the release notes in `README.md`, and records; no code changed.
+# Handoff — 2026-12-25 23:08 ET
+Was doing: nothing open. The Someday items (W010, W013, W015, W021, the old grid map names, B022 to B030) are merged and released as MapGenClass_v2026_12_25b (W022, 2bf89c5).
+Branch: claude/2026-12-25-close-w022, from origin/main: records only, not merged. Start the next branch from it (skill git-workflow, "Stacking"), or merge it with the next work.
 Files touched (uncommitted): none after this commit
 Running now: nothing
-Next step: Sean merges MRG2, then makes the release (notes posted in the chat; the same text is in `README.md`). Then Claude checks the release on GitHub and closes W022. After that: B031 to B034, and the rest of Someday.
+Next step: Sean chooses the next work: the four small faults B031 to B034, or another item under Someday in the work queue. The next merge request is MRG3.
 Open questions: none
-Waiting on the user: the merge MRG2, the release
+Waiting on the user: nothing
 Tests so far: the full suite on 2026-12-25 at 16:12, 1100 of 1100, with only PathClass and VertexSkeleton on the path; all 13 demos; both grid demos. After it, only README, records, and comments and one menu text of `script_demo_MapGen.m` changed.
 **Install:** tested in two fresh copies, without Geometry (D030) and with the released `VSkel_2026_12_16b`: the main demo ran to the end, and the shrinking tests passed there, 95 of 95 (`claudeRun_W022release(1)` and `(2)`, after `claudeRun_W008menu('examples')`).
 

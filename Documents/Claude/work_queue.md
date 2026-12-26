@@ -18,23 +18,9 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-25 23:05*
+*As of: 2026-12-25 23:08*
 
-### #1 The converted functions, the new shrinking and nine fixes are released as MapGenClass_v2026_12_25b
-*Every MapGen function now takes options by name and checks its inputs without DebugTools; shrinking uses the VertexSkeleton library; demo 6 is reworked; nine older faults are fixed. All tests and demos pass, and so does the install in a fresh copy.*
-- **Status:** Now
-- **Goal:** G1
-- **What:** Merge the release notes (branch `claude/2026-12-25-release-notes`), and make the release MapGenClass_v2026_12_25b. The code itself is merged (pull request #18, 2d9361b).
-- **Why:** Other repos get the changes only through a release.
-- **How:** Sean merges MRG2 (squash and merge), then drafts the release on GitHub with the notes that Claude posted in the chat. The install was tested in fresh copies with the released `VSkel_2026_12_16b`: the main demo ran to the end, and the shrinking tests passed, 95 of 95.
-- **Then:** Claude checks on GitHub that the release is a full one, marked Latest.
-- **Next by:** Sean
-- **Next:** Merge MRG2, then make the release.
-- **Sean's part:** Light: one merge, one release.
-- **Duration:** Claude 10 min, Sean 15 min
-- **Can start:** now
-- **As of:** 2026-12-25 23:05
-- **ID:** W022
+(no open cards; the next work is chosen from Someday)
 
 ## Someday
 - Fix B031 to B034 (see Bugs), found while the older faults were fixed
@@ -47,7 +33,7 @@
 *Only what is still undecided or untested; answered items come off as soon as they are read. A BUG answer closes the test and the fix moves to Next or Bugs.*
 ### Questions
 *Self-contained: files, items, options (recommended first), what each leads to.*
-- (none open; the merge MRG2 and the release wait, card #1)
+- (none open)
 
 ### Tests to run
 *T-step ranges and the design file they are in.*
@@ -78,7 +64,9 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
-*The next six lines: merged into main by Sean as pull request #18 (2d9361b), 2026-12-25; the release is card #1. Full test suite: 1100 of 1100, without DebugTools and Geometry; all 13 demos and both grid demos pass.*
+- [x] W022 (card "The converted functions, the new shrinking and nine fixes are released as MapGenClass_v2026_12_25b"): notes merged by Sean as pull request #19 (2bf89c5) and released; checked on GitHub: a full release, marked Latest, its tag on 2bf89c5 (2026-12-25)
+
+*The next six lines: merged into main by Sean as pull request #18 (2d9361b), 2026-12-25. Full test suite: 1100 of 1100, without DebugTools and Geometry; all 13 demos and both grid demos pass.*
 - [x] W010 and W021 (cards "MapGen's functions follow the current function template" and "... check their inputs with MATLAB's own functions"): 49 functions converted, old calls kept (D028); old and new compared over thousands of calls, and the differences are in `README.md`, release MapGenClass_v2026_12_25b. New: `fcn_MapGen_checkPolytopes`, `fcn_MapGen_plotFormatFromText` (2026-12-25)
 - [x] W013 (card "MapGen shrinks polytopes with the maintained VertexSkeleton library"): `SkeletonMethod`, 'convex' by default (the same results in 10,680 saved cases) or 'nonconvex'; `_FAST` is a wrapper that warns (D027). Guards: the four test scripts of the shrinking functions; scratch `claudeRun_W013build`, `claudeRun_W013maps` (2026-12-25)
 - [x] W015 Demo 6 reworked after VDClass demo 24, panel 2 (D026): T003b "A: Pass" (2026-12-25)
