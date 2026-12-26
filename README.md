@@ -79,7 +79,7 @@ Thus, a challenge when testing navigration algorithms is to generate polytope ma
 
 The most common usage of the maps from this repository is to generate maps for use in testing path planners and path following controllers.  This repository also includes tools for modifying generated maps such as changing obstalce traversal costs, obstacle size, and obstacle size distribution.  Finally, some obstacle field analysis tools are included as well.
 
-Note: MapGen's functions that shrink polytopes equally from each edge (the vertex skeleton method, such as fcn_MapGen_polytopeShrinkEvenly) use the [VertexSkeleton library](https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton) (functions fcn_VSkel_*), release VSkel_2026_12_16b or newer, which is installed with MapGen.
+Note: MapGen's functions that shrink polytopes equally from each edge (the vertex skeleton method, such as fcn_MapGen_polytopeShrinkEvenly) use the [VertexSkeleton library](https://github.com/ivsg-psu/ivsg-psu-PathPlanning_MapTools_VertexSkeleton) (functions fcn_VSkel_*), release VSkel_2026_12_26 or newer, which is installed with MapGen.
 
 * Inputs:
   * desired number of obstalces
@@ -617,7 +617,7 @@ Distributed under the MIT License. See `LICENSE` for more information.
 
 This code is still in development (alpha testing)
 
-### In progress
+### MapGenClass_v2026_12_26
 
 This release fixes every bug known so far. Many returned numbers are more accurate, so some change: see "What may break".
 
@@ -634,6 +634,7 @@ Fixed, where a result was wrong:
 Fixed, where a function stopped or left something out:
 
 * A column list of polytopes is plotted, shrunk and expanded completely; before, only its first polytope was.
+* Shrinking with `SkeletonMethod='nonconvex'` could run forever for almost symmetric obstacles with corners that point inward. It now ends with the right shape. This needs VertexSkeleton release VSkel_2026_12_26 or newer, which script_demo_MapGen installs.
 * Empty maps, vanished polytopes, and polytopes without some fields, such as stored map 8, no longer stop the functions that work on maps.
 * script_ui_manuallyDefineMapLayers finishes the map that was drawn.
 * The older functions in Functions/DEPRECATED plot again.

@@ -73,10 +73,11 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %          the holes are used in the shrinking. If any piece that is left
 %          still has a hole, this is an error, so that no hole is lost
 %          silently. An unshrunkPolytope without holes never gives one.
-%        - CAUTION: for an outline with inward corners that is almost, but
-%          not quite, symmetric (to about 1e-10 to 1e-5 of its size), the
-%          VertexSkeleton library can run forever (release
-%          VSkel_2026_12_16b): Ctrl+C stops it.
+%        - ALMOST SYMMETRIC: for a few outlines that are symmetric to about
+%          1e-11 of their size, the library finds no skeleton. The corners
+%          are then moved by 1e-9 of the size, and it is tried again, so the
+%          result is right to about that much. This needs VertexSkeleton
+%          release VSkel_2026_12_26 or newer: older ones can run forever.
 %
 %    PrecalcVertices, PrecalcProjectionVectors, PrecalcCutDistance: the
 %    skeleton, which is the 2nd, 3rd and 4th output of an earlier call for
@@ -200,6 +201,11 @@ function [shrunkPolytope, newVertices, newProjectionVectors, cutDistance] = ...
 %   % library's other one can run forever for almost regular shapes
 % - The cost and parent_poly_id of the polytope are kept (B040), and no
 %   % random numbers are used if it has a cost
+%
+% 2026_12_26 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - 'nonconvex' no longer runs forever for almost symmetric outlines, with
+%   % VertexSkeleton release VSkel_2026_12_26 (B055). Where that release stops
+%   % with an error instead, the corners are moved a tiny bit for a second try
 
 % TO-DO:
 %
@@ -686,11 +692,8 @@ function [cutDistance, vertexSkeleton] = fcn_INTERNAL_findNonconvexSkeleton(poly
 % the field holes, with the VertexSkeleton library.
 flagHasHoles = isfield(polytope,'holes') && ~isempty(polytope.holes);
 
-% The library's function for these outlines compares lengths with a fixed
-% number, about 2e-11. If a small piece that is left gets close to that, its
-% cut becomes NaN, and the function never ends. (VertexSkeleton release
-% VSkel_2026_12_16b.) That happens for almost regular shapes. Convex ones are
-% most of these, and do not need this function
+% Convex outlines do not need the library's function for any outline, which is
+% slower, and which can fail for almost regular shapes (see below)
 if ~flagHasHoles
     [corners, directions, cutDistance, flagIsConvex] = fcn_INTERNAL_findConvexSkeleton(polytope.vertices);
     if flagIsConvex
@@ -699,8 +702,7 @@ if ~flagHasHoles
     end
 end
 
-% For the others, a size of 1000 gives the fewest of these cases: a test of
-% 264 almost symmetric shapes had 41, against 78 with a size of 1
+% The others are moved to the origin and scaled to a size of 1000
 outline = polytope.vertices;
 origin = outline(1,:);
 scale = max(max(outline,[],1) - min(outline,[],1))/1000;
@@ -712,7 +714,7 @@ loops = (outline-origin)/scale;
 if flagHasHoles
     loops = [{loops} cellfun(@(hole) (hole-origin)/scale, reshape(polytope.holes,1,[]), 'UniformOutput',false)];
 end
-[cutDistance, vertexSkeleton] = fcn_VSkel_polytopeFindVertexSkeleton(loops, -1);
+[cutDistance, vertexSkeleton] = fcn_INTERNAL_callNonconvexLibrary(loops);
 
 % Back to the size and place of the polytope
 cutDistance = cutDistance*scale;
@@ -726,6 +728,46 @@ for ith_depth = 1:numel(vertexSkeleton)
     end
 end
 end % Ends fcn_INTERNAL_findNonconvexSkeleton
+
+%% fcn_INTERNAL_callNonconvexLibrary
+function [cutDistance, vertexSkeleton] = fcn_INTERNAL_callNonconvexLibrary(loops)
+% Calls the VertexSkeleton library for outlines of size 1000. In an outline
+% that is symmetric to about 1e-11 of its size, corners that should meet at
+% one depth meet at almost the same one. For a few of these, the library
+% (release VSkel_2026_12_26) finds no next event, and says so with an error.
+% Turning or resizing the outline does not help. Moving the corners by 1e-9 of
+% its size does: it cured all 264 of these cases in a test of 3600 outlines.
+% The pattern of the moves is fixed, so the same outline always gives the same
+% result, and no random numbers are used.
+try
+    [cutDistance, vertexSkeleton] = fcn_VSkel_polytopeFindVertexSkeleton(loops, -1);
+    return
+catch ME
+    lastError = ME;
+end
+
+if ~iscell(loops)
+    loops = {loops};
+end
+for thisMove = [1e-6 1e-5 1e-4] % 1e-9, 1e-8 and 1e-7 of the size
+    if ~any(strcmp(lastError.identifier,{'VSkel:noNextEvent','VSkel:tooManyEvents'}))
+        break
+    end
+    movedLoops = loops;
+    for ith_loop = 1:numel(loops)
+        cornerNumbers = (1:size(loops{ith_loop},1)-1)' + 100*(ith_loop-1);
+        moves = thisMove*[sin(12.9898*cornerNumbers) sin(78.233*cornerNumbers)];
+        movedLoops{ith_loop} = loops{ith_loop} + moves([1:end 1],:); % still closed
+    end
+    try
+        [cutDistance, vertexSkeleton] = fcn_VSkel_polytopeFindVertexSkeleton(movedLoops, -1);
+        return
+    catch ME
+        lastError = ME;
+    end
+end
+rethrow(lastError);
+end % Ends fcn_INTERNAL_callNonconvexLibrary
 
 %% fcn_INTERNAL_convertSkeleton
 function vertexSkeleton = fcn_INTERNAL_convertSkeleton(corners, directions, cutDistance)

@@ -25,6 +25,11 @@
 %   % (B038), shapes that shrink to a line (B042), right angles in turned
 %   % shapes, small, large and far shapes, almost regular shapes, and the
 %   % cost (B040)
+%
+% 2026_12_26 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
+% - Added TEST case 20024: almost symmetric shapes with inward corners (B055)
+% - In DEMO case 10003, cut deep enough for every polytope it can pick. It
+%   % failed for 7 of the 100, the ones that are almost round (B057)
 
 % TO-DO:
 % 
@@ -198,8 +203,10 @@ Npolys = length(trim_polytopes);
 rand_poly = 1+floor(rand*Npolys);
 unshrunkPolytope = trim_polytopes(rand_poly);
 
+% Cut until nothing is left, which is so for every polytope once the cut is as
+% large as its max_radius
 edge_cut_step = 0.002;
-for edgeCut = edge_cut_step:edge_cut_step:(unshrunkPolytope.max_radius/1.5+edge_cut_step)
+for edgeCut = edge_cut_step:edge_cut_step:(unshrunkPolytope.max_radius+edge_cut_step)
 
     % Call the function
     [shrunkPolytope, newVertices, newProjectionVectors, cutDistance]= ...
@@ -1040,6 +1047,45 @@ for thisClass = {'int8','uint16','single'}
 end
 errorID = fcn_INTERNAL_errorOf(polytope, 0.1+1i);
 assert(strcmp(errorID,'MapGen:polytopeShrinkEvenly:badEdgeCut'));
+
+%% TEST case: almost symmetric shapes with inward corners
+figNum = 20024;
+titleString = sprintf('TEST case: almost symmetric shapes with inward corners');
+fprintf(1,'Figure %.0f: %s\n',figNum, titleString);
+
+% The nonconvex method ran forever for some of these (B055). If this case does
+% not end, VertexSkeleton is older than release VSkel_2026_12_26. The first
+% shape is a turned L; the others are stars whose corners are off by about
+% 1e-11, for some of which the library needs the second try
+polytope = fcn_INTERNAL_makePolytope([0 0; 1 0; 1 1; 0 1; 0 0]);
+shapes = {[0 0; 1.960133 0.397339; 1.761464 1.377405; 0.781397 1.178736; 0.582728 2.158802; -0.397339 1.960133]};
+theta = (0:9)'*pi/5;
+star = [cos(theta) sin(theta)].*(1+mod((0:9)',2))/4;
+for ith_star = 1:40
+    offsets = 1e-11*[sin(ith_star*(1:10)') cos(ith_star*(1:10)'.^2)];
+    turn = [cos(ith_star) sin(ith_star); -sin(ith_star) cos(ith_star)];
+    shapes{end+1} = star*turn + offsets; %#ok<SAGROW>
+end
+Nstopped = 0; % how often the library itself stops
+for ith_shape = 1:numel(shapes)
+    corners = shapes{ith_shape};
+    polytope.vertices = corners([1:end 1],:);
+    [~, ~, ~, depths] = fcn_MapGen_polytopeShrinkEvenly(polytope, 0, SkeletonMethod='nonconvex', FigNum=-1);
+    assert(all(isfinite(depths)));
+    edgeCut = 0.3*depths(end);
+    result = fcn_MapGen_polytopeShrinkEvenly(polytope, edgeCut, SkeletonMethod='nonconvex', FigNum=-1);
+    expectedArea = area(polybuffer(polyshape(corners),-edgeCut,'JointType','miter','MiterLimit',1000));
+    assert(abs(sum([result.area])-expectedArea)<1e-6, 'shape %.0f: area %g, expected %g', ith_shape, sum([result.area]), expectedArea);
+    allCorners = vertcat(result.vertices);
+    assert(all(inpolygon(allCorners(:,1),allCorners(:,2),corners(:,1),corners(:,2))));
+    try
+        scaledCorners = (corners-corners(1,:))*1000/max(max(corners,[],1)-min(corners,[],1));
+        fcn_VSkel_polytopeFindVertexSkeleton(scaledCorners([1:end 1],:), -1);
+    catch
+        Nstopped = Nstopped+1;
+    end
+end
+fprintf(1,'   The library alone stops for %.0f of these %.0f shapes.\n', Nstopped, numel(shapes));
 
 %% Fast Mode Tests
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

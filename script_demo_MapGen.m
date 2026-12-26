@@ -298,12 +298,15 @@
 % (new release)
 %
 % 2026_12_26 by Sean Brennan, sbrennan@psu.edu (drafted with Claude)
-% - Fixed B031 to B054 and B056, and other faults found while every function
-%   % was run and reviewed: see README.md, "In progress"
+% - Fixed B031 to B056, and other faults found while every function was run
+%   % and reviewed
 % - fcn_MapGen_generatePolysFromTiling calls
 %   % fcn_MapGen_generatePolysFromVoronoiAABB
 % - Moved fcn_MapGen_verticesRemoveInfinite to Functions/DEPRECATED
 % - Removed the older copy of the shrinking code from Functions/DEPRECATED
+% - See README.md, "Major release versions", release
+%   % MapGenClass_v2026_12_26
+% (new release)
 
 
 % TO-DO:

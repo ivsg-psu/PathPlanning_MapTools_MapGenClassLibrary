@@ -1,5 +1,5 @@
 # Work queue: MapGenClassLibrary
-**ID ledger: next Q042 · S001 · W025 · D035 · T004 · B057 · L006 · R001**
+**ID ledger: next Q042 · S001 · W027 · D035 · T004 · B058 · L006 · R001**
 <!-- Kit v0.9. The priorities are cards (skill session-handoff, cards.md). The start-up hook shows the cards and the sections down to Item notes; keep what a new session must see above Item notes. Claude updates the ID ledger in the same edit that assigns an ID. -->
 
 ## Goals
@@ -18,7 +18,7 @@
 - **BUG case**: a test case kept inside `if 1==0` because the function still fails on it.
 
 ## Priorities
-*As of: 2026-12-26 00:27*
+*As of: 2026-12-26 04:43*
 
 ### #1 MapGen has no known bugs, and a release says so
 *MapGenClass_v2026_12_25b went out with four known small bugs, and eight more were in Claude's notes but not on the bug list. Sean was rightly upset (2026-12-25 23:10).*
@@ -26,35 +26,20 @@
 - **Goal:** G2
 - **What:** Fix every known bug, each with a test case; then a new release without a "Known problems" part.
 - **Why:** People who install the newest release get these bugs until then.
-- **How:** All bugs with a cause in MapGen are fixed (B031 to B054, B056), and every function but the three demo players has been run and reviewed. Left: B055, whose cause is in VertexSkeleton. Then, once: the full test suite, all demos, the README examples, and the install in a fresh copy (steps in `handoff.md`).
-- **Then:** Sean merges and releases.
-- **Next by:** Claude
-- **Next:** When card #2 is done: test with VertexSkeleton's new release, then the final checks.
-- **Waits on:** card #2 (Sean, Q040: the release waits for VertexSkeleton's fix)
+- **How:** All known bugs are fixed (B031 to B057), and the final checks have passed (2026-12-26, results in `handoff.md`). The release is MapGenClass_v2026_12_26.
+- **Then:** Claude posts the release request with its notes; Sean releases; Claude checks it on GitHub.
+- **Next by:** Sean
+- **Next:** Merge `claude/2026-12-25-fix-known-bugs` (MRG3).
+- **Waits on:** Sean's merge
 - **Sean's part:** Light: one merge, one release.
-- **Duration:** Claude 30 min for the final checks (a guess), Sean 10 min
-- **Can start:** when VertexSkeleton's fix is released
-- **As of:** 2026-12-26 00:26
+- **Duration:** Sean 10 min
+- **Can start:** now
+- **As of:** 2026-12-26 04:43
 - **ID:** W023
-
-### #2 VertexSkeleton's skeleton never runs forever
-*MapGen's newer shrinking method uses it, and can hang with it on almost symmetric shapes.*
-- **Status:** Blocked
-- **Goal:** G2
-- **What:** Waiting on VertexSkeleton: REQ_MapGenClassLibrary_W024 (the endless loop; and two smaller faults that MapGen works around).
-- **Why:** A program that hangs is worse than one that stops with an error.
-- **Next by:** VertexSkeleton
-- **Next:** Fix it (taken as VertexSkeleton W058, 2026-12-26 00:22), then a release. Its final depth for shapes that end as a line stays as it is there, by Sean's decision: MapGen keeps its own handling (B042).
-- **Waits on:** "Done" in the receipt in MapGen's mailbox
-- **Then:** Claude tests the new release with the shapes that looped, and closes B055.
-- **Sean's part:** Light: one release there.
-- **Duration:** Claude 10 min here, Sean 10 min
-- **Can start:** when that release is out
-- **As of:** 2026-12-26 00:27
-- **ID:** W024
 
 ## Someday
 - Sean's own list of new features and clean-up is the TO-DO block of `script_demo_MapGen.m`, checked against the code on 2026-12-25
+- W026 Waiting on VertexSkeleton: REQ_MapGenClassLibrary_W026 (a few almost symmetric stars stop with VSkel:noNextEvent). Nothing in MapGen waits for it: MapGen tries again with corners moved by 1e-9 of the size (B055)
 - Blanks left in `CLAUDE.md`: Never open, where `LargeData/` is backed up; and is "x to the right, y up" right (marked there as a guess)?
 
 ## Waiting on the user
@@ -69,7 +54,7 @@
 
 ## Bugs (open)
 *Full B-items are kept here until closed (skill debugging). Claude fixes them without waiting to be asked, and no release goes out while one is open (D032; `CLAUDE.md`, "Before asking for a release"; this replaces D009's "one at a time, with Sean's OK").*
-- **B055 (OPEN; found 2026-12-26 with B038)** Shrinking with 'nonconvex' can run forever for almost symmetric shapes with an inward corner, such as a turned shape with corners rounded to 6 decimals: 41 of 264 in a hard test. Cause: the main loop of VertexSkeleton's `fcn_VSkel_polytopeFindVertexSkeleton` does not check for NaN. It cannot be cured in MapGen: W024. VertexSkeleton found (2026-12-26 00:22) that the same fault can also end without a loop and give skeleton points outside the shape, with no warning; so its fix is tested here for both. Expected: a right answer, or an error
+- (none open)
 
 ## Rules learned (to place into the kit)
 *`L### (<who>, YYYY-MM-DD HH:MM) "<their words>" → proposed layer: global / skill / project`*
@@ -90,6 +75,8 @@
 - **Blocked section:** - W003: Sean's merge. W009: the list of other repos that call `fcn_GridMapGen_...`.
 
 ## Done (last two weeks)
+- [x] W024 (card "VertexSkeleton's skeleton never runs forever") and B055 (found 2026-12-26 with B038): shrinking with 'nonconvex' could run forever for almost symmetric shapes with an inward corner. Fixed by release VSkel_2026_12_26. Tested here with that release: 391 of 391 such shapes end; every point of a piece keeps its distance from the outline; 3344 of 3344 areas right. The release stops with VSkel:noNextEvent for a few stars (264 of 3600 in a hard test); `fcn_MapGen_polytopeShrinkEvenly` then moves the corners by 1e-9 of the size and tries again, which cured all 264. Its own handling of B042 stays. Guard: TEST case 20024 of its test script; scratch `claudeRun_B055release` (claude/2026-12-25-fix-known-bugs, 2026-12-26)
+- [x] B057 (found 2026-12-26 in the final checks) DEMO case 10003 of `script_test_fcn_MapGen_polytopeShrinkEvenly` failed by chance: it picks one of 100 cells, and for the 7 that are almost round its last cut leaves something, rightly. Older than this batch. Fixed: it cuts to `max_radius`. The other test scripts that draw random numbers: 90 runs with other seeds, none failed (claude/2026-12-25-fix-known-bugs, 2026-12-26)
 - [x] B056 (found 2026-12-26) Seven functions in `Functions/DEPRECATED` stopped when they plotted, since they called `fcn_MapGen_plotPolytopes` in the form it had until 2025; three test scripts there made outdated calls. Older than this batch. Fixed; the 13 test scripts there pass, 226 of 226 (claude/2026-12-25-fix-known-bugs, 2026-12-26)
 - [x] Q041, both items (D034): `fcn_MapGen_generatePolysFromTiling` calls `fcn_MapGen_generatePolysFromVoronoiAABB` (1600 of 1600 maps the same to the bit; check: scratch `claudeRun_W025twins`), and the older copy of the shrinking code is removed (claude/2026-12-25-fix-known-bugs, 2026-12-26)
 
